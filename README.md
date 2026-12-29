@@ -18,6 +18,20 @@ The repository is at the research and bootstrap stage. The x64 ASI bootstrap bui
 
 The technical research now indicates that the radar is composed of distinct layers: the game renderer draws map content and blips, while the minimap Scaleform movie draws several HUD elements around it. The eventual implementation may therefore require a combination of build-matched game assets and a native ASI helper. We will not force an ASI-only design if that would compromise the original radar.
 
+## Inspect a target minimap Scaleform
+
+The repository includes a read-only inspector for ActionScript exported from the target game's own `minimap.gfx`.
+
+1. Export `minimap.gfx` from the exact GTA V Legacy build with OpenIV or CodeWalker.
+2. Open that file in JPEXS Free Flash Decompiler and export the ActionScript for `com.rockstargames.gtav.minimap.MINIMAP`.
+3. Run:
+
+```powershell
+python tools/inspect_minimap_scaleform.py path\\to\\MINIMAP.as
+```
+
+The report lists the actual method signatures found in that file and checks for the normal status layouts, satnav attachment and air-meter method. It does not edit the GFX or prove runtime compatibility. Never use a public extracted sample in place of the installed game's own file.
+
 ## Build
 
 The native bootstrap is intended to build with CMake and Visual Studio 2022 (MSVC), targeting Windows x64. See docs/SDK_RESEARCH.md, docs/RADAR_RENDERING_MODEL.md and docs/ARCHITECTURE.md.

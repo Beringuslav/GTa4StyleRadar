@@ -1,0 +1,95 @@
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+
+from inspect_minimap_scaleform import analyze_source, extract_methods
+
+
+SAMPLE = r'''
+class com.rockstargames.gtav.minimap.MINIMAP extends MovieClip
+{
+    function SETUP_HEALTH_ARMOUR(healthType)
+    {
+        if (healthType == 1) {
+            HEALTH_ARMOUR_ABILITY = attachMovie("HEALTH_ARMOUR_ABILITY_SMALL");
+        }
+        if (healthType == 2) {
+            HEALTH_ARMOUR_ABILITY = attachMovie("HEALTH_ARMOUR_ABILITY_BIG");
+        }
+        if (healthType == 3) {
+            HEALTH_ARMOUR_ABILITY = attachMovie("GOLF");
+        }
+        SATNAV = healthContainer.attachMovie("satnav");
+        // A brace in a comment must not end the function: }
+        var marker = "a brace inside a string: }";
+    }
+
+    function SET_PLAYER_HEALTH(newHealthValue, wasAdded, capacity)
+    {
+        if (newHealthValue > 0) {
+            HEALTH._xscale = newHealthValue;
+        }
+    }
+
+    function SET_PLAYER_ARMOUR(newArmourValue, wasAdded, capacity)
+    {
+        ARMOUR._xscale = newArmourValue;
+    }
+
+    function SET_ABILITY_BAR(newAbilityValue, wasAdded, capacity)
+    {
+        ABILITY._width = newAbilityValue;
+    }
+
+    function SET_AIR_BAR(newAirValue)
+    {
+        AIR._width = newAirValue;
+    }
+}
+'''
+
+
+class MinimapScaleformInspectorTests(unittest.TestCase):
+    def test_extracts_required_methods_and_signatures(self):
+        report = analyze_source(SAMPLE, "sample.as")
+        self.assertTrue(report["ready_for_manual_review"])
+        self.assertEqual(
+            report["class"],
+            "com.rockstargames.gtav.minimap.MINIMAP",
+        )
+        self.assertEqual(
+            report["methods"]["SET_PLAYER_HEALTH"]["argument_count"],
+            3,
+        )
+        self.assertEqual(
+            report["methods"]["SET_ABILITY_BAR"]["arguments"],
+            ["newAbilityValue", "wasAdded", "capacity"],
+        )
+
+    def test_detects_layout_and_preservation_features(self):
+        report = analyze_source(SAMPLE)
+        self.assertTrue(report["features"]["small_status_layout"])
+        self.assertTrue(report["features"]["big_status_layout"])
+        self.assertTrue(report["features"]["golf_layout_branch"])
+        self.assertTrue(report["features"]["satnav_reattached"])
+        self.assertTrue(report["features"]["air_meter_method"])
+
+    def test_missing_method_is_reported(self):
+        source = SAMPLE.replace(
+            "function SET_ABILITY_BAR(newAbilityValue, wasAdded, capacity)",
+            "function SET_ABILITY_BAR_REMOVED(newAbilityValue, wasAdded, capacity)",
+        )
+        report = analyze_source(source)
+        self.assertFalse(report["ready_for_manual_review"])
+        self.assertIn("SET_ABILITY_BAR", report["missing_required_methods"])
+
+    def test_brace_scanner_ignores_nested_strings_and_comments(self):
+        methods = extract_methods(SAMPLE)
+        self.assertIn("HEALTH._xscale = newHealthValue;", methods["SET_PLAYER_HEALTH"]["body"])
+        self.assertIn('var marker = "a brace inside a string: }";', methods["SETUP_HEALTH_ARMOUR"]["body"])
+
+
+if __name__ == "__main__":
+    unittest.main()

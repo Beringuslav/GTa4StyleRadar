@@ -17,6 +17,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
       - name: Configure x64
         run: cmake -S . -B build -A x64
 
@@ -25,6 +30,9 @@ jobs:
 
       - name: Run unit tests
         run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Run Scaleform inspector tests
+        run: python -m unittest discover -s tests -p "test_*.py" -v
 
       - name: Upload ASI artifact
         uses: actions/upload-artifact@v4

@@ -47,6 +47,10 @@ The health method's signature differs from a newer community guide that document
 6. Keep the original aircraft warning/yoke and any other non-ring minimap movie methods intact.
 7. Do not copy this extracted sample into the project or ship Rockstar assets. Use it only to understand the class structure; the actual patch must be built from the user's own target Legacy files.
 
+## Read-only inspector
+
+The repository includes `tools/inspect_minimap_scaleform.py`. Export the target build's `com.rockstargames.gtav.minimap.MINIMAP` ActionScript from JPEXS and pass the resulting `.as` file to the tool. It reports the method argument lists and checks for key layout, satnav, and air-meter elements. It does not patch `minimap.gfx`.
+
 ## Target-build verification checklist
 
 When the target `minimap.gfx` is available:
