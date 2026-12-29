@@ -39,83 +39,69 @@ The exact archive path and contents must be checked against each target Legacy b
 
 Reference: https://fivem-minimaps.com/guides/fivem-minimap-scaleform-health-armour
 
-## 2. Important Scaleform behavior
+## 2. Original Scaleform behavior and runtime-only presentation
 
-The existing movie exposes SETUP_HEALTH_ARMOUR(healthType). Public reverse-engineering notes report that the game selects a clip/layout through this method and updates the actual health/armor values from live player state.
+The original `minimap.gfx` remains part of the game and must not be edited, patched, replaced or redistributed in modified form by GTa4StyleRadar.
 
-This gives us a promising route: modify the existing movie's presentation while preserving its existing value-update path. We should not replace live values with values guessed or polled from a second, competing source unless testing proves it necessary.
+Public research identifies the original movie methods and live update path for health, armor, ability, satnav, air meter and aircraft indicators. This is useful for understanding which original UI elements the ASI may eventually need to suppress or supplement. It does **not** authorize editing the movie or replacing its methods.
 
-Do not use the commonly copied layout value 3 as the solution. It selects a golf layout without the normal bars and can also remove or disturb satnav elements. That is useful evidence about the movie's structure, not an implementation for this project.
+The intended integration is runtime-only:
 
-Preserve the existing satnav, air meter, aircraft indicators, restart behavior, and every other movie method that the game uses.
+- Preserve the original game's Scaleform movie and all of its native update paths.
+- Identify the exact original health/armor/ability clips that conflict with the new ring design.
+- Suppress only those specific gameplay-HUD elements through a target-build-verified runtime mechanism.
+- Leave satnav, distance, air meter, aircraft indicators, unrelated UI, and pause-menu content unchanged.
+- Add the three live ring segments as a separate ASI-owned overlay, driven by verified game values and colours.
+- Do not use the golf layout (type 3) as a shortcut; it removes normal bars and may disturb satnav.
+
+The public sample class and method catalogs are structural research only. Their exact signatures and behavior must be checked against the installed GTA V Legacy build before any runtime interaction. The ASI must not call an unverified Scaleform method or assume a method signature from another build.
 
 ### Extracted Scaleform class structure
 
-A public GTA V Scaleform extraction contains the ActionScript 2 class `com.rockstargames.gtav.minimap.MINIMAP` and confirms the existence of the health, armor, ability, air, and satnav presentation path. In that sample, `SETUP_HEALTH_ARMOUR` selects small/big/golf clips, resolves the health/armor/ability/air child clips, applies green/blue/yellow colors, and reattaches satnav. The golf layout (type 3) removes the normal bars and is not a solution for this project.
-
-The sample's normal setup and update methods are documented in [SCALEFORM_CLASS_RESEARCH.md](SCALEFORM_CLASS_RESEARCH.md). Its exact game build is unknown, so it is structural evidence only.
+A public GTA V Scaleform extraction contains the ActionScript 2 class `com.rockstargames.gtav.minimap.MINIMAP` and confirms the existence of health, armor, ability, air and satnav presentation paths. In that sample, `SETUP_HEALTH_ARMOUR` selects small/big/golf clips, resolves child clips, applies presentation colours and reattaches satnav. The golf layout is not a solution for this project.
 
 ### Live meter methods in the minimap movie
 
-Public Scaleform method catalogs identify these methods in the `minimap` movie:
+Public Scaleform method catalogs identify methods for health, armor and ability updates, with signatures that vary between published game-build samples. These are research leads, not a target-build contract.
 
-- `SET_PLAYER_HEALTH(newHealthValue, wasAdded, capacity, showDamage)`
-- `SET_PLAYER_ARMOUR(newArmourValue, wasAdded, capacity)`
-- `SET_ABILITY_BAR(newAbilityValue, wasAdded, capacity)`
-
-A recent Scaleform guide reports that the game pushes the health and armor values from the ped's live state. The ability method is present in public decompiled Scaleform method catalogs, but its exact invocation and data path must still be verified in the target Legacy build.
-
-This is the preferred integration direction: preserve the original method inputs and their game-driven update path, and adapt the visual clips that those methods update. Do not substitute guessed percentages or fight the game's per-frame updates with external polling. The ring geometry module accepts the method's value/capacity pair and converts it to a 0–120 degree fill.
+The preferred direction is to preserve the original game-driven value/update path and read the actual live state or original method inputs through a verified runtime adapter. Do not substitute guessed percentages or fight the game's per-frame updates with external polling. The ring geometry module accepts value/capacity pairs and converts them to a 0–120 degree fill.
 
 References:
 - https://fivem-minimaps.com/guides/fivem-minimap-scaleform-health-armour
 - https://tomgrobbe.com/fivem/scaleform/
 
-## 3. Circular clipping and mask textures
+## 3. Original radar masks and the separate ring overlay
 
-### Updated texture route from the user's reference
+The user has confirmed that the target GTA V Legacy installation uses the original textures:
 
-The user has identified the archive `update/update.rpf/x64/textures/graphics.ytd` as the place where the circular-radar mask textures are used and replaced. This is now the first asset path to inspect for the target GTA V Legacy build.
+- `radarmasksm.png` — small gameplay radar mask.
+- `radarmasklg.png` — expanded gameplay radar mask.
 
-Public modding notes for post-Casino-Heist builds identify `radarmaskm` as the active mask name in that dictionary and say the older `radarmasksm` / `radarmasklg` textures are no longer the active route in those builds. Other FiveM Legacy material still mentions `radarmasksm`, so this must be verified in the target Legacy archive; do not hard-code either naming scheme yet.
+They are located in `update/update.rpf/x64/textures/graphics.ytd`. Both original textures and the containing dictionary must remain untouched. Do not edit `graphics.ytd`, replace either mask, or ship modified copies.
 
-Some community mask variants reportedly encode the mask through color/luminance values rather than alpha transparency. We must inspect the target texture's channels and sampling behavior before creating a replacement.
+The ASI-owned `radardisc/radardisc.png` is a separate visual ring overlay. It may use a higher resolution than Rockstar's original assets and must preserve its transparent background. It does not replace either mask, does not render the map, and does not provide circular clipping of map tiles, blips or GPS.
 
-See [RADAR_MASK_TEXTURES.md](RADAR_MASK_TEXTURES.md) for the exact inspection procedure and caveats.
+A texture mask and a visual ring are separate responsibilities. The final result must clip all relevant gameplay-radar content consistently, including engine-managed blips and the GPS route, without leaving rectangular remnants. The exact runtime clipping path must be verified in the target Legacy executable.
 
-Community research and existing circle-minimap mods identify radar mask textures named radarmasksm and radarmasklg in the graphics texture dictionary. The small and expanded map use different mask dimensions/layouts. The visible map shape is therefore not necessarily controlled by drawing a circular border over the rectangular radar.
+Cfx/FiveM exposes framework-specific rounded clipping and texture replacement APIs. Those APIs are not automatically available to a single-player external ASI and must not be called unless an equivalent standalone path is independently verified.
 
-Cfx/FiveM also exposes a framework-specific rounded clip selection and texture replacement workflow. Those APIs are not automatically available to a single-player external ASI. We must verify whether the target Legacy build offers an equivalent native path, or whether the asset override route is the viable solution.
+See [RADAR_MASK_TEXTURES.md](RADAR_MASK_TEXTURES.md), [RADARDISC_ASSET_CONTRACT.md](RADARDISC_ASSET_CONTRACT.md), and [LEGACY_RADAR_RUNTIME_HOOK_RESEARCH.md](LEGACY_RADAR_RUNTIME_HOOK_RESEARCH.md).
 
-A texture mask alone is not sufficient proof of a correct circular radar. The final result must clip blips and map content consistently, avoid rectangular leftovers, and keep the expanded map behavior correct.
+## 3A. Blip perimeter and GPS route are distinct runtime paths
 
-References:
-- https://fivem-minimaps.com/guides/fivem-round-minimap
-- https://forum.cfx.re/t/release-forza-horizon-4-minimap/1283766/38
-- https://www.gta5-mods.com/misc/circle-map-mod
+A circular map mask changes which map pixels are visible; it does not, by itself, prove that all blip sprites, edge indicators, area/radius blips or GPS route geometry are clipped.
 
-### Rounded blip clipping: Cfx-only until proven otherwise
+The current public research identifies a render-thread GPS path named `CMiniMap_RenderThread::RenderNavPath`, called from the ActionScript update path. It must be tracked separately from mask creation. The same public WebAssembly call graph shows mask setup being used from both gameplay and pause-menu setup, so a generic hook on the shared mask routine must not blindly impose a circle.
 
-A critical compatibility check was completed against public native references.
+The runtime implementation must:
+- apply the gameplay circle only after a target-build-verified gameplay-HUD state check;
+- preserve original mask behavior for pause maps, custom maps and non-gameplay contexts;
+- prove whether the GPS route is inside the foreground mask; if not, clip the ordered route polyline before its Scaleform submission;
+- preserve original blip registration, filtering, priority, sprite, colour, alpha/fade, scale, mission semantics and projection;
+- use radial point clamping only as a verified fallback for icons not covered by the mask, with full sprite bounds kept inside the circle;
+- clip full area/radius shapes, not only their center points.
 
-- Cfx documents `SET_MINIMAP_CLIP_TYPE(int type)` with hash `0xB8B4490C` as a CFX client native. Its documented purpose is to switch the blip clipping object between rectangular and rounded.
-- This is not evidence that the same callable native exists in the standalone GTA V Legacy executable or is exposed by Script Hook V.
-- A separate GTA V native catalog identifies `DONT_TILT_MINIMAP_THIS_FRAME` as `0x6D14BFDC33B34F55`. Do not confuse that 64-bit GTA native hash with the Cfx clip native.
-- Public standalone native references checked so far do not establish an equivalent general-purpose rounded blip-clipping native for GTA V Legacy.
-
-Until a target-build implementation is verified, do not call the Cfx native from the ASI, do not invent a hash or address, and do not enumerate and manually reposition individual blips. Locate and verify the actual standalone radar projection/clamping path first.
-
-The clipping work must preserve blip priority, visibility/fade, scale, sprite, color, mission semantics, player arrow, off-screen indicators, and interior-map behavior. GPS route clipping may be a separate path and must be investigated independently.
-
-See [MINIMAP_CLIP_COMPATIBILITY.md](MINIMAP_CLIP_COMPATIBILITY.md) for the standalone-vs-Cfx compatibility findings.
-
-## 3A. Blip perimeter is separate from the map mask
-
-A circular mask changes which map pixels are visible; it does not, by itself, prove that the engine changes the rectangular edge/clamp used to position off-screen blips.
-
-The required behavior is radial edge limiting: a blip outside the circular viewport should retain its direction from the radar center and be placed at the circle boundary, with enough inset that its rendered sprite remains fully visible. This must be applied at the actual engine-managed projection/submission point, not by manually moving a hard-coded list of known mission/shop blips.
-
-The current `CircularClipGeometry` helper implements only the mathematical projection and is covered by unit tests. It is not connected to the game renderer yet.
+The pure `CircularClipGeometry` and `RadarMaskPolicy` modules are tested but are not connected to the game's renderer.
 
 ## 4. Small HUD radar, expanded HUD radar, and pause map are distinct targets
 

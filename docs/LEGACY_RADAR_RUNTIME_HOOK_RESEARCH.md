@@ -110,6 +110,29 @@ Sources:
 - https://github.com/caruno-git/playgta5-to-rust/blob/6cdaf150d02f51dd467f0df550293d158906bf0a/linked/generated/gen008/src/f_035417_cminimap_renderthread_rendernavpath_int_int_rage_vector3_ptr_rag.rs
 - https://github.com/caruno-git/playgta5-to-rust
 
+## SetMaskOnLayer and GPS call-graph isolation
+
+The independent WebAssembly translation exposes an important constraint that was not visible from the function names alone:
+
+- `SetupContainers` calls `SetMaskOnLayer(true, 0)`, `SetMaskOnLayer(true, 1)`, and conditionally `SetMaskOnLayer(condition, 2)`.
+- `SetupMiniMapProperties` makes the same three calls.
+- `SetupForPauseMenu` also makes the same three calls.
+- `RemoveContainers` calls `SetMaskOnLayer(false, 0/1/2)`.
+
+Therefore, `SetMaskOnLayer(bool, int)` is a shared mask-management routine used by both gameplay radar setup and pause-menu setup. **A hook that replaces every call with a circular mask would violate the pause-map exclusion.** The function name or its layer index alone does not distinguish the context. A target-build-verified gameplay-state guard is mandatory, and original arguments/behavior must be forwarded unchanged for pause-map, custom-map and non-gameplay contexts.
+
+The WebAssembly translation also shows `SetupForPauseMenu` invoking `UpdateWithActionScriptOnRT`, while the normal minimap property path forces a GPS update and the ActionScript update path calls `RenderNavPath` with route points. This confirms that GPS route submission is a separate render-thread path from the generic mask setup. The presence of a mask call does not prove that the GPS line is covered by that mask in every target build; that must be verified by following the actual render-layer assignment and observing the result.
+
+The observed `SetMaskOnLayer` argument pairs (0, 1, 2) are WebAssembly-port call-site values only. Do not assign semantic names such as "map", "3D blips" or "2D blips" to those numeric layer IDs without corroborating the target build. Likewise, do not use the WASM function indexes or memory addresses as Windows hook offsets.
+
+Source call sites:
+- https://github.com/caruno-git/playgta5-to-rust/blob/6cdaf150d02f51dd467f0df550293d158906bf0a/linked/generated/gen008/src/f_035256_cminimap_renderthread_setupcontainers.rs
+- https://github.com/caruno-git/playgta5-to-rust/blob/6cdaf150d02f51dd467f0df550293d158906bf0a/linked/generated/gen008/src/f_035404_cminimap_renderthread_setupminimapproperties_bool.rs
+- https://github.com/caruno-git/playgta5-to-rust/blob/6cdaf150d02f51dd467f0df550293d158906bf0a/linked/generated/gen008/src/f_035408_cminimap_renderthread_setupforpausemenu_bool.rs
+- https://github.com/caruno-git/playgta5-to-rust/blob/6cdaf150d02f51dd467f0df550293d158906bf0a/linked/generated/gen008/src/f_035299_cminimap_renderthread_removecontainers.rs
+- https://github.com/caruno-git/playgta5-to-rust/blob/6cdaf150d02f51dd467f0df550293d158906bf0a/linked/generated/gen008/src/f_035406_cminimap_renderthread_updatewithactionscriptonrt_bool_bool.rs
+- https://github.com/caruno-git/playgta5-to-rust/blob/6cdaf150d02f51dd467f0df550293d158906bf0a/linked/generated/gen008/src/f_035417_cminimap_renderthread_rendernavpath_int_int_rage_vector3_ptr_rag.rs
+
 ## A separate Legacy ASI hook example — and why it is not our solution
 
 The public `WorldTravelTeam/ASI` source contains minimap hooks for:
