@@ -136,6 +136,30 @@ Evidence:
 - Cfx native declaration identifies the API namespace as CFX: https://github.com/citizenfx/fivem/blob/master/ext/native-decls/SetMinimapClipType.md
 - Community discussion reports GPS route leakage as a separate clipping issue: https://www.reddit.com/r/ModdingLab/comments/1wlxjtv
 
+## 3B. Build 3889: separate minimap-main-map blip containers
+
+The build-3889 public decompile exposes a second movie, `minimap_main_map.gfx`, separate from `minimap.gfx`. Its symbol table names distinct timeline symbols:
+
+- `blipLayer` (symbol 46)
+- `blipContainer` (symbol 47)
+- `mapMaskSquarePause` (symbol 49)
+- `mapMaskSquareBig` (symbol 50)
+- `mapMaskSquare` (symbol 51)
+
+Its root ActionScript class is `MINIMAP_MAIN_MAP`. The class registers the map and roads layers and toggles map components, but the decompiled class does not contain a blip world-to-screen transform or a blip perimeter clamp. This is a more precise lead than treating all minimap behavior as one `MINIMAP` class.
+
+The names suggest that the main-map movie has dedicated blip-layer/container objects alongside square mask symbols. This makes the runtime contents and parent/mask relationships of `blipLayer`, `blipContainer`, and the square masks the next specific items to inspect. A Scaleform-side post-update radial clamp over the correct container is a possible route, but it is **not yet proven**: the decompile does not establish the timeline parent hierarchy, coordinate origin, or whether the engine overwrites clip positions after Scaleform frame scripts run.
+
+Do not implement an `onEnterFrame` clamp until the target build confirms:
+1. which container actually owns the live built-in blip clips;
+2. whether player arrow, edge pointers, waypoint, GPS route, and radius markers share that container or use separate paths;
+3. the container's local center and effective radius under normal, expanded, interior, safe-zone, and aspect-ratio layouts;
+4. the order in which the game updates clip positions relative to Scaleform frame advancement.
+
+If confirmed, the existing radial projection helper can be evaluated against the actual container-local coordinates. This would preserve the game's world-to-radar transform and adjust only the final perimeter behavior. It remains a candidate, not an implemented fix.
+
+Structural reference: https://github.com/floppystudiodev/GTAV-Scaleforms-Decompiled/tree/main/minimap_main_map.gfx
+
 ## 4. Layout and aspect ratio
 
 Community examples also identify minimap layout data in frontend.xml, including separate entries for minimap, minimap_mask, and minimap_blur.

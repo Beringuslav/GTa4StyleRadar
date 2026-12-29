@@ -74,6 +74,18 @@ Do not infer from the empty `MOVE_MAPMASKSQUARE` method that the game has no min
 
 Source: https://github.com/floppystudiodev/GTAV-Scaleforms-Decompiled/blob/main/minimap.gfx/scripts/__Packages/com/rockstargames/gtav/minimap/MINIMAP.as
 
+### Separate main-map movie and blip containers
+
+The newer build-3889 decompile also contains `minimap_main_map.gfx`, whose root script instantiates `com.rockstargames.gtav.minimap.MINIMAP_MAIN_MAP`. Its symbol table names `blipLayer`, `blipContainer`, and three square-mask symbols for normal, expanded, and pause-map layouts. The `MINIMAP_MAIN_MAP` class registers map and roads layers and toggles map components; it does not expose a blip position/clamp method in its ActionScript.
+
+This separates two things that were previously easy to conflate:
+- `minimap.gfx` / `MINIMAP`: status meters, satnav, blip labels and other clip presentation;
+- `minimap_main_map.gfx` / `MINIMAP_MAIN_MAP`: map/roads layers plus named blip and mask containers.
+
+The existence of `blipLayer` and `blipContainer` gives us a concrete Scaleform-side place to investigate for a post-transform radial clamp. It does not prove which container owns the live blips, how the symbols are nested, or whether a frame-script update would run after the game's position writes. Those facts must be established from the target build's timeline and runtime behavior before writing a hook.
+
+Source: https://github.com/floppystudiodev/GTAV-Scaleforms-Decompiled/tree/main/minimap_main_map.gfx
+
 ## Design implications
 
 1. Preserve the existing Scaleform movie and adapt the visual clips updated by the original methods.
