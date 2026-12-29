@@ -124,7 +124,7 @@ It reports map/roads registration methods, component visibility methods, and whe
 
 ## Read-only inspector
 
-The repository includes `tools/inspect_minimap_scaleform.py`. Export the target build's `com.rockstargames.gtav.minimap.MINIMAP` ActionScript from JPEXS and pass the resulting `.as` file to the tool. It reports the method argument lists and checks for key layout, satnav, and air-meter elements. It does not patch `minimap.gfx`.
+The repository includes `tools/inspect_minimap_scaleform.py`. Export the target build's `com.rockstargames.gtav.minimap.MINIMAP` ActionScript from JPEXS and pass the resulting `.as` file to the tool. It reports the method argument lists and checks for key layout, satnav, and air-meter elements. The JSON report includes `source_sha256`, calculated from the exact input `.as` bytes, so two exported source files can be distinguished and the report can be tied to a specific export. This is **not** the hash of the original binary `minimap.gfx`; record that binary's hash separately before export. Neither hash alone proves that the export came from a particular game build. The inspector does not patch `minimap.gfx`.
 
 ## Target-build verification checklist
 
