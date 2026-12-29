@@ -53,6 +53,21 @@ This suggests a better primary approach than manually moving known blips: hook t
 
 The 2D blip layer requires separate treatment: it shares the unmasked root with the health/status container. Do **not** simply mask the entire unmasked root during gameplay, because that could clip health bars or unrelated HUD elements. First identify which 2D elements need circular clipping; if required, apply a separate mask directly to the 2D blip layer while leaving the health/status container alone.
 
+### Exact circular edge behavior in the public source mirror
+
+The inspected `UpdateIndividualBlip` implementation provides more detail about the existing circular edge path:
+
+- The source mirror initializes `bMiniMapSquare` to `true`.
+- Its non-final initialization path sets `bMiniMapSquare = false` when the development parameter `PARAM_minimapRound` is enabled. That parameter is inside `#if !__FINAL` and is not evidence of a retail runtime switch.
+- In the edge-position branch, circular mode uses a radial distance limit named `MAX_2D_RADAR_DISTANCE_RADIUS_CIRCLE`; square mode uses a separate rectangular limit and X/Y clamp.
+- When a normal blip exceeds the circular limit, the code scales its X/Y vector toward the radar center, preserving direction. In circular mode it marks the blip as edge-of-radar; short-range non-flashing blips may instead be hidden.
+- The source excludes radius blips and area blips from this ordinary point-clamp branch. Area blips use `IsAreaBlipOutsideMapBounds` checks, so they need separate full-shape clipping verification.
+- When a blip is marked on the radar edge, the code disables its 3D-map presentation path and uses the 2D edge presentation path. This matters because the 2D blip child is not necessarily covered by the same root mask as the map and 3D foreground layer.
+
+The source's example constants (including its circular and square edge distances) are build/source-specific research values only. They are **not** accepted project constants and must not be copied into the ASI as fixed values. The target Legacy executable must supply or verify its own radius, icon inset, zoom behavior and context branches.
+
+This strengthens the preferred approach for ordinary off-screen blips: preserve the game's own per-blip filtering and radial edge-position logic if a corresponding retail code path can be located. Do not enumerate or recreate individual blips. The remaining work is to identify the retail flag/branch in each supported executable build and activate it only for gameplay HUD states, leaving pause/custom map behavior unchanged. The mask still has to cover the map and any 3D blips/GPS that remain in masked layers; the 2D edge icons must be verified independently.
+
 ### Existing circular edge-mode flag
 
 The same public source mirror declares a global `bMiniMapSquare`, initialized to `true`. In its non-final initialization path, the development parameter `PARAM_minimapRound` sets this flag to `false`. The blip update routine then selects its circular radial edge-distance logic when the flag is false, and its rectangular edge-clamp branch when it is true.
@@ -63,7 +78,7 @@ This flag is a blip-position/edge-behavior lead only. It does not by itself prov
 
 The pause-map path must remain exactly as the game expects. Do not replace its rectangular/full-map mask with the gameplay circle. The runtime hook must use a target-build-verified pause-map state guard and must preserve the original mask behavior whenever the map is not the gameplay HUD radar.
 
-The helper `BuildEllipseMaskPolygon` now generates a closed polygon for this runtime mask. Its local X/Y radii can compensate for non-uniform Scaleform stage transforms; the target adapter must calculate those radii from the actual radar viewport and stage transform. The helper is geometry only, not a hook.
+The helper `BuildEllipseMaskPolygon` generates a closed polygon for a runtime mask. Its local X/Y radii can compensate for non-uniform Scaleform stage transforms; the target adapter must calculate those radii from the actual radar viewport and stage transform. The helper is geometry only, not a hook.
 
 ### Blip update fallback
 
