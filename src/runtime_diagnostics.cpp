@@ -9,6 +9,8 @@
 #include <string>
 #include <vector>
 
+#pragma comment(lib, "Version.lib")
+
 namespace
 {
     std::wstring GetModulePath(HMODULE module)
@@ -99,6 +101,56 @@ namespace
         CloseHandle(file);
     }
 
+    bool ReadMainModuleFileVersion(VS_FIXEDFILEINFO& versionInfo)
+    {
+        const std::wstring executablePath = GetModulePath(nullptr);
+        if (executablePath.empty())
+        {
+            return false;
+        }
+
+        DWORD ignored = 0;
+        const DWORD versionInfoSize = GetFileVersionInfoSizeW(
+            executablePath.c_str(), &ignored);
+        if (versionInfoSize == 0)
+        {
+            return false;
+        }
+
+        std::vector<std::uint8_t> versionData(versionInfoSize);
+        if (GetFileVersionInfoW(
+            executablePath.c_str(), 0, versionInfoSize, versionData.data()) == 0)
+        {
+            return false;
+        }
+
+        VS_FIXEDFILEINFO* fixedInfo = nullptr;
+        UINT fixedInfoSize = 0;
+        if (VerQueryValueW(
+            versionData.data(), L"\\",
+            reinterpret_cast<void**>(&fixedInfo), &fixedInfoSize) == 0 ||
+            fixedInfo == nullptr ||
+            fixedInfoSize < sizeof(VS_FIXEDFILEINFO) ||
+            fixedInfo->dwSignature != 0xFEEF04BD)
+        {
+            return false;
+        }
+
+        versionInfo = *fixedInfo;
+        return true;
+    }
+
+    std::string FormatFileVersion(const VS_FIXEDFILEINFO& versionInfo)
+    {
+        std::ostringstream output;
+        output << "main_file_version="
+            << HIWORD(versionInfo.dwFileVersionMS) << '.'
+            << LOWORD(versionInfo.dwFileVersionMS) << '.'
+            << HIWORD(versionInfo.dwFileVersionLS) << '.'
+            << LOWORD(versionInfo.dwFileVersionLS) << "\\r\\n";
+        return output.str();
+    }
+
     std::string FormatIdentity(const gt4sr::runtime::PeImageIdentity& identity)
     {
         std::ostringstream output;
@@ -107,7 +159,7 @@ namespace
             << " optional_magic=0x" << identity.optionalHeaderMagic
             << " timestamp=0x" << identity.timeDateStamp
             << " image_size=0x" << identity.sizeOfImage
-            << "\r\n";
+            << "\\r\\n";
         return output.str();
     }
 }
@@ -135,6 +187,20 @@ namespace gt4sr::runtime
         }
 
         log << FormatIdentity(identity);
+
+        VS_FIXEDFILEINFO fileVersion{};
+        if (ReadMainModuleFileVersion(fileVersion))
+        {
+            log << FormatFileVersion(fileVersion);
+        }
+        else
+        {
+            log << "main_file_version=unavailable\\r\\n";
+        }
+
+        // No executable build has an approved gameplay-hook profile yet.
+        // Version reporting is diagnostic only; unknown/unverified builds stay inert.
+        log << "compatibility_profile=unverified\\r\\n";
 
         std::wstring radardiscPath;
         const bool radardiscFound = gt4sr::assets::ResolveRadardiscPath(self, radardiscPath);
