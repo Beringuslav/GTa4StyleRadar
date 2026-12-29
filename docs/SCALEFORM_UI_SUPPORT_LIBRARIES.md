@@ -410,3 +410,14 @@ After calculating the help-text box position and dimensions, `SET_BACKGROUND_SIZ
 **Project relevance:** this is evidence that a Scaleform HUD component can report revised layout geometry to the game through an external-interface call. It is not evidence that this call can be invoked directly from the ASI, that it controls minimap placement, or that its native implementation is available as a supported C++ API. Any use for GTa4StyleRadar requires separate verification.
 
 The derived class `HUD_FLOATING_HELP_TEXT_1` only assigns the corresponding component enum and help-text type in the supplied implementation; it adds no radar-specific behavior.
+
+
+### Further confirmation: inline text icons are not radar blips
+
+The supplied `HUD_HELP_TEXT` implementation independently confirms that `Text.setTextWithIcons()` is used to place inline icon graphics into a text field through a dedicated `blipLayer`. It clears and recreates that layer whenever help text is updated. This corroborates the earlier observation in `HUD_FLOATING_HELP_TEXT`; it does not identify a minimap blip-rendering API.
+
+The supplied `HUD_RADIO_STATIONS_WHEEL` also calls `Text.setTextWithIcons()`, in this case to compose the `RADIO_SHARE` label and its icon in the radio information panel. Its `blipLayer` and `blipLayerOutline` names refer to those text-icon layers in the radio panel, not evidence of world-map blip rendering. Its circular station layout is a separate radio-selection interface and is not a radar implementation to reuse.
+
+`HUD_FLOATING_HELP_TEXT_1` and `HUD_FLOATING_HELP_TEXT_2` inherit the shared help-text behavior and only select their respective component enum and help-text type in the supplied constructors. `HUD_MP_INVENTORY` adds no radar-relevant behavior in the reviewed excerpt.
+
+**Implementation boundary:** treat `setTextWithIcons()` as a general Scaleform text-and-icon composition utility. Do not assume it creates, positions, clips, or updates gameplay radar blips.
