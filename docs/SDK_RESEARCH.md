@@ -53,6 +53,17 @@ References:
 - https://fivem-minimaps.com/guides/fivem-round-minimap
 - https://forum.cfx.re/t/release-forza-horizon-4-minimap/1283766/38
 
+### Standalone rounded blip clipping compatibility
+
+The rounded clipping function commonly shown in FiveM examples is documented by Cfx as a CFX client native (`SET_MINIMAP_CLIP_TYPE`, hash `0xB8B4490C`). It is not currently verified as a native callable by a standalone GTA V Legacy ASI. The GTA native catalog separately lists `DONT_TILT_MINIMAP_THIS_FRAME` at `0x6D14BFDC33B34F55`; this is a different function and must not be mistaken for rounded clipping.
+
+A search of the queried public standalone native catalog did not find `SET_MINIMAP_CLIP_TYPE`. Treat the function as Cfx-only for project implementation purposes unless direct Legacy evidence proves otherwise. No call to hash `0xB8B4490C` should be added to the plugin based only on FiveM documentation.
+
+References:
+- https://cfxnatives.dev/natives/SET_MINIMAP_CLIP_TYPE
+- https://lsmp.gg/docs/natives/hud
+- https://nativedb.scheenen.dev/secure
+
 ### Layout metadata
 
 Community research identifies separate minimap, minimap_mask, and minimap_blur entries in frontend.xml. This indicates that component layout and mask geometry need to be considered together, especially for widescreen and safe-zone settings.

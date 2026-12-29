@@ -51,6 +51,22 @@ References:
 - https://forum.cfx.re/t/release-forza-horizon-4-minimap/1283766/38
 - https://www.gta5-mods.com/misc/circle-map-mod
 
+### Rounded blip clipping: Cfx-only until proven otherwise
+
+A critical compatibility check was completed against public native references.
+
+- Cfx documents `SET_MINIMAP_CLIP_TYPE(int type)` with hash `0xB8B4490C` as a CFX client native. Its documented purpose is to switch the blip clipping object between rectangular and rounded.
+- This is not evidence that the same callable native exists in the standalone GTA V Legacy executable or is exposed by Script Hook V.
+- A separate GTA V native catalog identifies `DONT_TILT_MINIMAP_THIS_FRAME` as `0x6D14BFDC33B34F55`. Do not confuse that 64-bit GTA native hash with the Cfx clip native.
+- Public searches of the queried standalone native catalog did not locate `SET_MINIMAP_CLIP_TYPE`. This is not proof of absence from every game build, but it is enough to prohibit calling it from our ASI without independent verification.
+
+Implementation rule: do not call the Cfx hash from the ASI, do not alias it to a similarly named GTA native, and do not assume that changing `radarmasksm` / `radarmasklg` also clips independently rendered blips. The current supported direction is to investigate build-matched game assets and the actual Legacy rendering path. Any native-based route remains blocked until its presence, hash, signature, and behavior are verified in standalone Legacy.
+
+References:
+- https://cfxnatives.dev/natives/SET_MINIMAP_CLIP_TYPE
+- https://lsmp.gg/docs/natives/hud
+- https://nativedb.scheenen.dev/secure
+
 ## 4. Layout and aspect ratio
 
 Community examples also identify minimap layout data in frontend.xml, including separate entries for minimap, minimap_mask, and minimap_blur.
