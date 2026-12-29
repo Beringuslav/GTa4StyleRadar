@@ -89,6 +89,8 @@ namespace gt4sr::radar
         }
 
         RingRenderPlan candidate{};
+        candidate.band = band;
+
         if (!BuildRingSeparatorGeometry(
             band, separatorStrokeWidth, candidate.separators))
         {
