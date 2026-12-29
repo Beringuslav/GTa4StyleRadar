@@ -326,3 +326,87 @@ Reviewed from user-supplied source text:
 - `com.rockstargames.ui.tweenStar.easing.Sine`
 
 This is not yet a claim that every class in the wider UI library has been inspected. Append new findings to this document only when additional relevant source is supplied and reviewed. Keep the evidence boundary and original-versus-project-owned distinction explicit in every update.
+
+
+## Additional minimap movie findings
+
+The following findings are based only on ActionScript text supplied for review. They describe Scaleform-side behavior; they do not establish native call sites, texture contents, world-coordinate conventions, or runtime compatibility.
+
+### Minimap symbol-to-class registrations
+
+The supplied `Object.registerClass` actions establish these symbol/class mappings:
+
+| Registered symbol | ActionScript class |
+|---|---|
+| `altimeter_colour` | `com.rockstargames.gtav.minimap.AltimeterColour` |
+| `radar_ap` | `com.rockstargames.gtav.minimap.AP_ICON` |
+| `radar_business_inverted`, `radar_dock_inverted`, `radar_garage_inverted`, `radar_hanger_inverted`, `radar_helipad_inverted`, `radar_safehouse_inverted` | `com.rockstargames.gtav.minimap.InvertedBlip` |
+| `radar_green_and_friendly` | `com.rockstargames.gtav.minimap.GREEN_AND_FRIENDLY` |
+| `radar_green_and_net_player1` | `com.rockstargames.gtav.minimap.GREEN_AND_NET_PLAYER1` |
+| `radar_green_and_net_player2` | `com.rockstargames.gtav.minimap.GREEN_AND_NET_PLAYER2` |
+| `radar_green_and_net_player3` | `com.rockstargames.gtav.minimap.GREEN_AND_NET_PLAYER3` |
+| `radar_net_player1_and_net_player2` | `com.rockstargames.gtav.minimap.NET_PLAYER1_AND_NET_PLAYER2` |
+| `radar_net_player1_and_net_player3` | `com.rockstargames.gtav.minimap.NET_PLAYER1_AND_NET_PLAYER3` |
+| `radar_rp` | `com.rockstargames.gtav.minimap.RP_ICON` |
+| `radar_wanted_radius` | `com.rockstargames.gtav.minimap.WantedRadiusBlip` |
+| `stealth_blip_sonar`, `stealth_blip_sonar_fill` | `com.rockstargames.gtav.minimap.StealthBlip` |
+
+Several different symbols therefore share one behavior class. In particular, the inverted location symbols share `InvertedBlip`, and both sonar symbols share `StealthBlip`. This is evidence of symbol registration only; it does not establish when each symbol is instantiated or displayed.
+
+### Main map controller and layer handling
+
+The supplied root-frame action for this movie constructs `com.rockstargames.gtav.minimap.MINIMAP_MAIN_MAP(this)` as `TIMELINE` and then stops the root timeline.
+
+The controller's `mapComponents` array has 23 positions, of which 18 contain component names:
+
+- indices 0–4 map to `component_0`–`component_4`;
+- index 5 is undefined;
+- indices 6–15 map to `component_5`–`component_14`;
+- indices 16–19 are undefined;
+- indices 20–22 map to `component_15`–`component_17`.
+
+The class exposes these relevant operations:
+
+- `REGISTER_MAP_LAYER(_MAP)` attaches a `TXD_MC` movie clip and stores it as `TXDLAYER`.
+- `REGISTER_ROADS_LAYER(_ROADS)` stores a roads-layer reference.
+- `TOGGLE_COMPONENT(component, visible, hudColour)` toggles a selected map component. Index 4 is a special roads-overlay path, using the registered roads layer when available or the freeway layer otherwise. An optional HUD colour is applied through `Colour.ApplyHudColour`.
+- `SHOW_AIRCRAFT_COMPONENTS(shouldBeVisible)` toggles component indices 0–3 together.
+- `SET_BITMAP_MAP_ON(txd, xpos, ypos)` replaces an existing named texture clip, attaches a new `TXD_MC` at the supplied outer position, and calls its loader method.
+- `SET_BITMAP_MAP_OFF(txd)` removes the named texture clip.
+- `hideALlComponents()` iterates the component list and hides the corresponding clips. Some array positions are undefined, so the supplied code alone does not establish that every iteration resolves to a valid clip.
+
+The supplied `debug()` method duplicates the component-toggle logic; it does not establish a separate rendering path.
+
+**Project relevance:** this documents that the original Scaleform map movie can independently toggle map layers, apply game HUD colours, group some components for aircraft presentation, and attach/remove named texture layers. It does not identify the visual contents of the component slots, the map's world transform, or how the native game invokes these methods.
+
+### Map texture loader
+
+The registered symbol `TXD_MC` maps to `com.rockstargames.gtav.minimap.minimap_txd_loader`.
+
+Its `SET_BITMAP_MAP_ON(txd, xpos, ypos)` creates an inner clip at (0,0) and loads `img://<textureDict>/<textureDict>` using `MovieClipLoader`. On load completion, the inner texture clip is set to 3834 × 3834. The outer `MINIMAP_MAIN_MAP` attachment receives the supplied x/y position; the inner loader's own implementation does not use its xpos/ypos parameters to position the loaded image.
+
+### Fog-of-war texture loader
+
+The registered symbol `FOG_MC` maps to `com.rockstargames.gtav.minimap.minimap_fogOfWar_txd_loader`.
+
+Its `SET_BITMAP_FOG_ON(txd, xpos, ypos, xsize, ysize)` creates a named clip at (0,0), stores the requested dimensions, and loads `img://<textureDict>/<textureDict>`. On load completion, it sets the loaded clip to the stored width and height. The xpos/ypos arguments are not used in the shown loader implementation.
+
+**Evidence limit:** these classes establish texture-loading and clip-sizing behavior, not the actual contents or semantics of the texture dictionaries. The reviewed map movie contains resources described as belonging to an Online map release; those visual resources are not assumed to be assets for GTa4StyleRadar. The loader behavior remains useful as architectural reference only.
+
+## HUD-side component positioning and inline icon evidence
+
+The supplied `HUD_FLOATING_HELP_TEXT` ActionScript contains two potentially useful integration observations. This class is not a radar renderer, so these findings must not be treated as proof of the radar's own implementation.
+
+### Inline icon composition
+
+The `SET_HELP_TEXT_RAW` method calls `Text.setTextWithIcons(...)`, passing a dedicated `blipLayer` MovieClip and the help-text field. This demonstrates that the HUD's text utility can compose icon elements into a text presentation using a separate MovieClip layer.
+
+**Project relevance:** this is a reference for how Scaleform can combine icon graphics and text. It does not prove that radar blips use this helper or that the same method is appropriate for the circular radar.
+
+### Revised HUD component geometry
+
+After calculating the help-text box position and dimensions, `SET_BACKGROUND_SIZE()` calls the external interface function `SET_REVISED_COMPONENT_VALUES` with `HUD_TYPE`, the component enum, and normalized x/y/width/height values (the class normalizes against 1280 × 720).
+
+**Project relevance:** this is evidence that a Scaleform HUD component can report revised layout geometry to the game through an external-interface call. It is not evidence that this call can be invoked directly from the ASI, that it controls minimap placement, or that its native implementation is available as a supported C++ API. Any use for GTa4StyleRadar requires separate verification.
+
+The derived class `HUD_FLOATING_HELP_TEXT_1` only assigns the corresponding component enum and help-text type in the supplied implementation; it adds no radar-specific behavior.
