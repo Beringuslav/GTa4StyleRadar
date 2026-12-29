@@ -1,4 +1,5 @@
 #include "gt4sr/pattern_scan.hpp"
+#include "gt4sr/build_identity.hpp"
 
 namespace gt4sr::runtime
 {
@@ -59,5 +60,16 @@ namespace gt4sr::runtime
         }
 
         return result;
+    }
+
+    PatternScanResult ScanMainModuleText(BytePatternView pattern) noexcept
+    {
+        PeSectionView textSection{};
+        if (!ReadMainModuleSection(".text", textSection))
+        {
+            return {};
+        }
+
+        return ScanPattern(textSection.data, textSection.size, pattern);
     }
 }

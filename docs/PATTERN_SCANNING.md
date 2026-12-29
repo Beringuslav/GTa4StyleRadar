@@ -11,7 +11,9 @@ The PatternScan helper supports exact bytes and wildcard bytes. The mask is leng
 - x requires an exact byte match;
 - ? accepts any byte.
 
-The result reports whether the pattern description was valid, the total number of matches, and the first match offset (or NoMatch). A signature with zero matches or more than one match is not hookable. Never silently take the first result from an ambiguous scan.
+The generic scanner returns whether the pattern description was valid, the total number of matches, and the first match offset (or NoMatch). A signature with zero matches or more than one match is not hookable. Never silently take the first result from an ambiguous scan.
+
+The loaded-module helper can read a named PE section from the main executable. The runtime pattern scanner deliberately accepts only the .text section; it refuses .rdata and other non-code sections. It also refuses a section whose mapped memory is not readable or spans multiple VirtualQuery protection regions.
 
 ## Required hook-validation record
 
@@ -30,4 +32,4 @@ A mid-function pattern found in a third-party mod is only a research anchor. It 
 
 ## Current status
 
-The generic scanner and unit tests are implemented. It is not yet connected to the loaded GTA V executable, and no game-specific pattern is installed or used to patch code. Runtime hook installation remains disabled until target-build signatures and state guards are verified.
+The generic scanner can inspect the loaded main executable's .text section and has unit tests for exact, wildcard, missing, duplicate and malformed signatures. It is not yet invoked by runtime initialization, and no game-specific pattern is installed or used to patch code. Runtime hook installation remains disabled until target-build signatures and state guards are verified.

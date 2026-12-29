@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 
 namespace gt4sr::runtime
 {
@@ -15,6 +16,13 @@ namespace gt4sr::runtime
         bool IsX64() const noexcept;
     };
 
+    struct PeSectionView
+    {
+        const std::uint8_t* data = nullptr;
+        std::size_t size = 0;
+        std::uint32_t virtualAddress = 0;
+    };
+
     // Parses the DOS header, NT signature, COFF header and optional header
     // from an in-memory PE image. Does not read files or modify memory.
     bool ParsePeImageIdentity(
@@ -22,7 +30,21 @@ namespace gt4sr::runtime
         std::size_t imageSize,
         PeImageIdentity& identity) noexcept;
 
+    // Finds a section in a loaded-image layout using its PE section name.
+    // The returned view points into the supplied image buffer.
+    bool FindPeSection(
+        const std::uint8_t* image,
+        std::size_t imageSize,
+        std::string_view sectionName,
+        PeSectionView& section) noexcept;
+
     // Reads only the loaded main module's in-memory PE headers. Call this
     // from runtime initialization, never as part of file or game asset I/O.
     bool ReadMainModuleIdentity(PeImageIdentity& identity) noexcept;
+
+    // Returns a readable view of a section in the loaded main module.
+    // Refuses sections that cross a VirtualQuery protection region.
+    bool ReadMainModuleSection(
+        std::string_view sectionName,
+        PeSectionView& section) noexcept;
 }

@@ -1,4 +1,5 @@
 #include "gt4sr/pattern_scan.hpp"
+#include "gt4sr/build_identity.hpp"
 
 #include <cstdint>
 #include <iostream>
@@ -19,9 +20,7 @@ namespace
 
 int main()
 {
-    using gt4sr::runtime::BytePatternView;
-    using gt4sr::runtime::PatternScanResult;
-    using gt4sr::runtime::ScanPattern;
+    using namespace gt4sr::runtime;
 
     const std::uint8_t image[] = {
         0x00, 0xDE, 0xAD, 0xBE, 0xEF, 0x01,
@@ -84,6 +83,21 @@ int main()
         { exactBytes, "xxxx", sizeof(exactBytes) });
     Check(shortData.valid && shortData.matchCount == 0,
         "valid pattern against short data reports no matches");
+
+    PeSectionView textSection{};
+    Check(ReadMainModuleSection(".text", textSection),
+        "current test process text section is readable");
+    if (textSection.data != nullptr && textSection.size != 0)
+    {
+        const std::uint8_t firstByte[] = { textSection.data[0] };
+        const auto mainTextScan = ScanMainModuleText({ firstByte, "x", 1 });
+        Check(mainTextScan.valid && mainTextScan.matchCount >= 1,
+            "main executable .text section is scanned");
+    }
+
+    const std::uint8_t anyByte[] = { 0x00 };
+    Check(!ScanMainModuleSection(".rdata", { anyByte, "x", 1 }).valid,
+        "non-code section is refused for signature scanning");
 
     if (failures != 0)
     {

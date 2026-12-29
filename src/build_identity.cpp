@@ -14,6 +14,7 @@ namespace
     constexpr std::uint32_t kNtSignature = 0x00004550;
     constexpr std::uint16_t kAmd64Machine = 0x8664;
     constexpr std::uint16_t kPe32PlusMagic = 0x020B;
+    constexpr std::size_t kSectionHeaderSize = 40;
 
     bool HasRange(std::size_t imageSize, std::size_t offset, std::size_t length) noexcept
     {
@@ -55,6 +56,36 @@ namespace
             return false;
         }
     }
+
+    bool ReadNtHeaderOffsets(
+        const std::uint8_t* image,
+        std::size_t imageSize,
+        std::size_t& coffOffset,
+        std::size_t& optionalHeaderOffset,
+        std::uint16_t& numberOfSections,
+        std::uint16_t& optionalHeaderSize) noexcept
+    {
+        if (image == nullptr || !HasRange(imageSize, 0, 0x40) ||
+            ReadU16(image, 0) != kDosSignature)
+        {
+            return false;
+        }
+
+        const std::size_t ntOffset = static_cast<std::size_t>(ReadU32(image, 0x3C));
+        if (!HasRange(imageSize, ntOffset, 24) ||
+            ReadU32(image, ntOffset) != kNtSignature)
+        {
+            return false;
+        }
+
+        coffOffset = ntOffset + 4;
+        numberOfSections = ReadU16(image, coffOffset + 2);
+        optionalHeaderSize = ReadU16(image, coffOffset + 16);
+        optionalHeaderOffset = coffOffset + 20;
+
+        return optionalHeaderSize >= 60 &&
+            HasRange(imageSize, optionalHeaderOffset, optionalHeaderSize);
+    }
 }
 
 namespace gt4sr::runtime
@@ -70,40 +101,22 @@ namespace gt4sr::runtime
         PeImageIdentity& identity) noexcept
     {
         identity = {};
-        if (image == nullptr || !HasRange(imageSize, 0, 0x40))
+        std::size_t coffOffset = 0;
+        std::size_t optionalHeaderOffset = 0;
+        std::uint16_t numberOfSections = 0;
+        std::uint16_t optionalHeaderSize = 0;
+        if (!ReadNtHeaderOffsets(
+            image, imageSize, coffOffset, optionalHeaderOffset,
+            numberOfSections, optionalHeaderSize))
         {
             return false;
         }
 
-        if (ReadU16(image, 0) != kDosSignature)
-        {
-            return false;
-        }
+        (void)numberOfSections;
+        (void)optionalHeaderSize;
 
-        const std::uint32_t ntOffsetValue = ReadU32(image, 0x3C);
-        const std::size_t ntOffset = static_cast<std::size_t>(ntOffsetValue);
-        if (!HasRange(imageSize, ntOffset, 24))
-        {
-            return false;
-        }
-
-        if (ReadU32(image, ntOffset) != kNtSignature)
-        {
-            return false;
-        }
-
-        const std::size_t coffOffset = ntOffset + 4;
         const std::uint16_t machine = ReadU16(image, coffOffset);
         const std::uint32_t timeDateStamp = ReadU32(image, coffOffset + 4);
-        const std::uint16_t optionalHeaderSize = ReadU16(image, coffOffset + 16);
-        const std::size_t optionalHeaderOffset = coffOffset + 20;
-
-        if (optionalHeaderSize < 60 ||
-            !HasRange(imageSize, optionalHeaderOffset, optionalHeaderSize))
-        {
-            return false;
-        }
-
         const std::uint16_t optionalHeaderMagic = ReadU16(image, optionalHeaderOffset);
         const std::uint32_t sizeOfImage = ReadU32(image, optionalHeaderOffset + 56);
         if (sizeOfImage == 0)
@@ -116,6 +129,86 @@ namespace gt4sr::runtime
         identity.timeDateStamp = timeDateStamp;
         identity.sizeOfImage = sizeOfImage;
         return true;
+    }
+
+    bool FindPeSection(
+        const std::uint8_t* image,
+        std::size_t imageSize,
+        std::string_view sectionName,
+        PeSectionView& section) noexcept
+    {
+        section = {};
+        if (sectionName.empty() || sectionName.size() > 8)
+        {
+            return false;
+        }
+
+        std::size_t coffOffset = 0;
+        std::size_t optionalHeaderOffset = 0;
+        std::uint16_t numberOfSections = 0;
+        std::uint16_t optionalHeaderSize = 0;
+        if (!ReadNtHeaderOffsets(
+            image, imageSize, coffOffset, optionalHeaderOffset,
+            numberOfSections, optionalHeaderSize))
+        {
+            return false;
+        }
+
+        (void)optionalHeaderOffset;
+        const std::size_t sectionTableOffset = coffOffset + 20 + optionalHeaderSize;
+        if (numberOfSections == 0 ||
+            numberOfSections > (static_cast<std::size_t>(-1) / kSectionHeaderSize))
+        {
+            return false;
+        }
+
+        const std::size_t sectionTableSize =
+            static_cast<std::size_t>(numberOfSections) * kSectionHeaderSize;
+        if (!HasRange(imageSize, sectionTableOffset, sectionTableSize))
+        {
+            return false;
+        }
+
+        for (std::size_t i = 0; i < numberOfSections; ++i)
+        {
+            const std::size_t headerOffset = sectionTableOffset + i * kSectionHeaderSize;
+            bool nameMatches = true;
+            for (std::size_t nameIndex = 0; nameIndex < 8; ++nameIndex)
+            {
+                const char expected = nameIndex < sectionName.size()
+                    ? sectionName[nameIndex]
+                    : '\0';
+                if (static_cast<char>(image[headerOffset + nameIndex]) != expected)
+                {
+                    nameMatches = false;
+                    break;
+                }
+            }
+
+            if (!nameMatches)
+            {
+                continue;
+            }
+
+            const std::uint32_t virtualSize = ReadU32(image, headerOffset + 8);
+            const std::uint32_t virtualAddress = ReadU32(image, headerOffset + 12);
+            const std::uint32_t rawSize = ReadU32(image, headerOffset + 16);
+            const std::size_t sectionSize = virtualSize != 0 ? virtualSize : rawSize;
+
+            if (sectionSize == 0 ||
+                virtualAddress > imageSize ||
+                sectionSize > imageSize - virtualAddress)
+            {
+                return false;
+            }
+
+            section.data = image + virtualAddress;
+            section.size = sectionSize;
+            section.virtualAddress = virtualAddress;
+            return true;
+        }
+
+        return false;
     }
 
     bool ReadMainModuleIdentity(PeImageIdentity& identity) noexcept
@@ -158,6 +251,59 @@ namespace gt4sr::runtime
         }
 
         identity = parsed;
+        return true;
+    }
+
+    bool ReadMainModuleSection(
+        std::string_view sectionName,
+        PeSectionView& section) noexcept
+    {
+        section = {};
+        PeImageIdentity identity{};
+        if (!ReadMainModuleIdentity(identity))
+        {
+            return false;
+        }
+
+        HMODULE module = GetModuleHandleW(nullptr);
+        if (module == nullptr)
+        {
+            return false;
+        }
+
+        PeSectionView parsed{};
+        if (!FindPeSection(
+            reinterpret_cast<const std::uint8_t*>(module),
+            identity.sizeOfImage,
+            sectionName,
+            parsed))
+        {
+            return false;
+        }
+
+        MEMORY_BASIC_INFORMATION memoryInfo{};
+        if (VirtualQuery(parsed.data, &memoryInfo, sizeof(memoryInfo)) == 0 ||
+            memoryInfo.State != MEM_COMMIT ||
+            !IsReadableProtection(memoryInfo.Protect))
+        {
+            return false;
+        }
+
+        const auto regionBase = reinterpret_cast<std::uintptr_t>(memoryInfo.BaseAddress);
+        const auto sectionBase = reinterpret_cast<std::uintptr_t>(parsed.data);
+        if (sectionBase < regionBase ||
+            sectionBase - regionBase >= memoryInfo.RegionSize)
+        {
+            return false;
+        }
+
+        const std::size_t offset = static_cast<std::size_t>(sectionBase - regionBase);
+        if (parsed.size > memoryInfo.RegionSize - offset)
+        {
+            return false;
+        }
+
+        section = parsed;
         return true;
     }
 }

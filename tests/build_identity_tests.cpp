@@ -47,12 +47,41 @@ namespace
         WriteU32(image, 0x98 + 56, 0x00100000);
         return image;
     }
+
+    std::vector<std::uint8_t> MakePeImageWithTextSection()
+    {
+        std::vector<std::uint8_t> image(0x400, 0);
+        WriteU16(image, 0, 0x5A4D);
+        WriteU32(image, 0x3C, 0x80);
+        WriteU32(image, 0x80, 0x00004550);
+        WriteU16(image, 0x84, 0x8664);
+        WriteU16(image, 0x86, 1);
+        WriteU32(image, 0x88, 0x87654321);
+        WriteU16(image, 0x94, 0xF0);
+        WriteU16(image, 0x98, 0x020B);
+        WriteU32(image, 0x98 + 56, 0x400);
+
+        const std::size_t section = 0x98 + 0xF0;
+        image[section + 0] = '.';
+        image[section + 1] = 't';
+        image[section + 2] = 'e';
+        image[section + 3] = 'x';
+        image[section + 4] = 't';
+        WriteU32(image, section + 8, 0x20);
+        WriteU32(image, section + 12, 0x200);
+        WriteU32(image, section + 16, 0x20);
+
+        image[0x200] = 0x48;
+        image[0x201] = 0x89;
+        image[0x202] = 0x5C;
+        image[0x203] = 0x24;
+        return image;
+    }
 }
 
 int main()
 {
-    using gt4sr::runtime::ParsePeImageIdentity;
-    using gt4sr::runtime::PeImageIdentity;
+    using namespace gt4sr::runtime;
 
     auto image = MakePeImage();
     PeImageIdentity identity{};
@@ -103,12 +132,36 @@ int main()
     Check(!ParsePeImageIdentity(nullptr, 0, identity),
         "null image pointer is rejected");
 
-    Check(gt4sr::runtime::ReadMainModuleIdentity(identity),
+    auto imageWithSection = MakePeImageWithTextSection();
+    PeSectionView section{};
+    Check(FindPeSection(imageWithSection.data(), imageWithSection.size(),
+        ".text", section),
+        "PE text section is found");
+    Check(section.data == imageWithSection.data() + 0x200 &&
+          section.size == 0x20 && section.virtualAddress == 0x200,
+        "PE text section view uses mapped virtual address and size");
+    Check(!FindPeSection(imageWithSection.data(), imageWithSection.size(),
+        ".rdata", section),
+        "missing PE section is rejected");
+
+    imageWithSection = MakePeImageWithTextSection();
+    const std::size_t sectionHeader = 0x98 + 0xF0;
+    WriteU32(imageWithSection, sectionHeader + 12, 0x3F0);
+    Check(!FindPeSection(imageWithSection.data(), imageWithSection.size(),
+        ".text", section),
+        "out-of-range PE section is rejected");
+
+    Check(ReadMainModuleIdentity(identity),
         "current test process main module headers are readable");
     Check(identity.IsX64(),
         "current test process is identified as x64");
     Check(identity.sizeOfImage != 0,
         "current test process image size is available");
+
+    Check(ReadMainModuleSection(".text", section),
+        "current test process text section is readable");
+    Check(section.data != nullptr && section.size != 0,
+        "current process text section view is populated");
 
     if (failures != 0)
     {
