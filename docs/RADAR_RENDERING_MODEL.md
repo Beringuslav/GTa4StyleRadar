@@ -2,6 +2,22 @@
 
 Research status: public-source findings, not yet verified against the user's installed GTA V Legacy build.
 
+## 0. Strict frontend.xml scope boundary
+
+The user's modified `frontend.xml` has a single `<minimap v="1.0">` block containing both gameplay radar entries and pause-menu map entries. Therefore, the XML block itself is not a modification target. Every `<data name="...">` entry must be classified independently.
+
+| Entry | Project scope |
+|---|---|
+| `minimap`, `minimap_mask`, `minimap_blur` | Small gameplay HUD radar: in scope |
+| `bigmap`, `bigmap_mask`, `bigmap_blur` | Expanded gameplay HUD radar: in scope, preserve its original behavior |
+| `pausemap`, `pausemap_mask` | Pause-menu map: explicitly out of scope; do not modify |
+| `gallery`, `gallery_mask` | Pause/menu gallery layout: out of scope; do not modify |
+| `golf_courses` | Preserve as-is; not a radar target |
+
+The `<PauseMenu>` section and all other frontend components are also out of scope. In particular, do not change the pause map's alignment, position, dimensions, mask, or rendering. The gameplay radar work must not alter the map shown beside the pause-menu settings.
+
+The read-only inventory tool `tools/inspect_frontend_minimap.py` reports these entries separately. Its test fixture includes the user's supplied values for the gameplay radar, expanded radar, and pause map, and verifies that `pausemap` / `pausemap_mask` remain classified as out of scope. This is a scope guard, not an XML patcher.
+
 ## 1. The radar is not one monolithic HUD widget
 
 The strongest current technical lead is a separation between the game-rendered map layer and the minimap Scaleform layer.
@@ -32,11 +48,6 @@ This gives us a promising route: modify the existing movie's presentation while 
 Do not use the commonly copied layout value 3 as the solution. It selects a golf layout without the normal bars and can also remove or disturb satnav elements. That is useful evidence about the movie's structure, not an implementation for this project.
 
 Preserve the existing satnav, air meter, aircraft indicators, restart behavior, and every other movie method that the game uses.
-
-References:
-- https://fivem-minimaps.com/guides/fivem-minimap-scaleform-health-armour
-- https://blog.jgscripts.com/hiding-health-armour-bars-minimap-gfx
-- https://forum.cfx.re/t/how-to-remove-the-health-and-armour-bars-from-the-minimap-both-gfx-and-lua-code-methods/5226665
 
 ### Extracted Scaleform class structure
 
@@ -90,125 +101,27 @@ A critical compatibility check was completed against public native references.
 - Cfx documents `SET_MINIMAP_CLIP_TYPE(int type)` with hash `0xB8B4490C` as a CFX client native. Its documented purpose is to switch the blip clipping object between rectangular and rounded.
 - This is not evidence that the same callable native exists in the standalone GTA V Legacy executable or is exposed by Script Hook V.
 - A separate GTA V native catalog identifies `DONT_TILT_MINIMAP_THIS_FRAME` as `0x6D14BFDC33B34F55`. Do not confuse that 64-bit GTA native hash with the Cfx clip native.
-- Public searches of the queried standalone native catalog did not locate `SET_MINIMAP_CLIP_TYPE`. This is not proof of absence from every game build, but it is enough to prohibit calling it from our ASI without independent verification.
+- Public standalone native references checked so far do not establish an equivalent general-purpose rounded blip-clipping native for GTA V Legacy.
 
-Implementation rule: do not call the Cfx hash from the ASI, do not alias it to a similarly named GTA native, and do not assume that changing `radarmasksm` / `radarmasklg` also clips independently rendered blips. The current supported direction is to investigate build-matched game assets and the actual Legacy rendering path. Any native-based route remains blocked until its presence, hash, signature, and behavior are verified in standalone Legacy.
+Until a target-build implementation is verified, do not call the Cfx native from the ASI, do not invent a hash or address, and do not enumerate and manually reposition individual blips. Locate and verify the actual standalone radar projection/clamping path first.
 
-References:
-- https://cfxnatives.dev/natives/SET_MINIMAP_CLIP_TYPE
-- https://lsmp.gg/docs/natives/hud
-- https://nativedb.scheenen.dev/secure
+The clipping work must preserve blip priority, visibility/fade, scale, sprite, color, mission semantics, player arrow, off-screen indicators, and interior-map behavior. GPS route clipping may be a separate path and must be investigated independently.
 
-## 3A. Blip perimeter behavior on a circular radar
+See [MINIMAP_CLIP_COMPATIBILITY.md](MINIMAP_CLIP_COMPATIBILITY.md) for the standalone-vs-Cfx compatibility findings.
 
-The user clarified the remaining visual defect: after replacing `radarmasksm` and `radarmasklg`, map pixels become circular, but location blips (shops, missions, waypoint-related markers) still behave as if their visible perimeter/clamping region were the original rectangular radar. This is not a request to rotate each icon glyph around its own center.
+## 3A. Blip perimeter is separate from the map mask
 
-The distinction is important:
+A circular mask changes which map pixels are visible; it does not, by itself, prove that the engine changes the rectangular edge/clamp used to position off-screen blips.
 
-- The mask changes which map pixels are visible.
-- Blips are rendered by the radar engine as a separate layer.
-- The blip layer needs its own rounded clipping/perimeter rule. Moving or rotating individual blip handles is not a general fix and would break world-position accuracy, waypoint behavior, or directional icons.
+The required behavior is radial edge limiting: a blip outside the circular viewport should retain its direction from the radar center and be placed at the circle boundary, with enough inset that its rendered sprite remains fully visible. This must be applied at the actual engine-managed projection/submission point, not by manually moving a hard-coded list of known mission/shop blips.
 
-FiveM/Cfx documents `SET_MINIMAP_CLIP_TYPE(int type)` as a CFX-specific native: type 0 selects rectangular blip clipping and type 1 rounded clipping. Its presence in Cfx documentation is not proof that the standalone GTA V Legacy executable exposes the same native. Do not call Cfx hash `0xB8B4490C` from this ASI unless a matching standalone executable implementation and ABI are independently verified.
+The current `CircularClipGeometry` helper implements only the mathematical projection and is covered by unit tests. It is not connected to the game renderer yet.
 
-### Build-labelled script-facing evidence
+## 4. Small HUD radar, expanded HUD radar, and pause map are distinct targets
 
-A public reverse-engineering project documents GTA V build `1.0.3725.0` using its extracted `frontend.xml`, `hudcolor.dat`, game scripts, and Scaleform archives. Its inventory records 106 HUD blip natives and extensive use of the original engine blip API: creation for coordinates/entities, sprite and color selection, scale/alpha, routes, priorities, short-range filtering, existence checks, and removal. It also records `SET_RADAR_AS_INTERIOR_THIS_FRAME` / `SET_RADAR_AS_EXTERIOR_THIS_FRAME` for switching radar context, and 283 interior map movies in `scaleform_minimap`.
+The frontend layout contains distinct entries for the small gameplay radar, expanded gameplay radar, and pause-menu map. Their visual similarity does not make them interchangeable.
 
-This is useful evidence that the script-facing system is broad and engine-managed, not a short list of shop or mission icons that our mod can safely enumerate. It is **not** evidence of the internal native renderer's exact projection/clamping algorithm, and build 1.0.3725.0 must not be assumed identical to the user's installed Legacy executable.
+The small HUD radar is the primary target. The expanded gameplay radar is a separate state that must be preserved and tested; whether it receives a circular mask or remains rectangular must follow the agreed gameplay design and not be inferred from the pause map.
 
-The implementation must therefore preserve the original blip API and interior/exterior transitions. The missing research target is still below the script-facing API: identify the build-matched native/render submission point where the engine applies the rectangular blip perimeter, or establish a safe render-layer clip that affects only radar blips.
+The pause-menu map is explicitly excluded from this project. Its map, mask, layout and menu behavior must remain unchanged.
 
-Source: https://github.com/Goodvibes74/gta5-under-the-hood/blob/main/docs/ui/hud-colours-blips.md
-
-Current implementation direction for standalone Legacy:
-
-1. Identify the exact engine-side blip clipping/perimeter state or render path used by the target executable.
-2. Determine whether it can be selected or safely adapted through an existing standalone native or a build-verified hook.
-3. If the engine path cannot be adapted safely, investigate a bounded render-state/scissor/stencil solution that clips only the radar's blip layer, without replacing the map renderer or redrawing all game blips.
-4. Treat the GPS route as a separate validation case; community reports indicate it may use a separate vector path and can still escape a circular mask/clip.
-5. Preserve off-screen blip edge behavior, player heading arrow, north marker, vertical indicators, interior maps, expanded radar, and all original waypoint/GPS semantics.
-
-A script that enumerates known blips and changes their coordinates or rotations is explicitly not an acceptable general solution: most built-in mission/world blips are engine-managed, and per-blip rewriting would be incomplete and fragile.
-
-Evidence:
-- FiveM guide distinguishes mask pixels from separately clipped blips and documents the Cfx-only rounded clip selector: https://fivem-minimaps.com/guides/fivem-round-minimap
-- Cfx native declaration identifies the API namespace as CFX: https://github.com/citizenfx/fivem/blob/master/ext/native-decls/SetMinimapClipType.md
-- Community discussion reports GPS route leakage as a separate clipping issue: https://www.reddit.com/r/ModdingLab/comments/1wlxjtv
-
-### Gameplay HUD vs pause-menu map: component-level separation
-
-A reproduced `frontend.xml` block distinguishes the gameplay radar components from the pause-menu map components:
-
-- Gameplay HUD: `minimap`, `minimap_mask`, `minimap_blur`.
-- Expanded gameplay HUD: `bigmap`, `bigmap_mask`, `bigmap_blur`.
-- Pause-menu map: `pausemap`, `pausemap_mask`.
-
-These names are separate component entries, not alternate names for one radar. The project may change only the gameplay HUD groups. The pause-menu entries and their consumers must remain unchanged. Exact coordinates and dimensions are build-dependent; public examples are not values to copy into the user's installation.
-
-A further public Scaleform inventory identifies `minimap` as an engine-loaded movie in the radar asset group, while pause-menu pages are in the separate frontend group. This supports investigating the HUD radar and pause UI as distinct consumers, but does not by itself prove that every map texture or tile asset is exclusive to one context.
-
-References:
-- https://forum.cfx.re/t/get-and-or-configure-minimap-data/2650210
-- https://github.com/Goodvibes74/gta5-under-the-hood/blob/main/docs/ui/scaleform.md
-- https://github.com/Goodvibes74/gta5-under-the-hood/blob/main/docs/ui/hud-colours-blips.md
-
-### `minimap_main_map.gfx`: shared-asset hazard, not a patch target
-
-Public extractions contain symbols named `blipLayer`, `blipContainer`, and square-mask variants in `minimap_main_map.gfx`. Their presence does not establish a safe hook for the small gameplay HUD radar.
-
-Crucially, public modding material shows `minimap_main_map.gfx` and its associated map assets can affect map content visible on both the radar and pause map. Therefore the file must be treated as a shared-context asset, not as a file that belongs only to the pause menu or only to the HUD.
-
-**Implementation rule:** do not edit or replace `minimap_main_map.gfx`, its timeline, masks, or containers as part of this project unless a target-build-specific approach proves that the change is isolated to the gameplay HUD and leaves the pause-menu map unchanged. Until then it is read-only. Do not treat `blipLayer` or `blipContainer` as an approved runtime hook.
-
-The exact runtime path for built-in blips on the small gameplay HUD remains unresolved. The exported ActionScript and symbol tables do not establish the engine's world-to-radar transform or rectangular perimeter clamp. Continue investigating the active gameplay HUD path without touching shared map assets or pause-menu resources.
-
-Structural references (background only):
-- https://github.com/floppystudiodev/GTAV-Scaleforms-Decompiled/tree/main/minimap_main_map.gfx
-- https://github.com/TomasA7x/GTA-5-Old-Gen-Repository/tree/main/Documentation/Scaleforms/Scaleform%20Minimap/minimap_main_map.gfx
-- https://docs.f5stud.io/docs/gta6-inspired-hud/gta6-atlasmap/installation
-
-## 4. Layout and aspect ratio
-
-Community examples also identify minimap layout data in frontend.xml, including separate entries for minimap, minimap_mask, and minimap_blur.
-
-The mask is applied within a screen-space rectangle, so the mask's texture aspect ratio and the minimap component dimensions must be considered together. A mathematically circular source texture can appear elliptical if stretched into a non-square viewport.
-
-The project must calculate and validate the small-map and expanded-map layouts separately, including safe-zone and widescreen behavior.
-
-Reference: https://forum.cfx.re/t/get-and-or-configure-minimap-data/2650210
-
-## 5. Proposed implementation direction
-
-The current evidence favors a layered approach:
-
-1. Preserve the game's native radar/map renderer and all its state.
-2. Establish the correct circular mask and clipping behavior for both normal and expanded radar.
-3. Adapt the existing minimap Scaleform movie so its live health, armor, and ability values are drawn as three equal 120-degree arcs around the ring.
-4. Keep satnav, interior indicators, underwater air meter, aircraft indicators, and other original radar states intact.
-5. Use the native ASI only for functions that require runtime integration and have a verified single-player interface. Do not add a speculative hook just to justify an ASI-only architecture.
-
-This may result in an ASI plus build-matched asset package. That is preferable to a fragile ASI-only implementation that discards original functionality.
-
-## 6. Explicit unknowns and validation gates
-
-Not yet established:
-
-- whether the relevant mask replacement can be done at runtime in single-player through a supported native;
-- whether the Legacy build accepts the same mask/clip behavior described by Cfx;
-- the exact Scaleform ActionScript structure and symbol names in the user's game build;
-- how the three arcs should map to the game's actual health, armor and protagonist-specific ability update calls;
-- how the modified movie behaves after radar restarts, respawn, pause-menu transitions, resolution changes, big-map toggles and game updates.
-
-Before implementation, obtain and inspect the target build's own minimap.gfx, associated texture dictionary and frontend.xml. Then record exact symbol/function names and compare the unmodified and modified movie.
-
-## 7. Non-negotiable acceptance tests
-
-- The map itself remains the game's map, not a recreated approximation.
-- Roads, water, terrain, player arrow, blips, markers and GPS route remain visible and correctly clipped.
-- The circular map remains correctly shaped at different aspect ratios and safe-zone settings.
-- Small radar and expanded radar both work.
-- Health, armor and ability are live values; each occupies exactly one third of the ring.
-- Michael, Franklin and Trevor retain their original special-ability mechanics.
-- Satnav, interior maps, underwater air meter, aircraft indicators and other radar states continue to work.
-- No other HUD component or game mechanic is changed.
