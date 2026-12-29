@@ -101,7 +101,7 @@ The runtime implementation must:
 - apply the gameplay circle only after a target-build-verified gameplay-HUD state check;
 - preserve original behavior for pause maps, custom maps and non-gameplay contexts;
 - preserve original blip registration, filtering, priority, sprite, colour, alpha/fade, scale, mission semantics and projection;
-- use radial point clamping only as a verified fallback for icons not covered by the mask, with full sprite bounds kept inside the circle;
+- never reposition or clamp individual blips as a substitute for clipping; the complete original marker geometry, including edge indicators and area/radius shapes, must be clipped by the verified gameplay boundary;
 - clip full area/radius shapes, not only their center points;
 - preserve disconnected GPS route portions as separate paths and preserve route metadata.
 

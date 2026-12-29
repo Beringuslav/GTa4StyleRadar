@@ -47,15 +47,15 @@ References:
 - https://fivem-minimaps.com/guides/fivem-minimap-scaleform-health-armour
 - https://blog.jgscripts.com/hiding-health-armour-bars-minimap-gfx
 
-### Circular mask route
+### Original radar mask assets — read-only
 
-The user has identified `update/update.rpf/x64/textures/graphics.ytd` as the target archive for the mask replacement. Public post-Casino-Heist modding notes identify `radarmaskm` as the relevant texture name in this dictionary and report that the older `radarmasksm` / `radarmasklg` route is no longer active in those builds. A FiveM Legacy discussion still mentions `radarmasksm`, so the target Legacy build must be inspected directly before choosing a texture name.
+The user has confirmed that the target GTA V Legacy installation uses `radarmasksm` for the small gameplay radar and `radarmasklg` for the expanded gameplay radar in `update/update.rpf/x64/textures/graphics.ytd`. This archive is a read-only reference, **not a replacement target**. GTa4StyleRadar must not edit, replace, or package modified versions of either texture or the containing dictionary.
 
-Some community mask packs report color/luminance-based encoding instead of alpha transparency. Do not assume alpha-only masks work. Record dimensions, format, channels, mipmaps, and the target shader's behavior.
+Some Enhanced/FiveM community material discusses other names such as `radarmaskm` or reports different mask behavior in other branches. Those observations do not override the user's confirmed Legacy assets and do not authorize any texture change. If another Legacy build must be compared, inspect its own dictionary read-only; do not select a replacement texture based on another branch.
 
-Reference: https://www.9mods.net/mod/enhanced-radar-masks-for-minimap
+Community mask-pack discussions about luminance, alpha channels, formats, and mipmaps are research context only. They do not change the no-modification rule. Any circular clipping change must use a separately verified runtime-only path, not a replacement texture.
 
-See [RADAR_MASK_TEXTURES.md](RADAR_MASK_TEXTURES.md) for the target archive inspection checklist.
+See [RADAR_MASK_TEXTURES.md](RADAR_MASK_TEXTURES.md) for the read-only asset identity and verification checklist.
 
 
 
@@ -144,7 +144,7 @@ Do not turn a hypothesis into a hard-coded implementation detail.
 
 ## Next research task
 
-Inspect the target Legacy build's own minimap.gfx, mask textures and frontend.xml. We need the actual ActionScript functions, symbol names, texture names and layout values before modifying any game asset. The user cannot currently provide game files, so continue with public-source research and keep all game-build-specific findings explicitly marked as unverified.
+Inspect the target Legacy build's own `minimap.gfx`, mask textures and `frontend.xml` read-only. We need the actual ActionScript functions, symbol names, texture identities and layout values before designing any target-specific runtime adaptation. No game asset is to be modified or replaced. The user cannot currently provide game files, so continue with public-source research and keep all game-build-specific findings explicitly marked as unverified.
 
 See also: docs/RADAR_RENDERING_MODEL.md.
 
