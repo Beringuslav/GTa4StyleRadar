@@ -1,6 +1,6 @@
 # Minimap Scaleform class research
 
-Research status: based on a publicly available extracted GTA V Scaleform ActionScript sample. The sample's exact game build is not established here; it is not a substitute for inspecting the target Legacy installation.
+Research status: based on two public extracted GTA V Scaleform ActionScript samples. The older Local9 sample's exact game build is not established. A second decompile is explicitly identified by its publisher as game build 3889. Neither replaces inspection of the target Legacy installation and its file hash.
 
 ## Public sample examined
 
@@ -73,6 +73,24 @@ Its `SET_BLIP_LABEL(mc, str, labelScale)` additionally adjusts label scale and c
 Do not infer from the empty `MOVE_MAPMASKSQUARE` method that the game has no minimap-square behavior; it only means this method body is empty in this particular decompile. The game may control map/blip positions through native code, timeline objects, or another runtime path.
 
 Source: https://github.com/floppystudiodev/GTAV-Scaleforms-Decompiled/blob/main/minimap.gfx/scripts/__Packages/com/rockstargames/gtav/minimap/MINIMAP.as
+
+### Build 3889: underwater air / ability handoff
+
+The publisher of the second decompile identifies its repository as GTA V game build `3889`. Its `MINIMAP.as` contains the following behavior (observed directly in the public ActionScript; this is a behavioral summary, not copied implementation code):
+
+- `SET_AIR_BAR(newAirValue)` accepts values in the inclusive range 0–100. It updates the air fill, makes `AIR_BAR_MC` visible, and hides `ABILITY_BAR_MC`.
+- Values below 33 activate the red air warning animation. Values at or above 33 stop/hide that warning.
+- At exactly zero, the air clip starts a fade with a 20-second delay before `HIDE_AIR_BAR` is called. The air segment therefore has a distinct exhausted-state fade; it is not simply removed on the first zero update.
+- An out-of-range air value calls `HIDE_AIR_BAR`.
+- `HIDE_AIR_BAR` hides the air clip, stops its warning animation and tween, restores its alpha, and calls `rescaleAllBars()`.
+- In the single-player / ability-enabled path, `rescaleAllBars()` makes the ability clip visible again when the air clip is hidden.
+- `SET_ABILITY_BAR` first calls `HIDE_AIR_BAR` if the air clip is still visible, then updates the ability fill and glow.
+
+This confirms the contextual third-slot handoff in the build-3889 public decompile: Air replaces Ability while the air clip is active; hiding Air restores the Ability presentation. It also exposes timing and warning behavior that a replacement must preserve or deliberately reproduce.
+
+The method's `newAirValue` is already a 0–100 presentation value. The decompile does **not** show how the game computes that value from the player's breath timer, nor does it establish how the original game decides every transition. Do not infer the missing native-side calculation from this ActionScript alone.
+
+Source: [GTAV-Scaleforms-Decompiled, build 3889](https://github.com/floppystudiodev/GTAV-Scaleforms-Decompiled/blob/4a4cb80d73170b2c60c3605ac1b4d7ccd5b41586/minimap.gfx/scripts/__Packages/com/rockstargames/gtav/minimap/MINIMAP.as). The repository describes itself as a decompilation of game build 3889. Treat it as read-only structural/behavioral evidence; do not copy the ActionScript into this project or ship Rockstar assets.
 
 ### `minimap_main_map.gfx`: shared-context asset warning
 
