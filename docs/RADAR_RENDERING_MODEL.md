@@ -136,6 +136,31 @@ Evidence:
 - Cfx native declaration identifies the API namespace as CFX: https://github.com/citizenfx/fivem/blob/master/ext/native-decls/SetMinimapClipType.md
 - Community discussion reports GPS route leakage as a separate clipping issue: https://www.reddit.com/r/ModdingLab/comments/1wlxjtv
 
+### Important scope correction: timeline symbols are not proof of the HUD blip path
+
+A second public extraction, from the repository `TomasA7x/GTA-5-Old-Gen-Repository`, provides a symbol table and ActionScript for `minimap_main_map.gfx`. It confirms these names in that extraction:
+
+| Symbol | ID in this extraction |
+|---|---:|
+| `map` | 34 |
+| `mapContainer` | 35 |
+| `blipLayer` | 40 |
+| `blipContainer` | 41 |
+| `mapMaskSquarePause` | 43 |
+| `mapMaskSquareBig` | 44 |
+| `mapMaskSquare` | 45 |
+| `CONTENT` | 48 |
+
+The accompanying `MINIMAP_MAIN_MAP` class resolves the map through `_level0.asRootContainer.asMapContainer.asMapContainer.map`, toggles named map components, and registers map and roads layers. It does **not** read or position `blipLayer` or `blipContainer` in the exported ActionScript.
+
+The symbol IDs differ from the build-3889 extraction. Therefore, IDs must never be hard-coded across builds; resolve by symbol name and inspect the target movie's actual timeline.
+
+Most importantly, this evidence does not establish that `minimap_main_map.gfx` owns the live gameplay HUD blips. The movie may serve a map/overlay context distinct from the small live radar. Public guides describe gameplay blips and GPS as engine-rendered, while the Scaleform movie handles surrounding UI. Until the target build's movie invocation and timeline are verified, `blipLayer` / `blipContainer` remain an investigation lead—not an approved runtime hook point.
+
+The next safe verification is to establish which Scaleform movie is active for (a) the small HUD radar, (b) expanded radar, and (c) pause map, then compare their timeline instances and the engine's blip submission path. Do not add a frame-script clamp to `blipContainer` based on symbol names alone.
+
+Source extraction: https://github.com/TomasA7x/GTA-5-Old-Gen-Repository/tree/main/Documentation/Scaleforms/Scaleform%20Minimap/minimap_main_map.gfx
+
 ## 3B. Build 3889: separate minimap-main-map blip containers
 
 The build-3889 public decompile exposes a second movie, `minimap_main_map.gfx`, separate from `minimap.gfx`. Its symbol table names distinct timeline symbols:

@@ -74,6 +74,14 @@ Do not infer from the empty `MOVE_MAPMASKSQUARE` method that the game has no min
 
 Source: https://github.com/floppystudiodev/GTAV-Scaleforms-Decompiled/blob/main/minimap.gfx/scripts/__Packages/com/rockstargames/gtav/minimap/MINIMAP.as
 
+### Cross-check: symbol names and build variance
+
+A second public extraction (`TomasA7x/GTA-5-Old-Gen-Repository`) lists `map`, `mapContainer`, `blipLayer`, `blipContainer`, and the three square-mask symbols in `minimap_main_map.gfx`. Its symbol IDs are 34, 35, 40, 41, and 43–45 respectively—different from the IDs in the build-3889 decompile. This confirms that symbol IDs are build-dependent and must be resolved by name.
+
+Its `MINIMAP_MAIN_MAP` ActionScript toggles map components and registers map/roads layers, but does not access or position the named blip containers. The existence of those symbols therefore does not prove that the movie owns the small gameplay radar's live blips. Treat them as timeline objects to inspect, not a confirmed hook point. The target build must identify the active movie for the HUD radar, expanded radar, and pause map separately.
+
+Source: https://github.com/TomasA7x/GTA-5-Old-Gen-Repository/tree/main/Documentation/Scaleforms/Scaleform%20Minimap/minimap_main_map.gfx
+
 ### Separate main-map movie and blip containers
 
 The newer build-3889 decompile also contains `minimap_main_map.gfx`, whose root script instantiates `com.rockstargames.gtav.minimap.MINIMAP_MAIN_MAP`. Its symbol table names `blipLayer`, `blipContainer`, and three square-mask symbols for normal, expanded, and pause-map layouts. The `MINIMAP_MAIN_MAP` class registers map and roads layers and toggles map components; it does not expose a blip position/clamp method in its ActionScript.
