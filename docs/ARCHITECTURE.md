@@ -36,7 +36,7 @@ The intended behavior is:
 
 1. Keep the original game map and its native blip/GPS generation.
 2. Identify a target-build-verified circular clip that applies to all required gameplay-HUD content, or identify separate original submission paths for content not covered by that clip.
-3. If point projection or route geometry must be adjusted, operate only after the game's original transforms and preserve all metadata and ordering.
+3. Clip complete original marker and GPS geometry only after the game's original transforms, preserving metadata and ordering. Do not reposition individual blips as a substitute for clipping.
 4. Apply the circular behavior only to the small/expanded gameplay HUD. Preserve pause-map, custom-map, hidden, and other contextual behavior.
 5. Never assume that a mask applied to one visual object also clips every blip, route, overlay, or status element.
 
@@ -76,7 +76,7 @@ See [SCALEFORM_CLASS_RESEARCH.md](SCALEFORM_CLASS_RESEARCH.md).
 - **CircularClipGeometry** — pure C++ GPS segment/polyline clipping, local mask-radius conversion, and closed ellipse-polygon generation. It contains no per-blip repositioning helper. Covered by `GTa4StyleRadar.CircularClipGeometry` tests.
 - **BuildIdentity** — reads and validates the loaded main executable's PE fingerprint and bounded section views; covered by PE parser and live test-process checks.
 - **PatternScan** — generic bounded wildcard scanner with tests. It is not connected to runtime diagnostics or any game hook.
-- **RadarMaskPolicy** — pure policy that distinguishes gameplay contexts from pause/custom/hidden contexts and restricts hypothetical circular clipping to map/blip content, never status or unrelated content.
+- **RadarMaskPolicy** — pure policy that distinguishes gameplay contexts from unknown/pause/custom/hidden contexts and gates hypothetical circular clipping separately for map, blip, and GPS content; status and unrelated content are never clipped.
 - **RuntimeDiagnostics** — one-shot read-only worker that writes the PE fingerprint and optional ring-asset availability to `GTa4StyleRadar.log`; it does not scan third-party signatures or install hooks.
 - **Scaleform inspector** — read-only Python tool that reports method signatures and key layout features in ActionScript exported from a target `minimap.gfx`. Covered by Python unit tests.
 
