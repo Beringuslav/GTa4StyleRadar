@@ -17,6 +17,7 @@ add_library(GTa4StyleRadar SHARED
     src/build_identity.cpp
     src/pattern_scan.cpp
     src/radar_mask_policy.cpp
+    src/runtime_diagnostics.cpp
 )
 target_include_directories(GTa4StyleRadar PRIVATE include)
 target_compile_features(GTa4StyleRadar PRIVATE cxx_std_17)
