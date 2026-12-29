@@ -207,6 +207,27 @@ namespace gt4sr::runtime
         log << FormatPatternResult("anchor_area_blip_bounds_helper",
             areaResult, textSection);
 
+        std::wstring radardiscPath;
+        const bool radardiscFound = gt4sr::assets::ResolveRadardiscPath(self, radardiscPath);
+        log << "radardisc_asset=" << (radardiscFound ? "found" : "missing_or_unreadable")
+            << "\r\n";
+        if (!radardiscPath.empty())
+        {
+            const int utf8Length = WideCharToMultiByte(
+                CP_UTF8, 0, radardiscPath.data(),
+                static_cast<int>(radardiscPath.size()),
+                nullptr, 0, nullptr, nullptr);
+            if (utf8Length > 0)
+            {
+                std::string utf8Path(static_cast<std::size_t>(utf8Length), '\\0');
+                WideCharToMultiByte(
+                    CP_UTF8, 0, radardiscPath.data(),
+                    static_cast<int>(radardiscPath.size()),
+                    utf8Path.data(), utf8Length, nullptr, nullptr);
+                log << "radardisc_path=" << utf8Path << "\r\n";
+            }
+        }
+
         log << "anchor_note=FusionFix research anchors only; not function-entry hooks\r\n";
         log << "runtime_hooks=disabled\r\n";
         WriteLog(self, log.str());

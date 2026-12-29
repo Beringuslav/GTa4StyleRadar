@@ -102,6 +102,8 @@ int main()
                         "runtime diagnostics startup marker is written");
                     Check(contents.find("runtime_hooks=disabled") != std::string::npos,
                         "diagnostics explicitly records that hooks remain disabled");
+                    Check(contents.find("radardisc_asset=missing_or_unreadable") != std::string::npos,
+                        "diagnostics reports a missing optional radar disc asset");
                 }
 
                 CloseHandle(file);

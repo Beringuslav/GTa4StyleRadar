@@ -7,7 +7,7 @@ On process attach, the ASI starts a one-shot worker and immediately returns from
 - reads the loaded main executable's PE fingerprint;
 - reads the bounded .text section;
 - scans two public FusionFix minimap mid-function anchors;
-- appends the results to GTa4StyleRadar.log beside the ASI.
+- checks the optional ASI-relative radardisc/radardisc.png path and appends the results to GTa4StyleRadar.log beside the ASI.
 
 No game memory is patched. No Scaleform objects are changed. No hooks are installed. Failure to create the worker, read the PE headers, read the .text section or write the log must not terminate the game.
 

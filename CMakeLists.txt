@@ -72,6 +72,7 @@ if(BUILD_TESTING)
         src/runtime_diagnostics.cpp
         src/build_identity.cpp
         src/pattern_scan.cpp
+        src/radar_asset_paths.cpp
     )
     target_include_directories(GTa4StyleRadarRuntimeDiagnosticsTests PRIVATE include)
     target_compile_features(GTa4StyleRadarRuntimeDiagnosticsTests PRIVATE cxx_std_17)
