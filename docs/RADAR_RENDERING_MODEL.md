@@ -38,6 +38,22 @@ References:
 - https://blog.jgscripts.com/hiding-health-armour-bars-minimap-gfx
 - https://forum.cfx.re/t/how-to-remove-the-health-and-armour-bars-from-the-minimap-both-gfx-and-lua-code-methods/5226665
 
+### Live meter methods in the minimap movie
+
+Public Scaleform method catalogs identify these methods in the `minimap` movie:
+
+- `SET_PLAYER_HEALTH(newHealthValue, wasAdded, capacity, showDamage)`
+- `SET_PLAYER_ARMOUR(newArmourValue, wasAdded, capacity)`
+- `SET_ABILITY_BAR(newAbilityValue, wasAdded, capacity)`
+
+A recent Scaleform guide reports that the game pushes the health and armor values from the ped's live state. The ability method is present in public decompiled Scaleform method catalogs, but its exact invocation and data path must still be verified in the target Legacy build.
+
+This is the preferred integration direction: preserve the original method inputs and their game-driven update path, and adapt the visual clips that those methods update. Do not substitute guessed percentages or fight the game's per-frame updates with external polling. The ring geometry module accepts the method's value/capacity pair and converts it to a 0–120 degree fill.
+
+References:
+- https://fivem-minimaps.com/guides/fivem-minimap-scaleform-health-armour
+- https://tomgrobbe.com/fivem/scaleform/
+
 ## 3. Circular clipping and mask textures
 
 Community research and existing circle-minimap mods identify radar mask textures named radarmasksm and radarmasklg in the graphics texture dictionary. The small and expanded map use different mask dimensions/layouts. The visible map shape is therefore not necessarily controlled by drawing a circular border over the rectangular radar.

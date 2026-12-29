@@ -37,7 +37,25 @@ These functions expose state, not the current meter percentage. In particular:
 - `SPECIAL_ABILITY_CHARGE_NORMALIZED` (`0xA0696A65F009EE18`) changes the charge meter; it is not a getter.
 - Fill, deplete, and charge natives must not be used to try to read the meter.
 
+The public Scaleform method catalog lists `SET_ABILITY_BAR(newAbilityValue, wasAdded, capacity)`. This is a promising in-movie value-update entry point, distinct from the gameplay mutator native. The exact call path must be checked in the target Legacy `minimap.gfx` to confirm that the single-player game supplies the live value through it.
+
 The preferred path is to preserve the game's own minimap Scaleform update flow for the ability bar, then change only its presentation into the yellow third of the ring. If that path does not expose enough information, the exact Legacy build's internal state must be researched before any custom read is implemented.
+
+## Scaleform value methods
+
+Public decompiled Scaleform method catalogs list these movie methods:
+
+- `SET_PLAYER_HEALTH(newHealthValue, wasAdded, capacity, showDamage)`
+- `SET_PLAYER_ARMOUR(newArmourValue, wasAdded, capacity)`
+- `SET_ABILITY_BAR(newAbilityValue, wasAdded, capacity)`
+
+A recent minimap Scaleform guide reports that the game pushes health and armor values into the movie from the live ped state. The ability method is listed in the public method catalog; its exact single-player invocation path remains to be verified against the target Legacy movie.
+
+These are Scaleform movie methods, not gameplay natives. Preserve their input parameters and existing game-driven updates while adapting the clips that display the bars. Do not overwrite the gameplay meter using `SPECIAL_ABILITY_CHARGE_NORMALIZED`.
+
+References:
+- https://fivem-minimaps.com/guides/fivem-minimap-scaleform-health-armour
+- https://tomgrobbe.com/fivem/scaleform/
 
 ## Project rule
 

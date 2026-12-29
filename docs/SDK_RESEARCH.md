@@ -70,6 +70,22 @@ Community research identifies separate minimap, minimap_mask, and minimap_blur e
 
 Reference: https://forum.cfx.re/t/get-and-or-configure-minimap-data/2650210
 
+### Minimap Scaleform value-update methods
+
+Public decompiled Scaleform method catalogs list:
+
+- `SET_PLAYER_HEALTH(newHealthValue, wasAdded, capacity, showDamage)`
+- `SET_PLAYER_ARMOUR(newArmourValue, wasAdded, capacity)`
+- `SET_ABILITY_BAR(newAbilityValue, wasAdded, capacity)`
+
+A recent guide reports that the game pushes health and armor values into the minimap movie from the ped's live state. The ability bar has its own Scaleform method in the public method catalog. This gives us a more promising source for the three displayed values than a separate native polling loop.
+
+The exact method signatures and game invocation path must be checked against the target Legacy `minimap.gfx`. Do not assume that a FiveM-compatible build's internal method wiring is identical to every standalone Legacy build.
+
+References:
+- https://fivem-minimaps.com/guides/fivem-minimap-scaleform-health-armour
+- https://tomgrobbe.com/fivem/scaleform/
+
 ### Live meter acquisition: native API limits
 
 Public GTA V native references identify the following read operations:
