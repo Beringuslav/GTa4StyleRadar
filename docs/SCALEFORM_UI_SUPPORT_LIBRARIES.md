@@ -433,3 +433,24 @@ The supplied `HUD_WANTED_STARS` class is registered as a separate HUD component 
 **Implementation boundary:** preserve the game's wanted-star component and its own lifecycle. The reviewed class does not establish that wanted stars are part of the radar movie, nor does it expose a radar-specific interface. GTa4StyleRadar should not take over or rewrite this component merely because it appears near radar-related HUD material.
 
 The supplied `HUD_SUBTITLE_TEXT` uses `Text.setTextWithIcons()` with a separate `blipLayer`, consistent with the previously documented general inline text-icon utility. This is not evidence of gameplay radar blip rendering. `HUD_WEAPON_ICON` contains weapon/ammunition presentation behavior and no radar-relevant mechanism in the reviewed excerpt.
+
+
+## HUD component manager: `NEW_HUD`
+
+The supplied `com.rockstargames.gtav.hud.NEW_HUD` class shows how the ordinary HUD component set is managed by Scaleform.
+
+### Component lifecycle and visibility
+
+- `setupComponent(componentID)` registers a loaded component in `loadedHudComps` (for IDs below `MAX_HUD_COMPONENTS`) and adds it to its configured display list when that list is valid.
+- `SHOW(componentID)` and `HIDE(componentID)` update the component's intended visibility and, when its current state permits, change the MovieClip's `_visible` state.
+- `SHOW_ALL()` and `HIDE_ALL()` apply the corresponding visibility state to the loaded HUD components and reorder their display lists.
+- `REMOVE_HUD_ITEM(componentID, wasCalledFromCode)` changes the component lifecycle state. For components with a GFX resource, it removes the attached MovieClip, sanitizes the component record, clears its loaded-component entry, and calls `SET_HUD_COMPONENT_AS_NO_LONGER_NEEDED` through `GameInterface.HUD_TYPE`. For components without a GFX resource, it deactivates and hides the MovieClip before making the same external call.
+- `createComponentMovieClip()` attaches the appropriate named HUD symbol for several component IDs, calls `SET_ACTIVE_STATE` through `GameInterface.HUD_TYPE`, initializes the MovieClip, initially hides it, and then registers it through `setupComponent()`.
+
+### Separation from the gameplay minimap
+
+The reviewed `HudComponentConstants` table assigns IDs to ordinary HUD components such as wanted stars, weapon icon, cash, help text, radio stations, and weapon wheel. The supplied `NEW_HUD.createComponentMovieClip()` switch likewise attaches those ordinary HUD symbols. It does not show a minimap/radar MovieClip being created or managed through this component table.
+
+**Project relevance:** this is evidence for a distinct lifecycle and visibility manager for ordinary HUD components, including external notifications for activation and release. It does not establish that `SHOW()`, `HIDE()`, or `REMOVE_HUD_ITEM()` controls the gameplay minimap. GTa4StyleRadar must continue to investigate the minimap through its separate Scaleform/native path and must not hide the entire HUD as a shortcut.
+
+**Evidence limits:** the supplied ActionScript does not reveal the native implementation or ABI of `SET_ACTIVE_STATE` and `SET_HUD_COMPONENT_AS_NO_LONGER_NEEDED`, nor does it prove that these external calls are available as supported direct ASI interfaces. The class's component ordering and visibility state are Scaleform-side behavior; do not infer native radar control from them.
