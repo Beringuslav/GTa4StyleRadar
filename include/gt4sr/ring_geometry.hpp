@@ -63,7 +63,14 @@ namespace gt4sr::radar
     // inputs safely produce zero; values are clamped to the valid range.
     double NormalizeMeterValue(double value, double maximum) noexcept;
 
-    // Returns the filled portion of the segment's 120-degree range.
+    // Returns the filled arc while preserving the segment's fixed start angle.
+    // Fill grows clockwise from the segment's own start boundary.
+    ArcRange GetSegmentFillArc(
+        RingSegment segment,
+        double value,
+        double maximum) noexcept;
+
+    // Returns only the filled sweep for callers that need the scalar amount.
     double GetSegmentFillSweepDegrees(
         RingSegment segment,
         double value,

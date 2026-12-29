@@ -108,10 +108,18 @@ int main()
         0.0),
         "infinite maximum produces zero");
 
-    Check(NearlyEqual(
-        GetSegmentFillSweepDegrees(RingSegment::Health, 50.0, 100.0),
-        60.0),
-        "half health fills 60 degrees");
+    const ArcRange halfHealth = GetSegmentFillArc(RingSegment::Health, 50.0, 100.0);
+    const ArcRange halfArmor = GetSegmentFillArc(RingSegment::Armor, 50.0, 100.0);
+    const ArcRange halfAbility = GetSegmentFillArc(RingSegment::SpecialAbility, 50.0, 100.0);
+    Check(NearlyEqual(halfHealth.startDegrees, 0.0) &&
+          NearlyEqual(halfHealth.sweepDegrees, 60.0),
+        "half health fills 60 degrees from the fixed 12 o'clock boundary");
+    Check(NearlyEqual(halfArmor.startDegrees, 120.0) &&
+          NearlyEqual(halfArmor.sweepDegrees, 60.0),
+        "half armor fills 60 degrees from the fixed 4 o'clock boundary");
+    Check(NearlyEqual(halfAbility.startDegrees, 240.0) &&
+          NearlyEqual(halfAbility.sweepDegrees, 60.0),
+        "half ability fills 60 degrees from the fixed 8 o'clock boundary");
     Check(NearlyEqual(
         GetSegmentFillSweepDegrees(RingSegment::Armor, 100.0, 100.0),
         120.0),

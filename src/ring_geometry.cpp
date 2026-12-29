@@ -98,12 +98,21 @@ namespace gt4sr::radar
         return value / maximum;
     }
 
-    double GetSegmentFillSweepDegrees(
+    ArcRange GetSegmentFillArc(
         RingSegment segment,
         double value,
         double maximum) noexcept
     {
         const ArcRange arc = GetSegmentArc(segment);
-        return arc.sweepDegrees * NormalizeMeterValue(value, maximum);
+        return { arc.startDegrees,
+            arc.sweepDegrees * NormalizeMeterValue(value, maximum) };
+    }
+
+    double GetSegmentFillSweepDegrees(
+        RingSegment segment,
+        double value,
+        double maximum) noexcept
+    {
+        return GetSegmentFillArc(segment, value, maximum).sweepDegrees;
     }
 }
