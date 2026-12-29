@@ -37,6 +37,33 @@ python tools/inspect_minimap_scaleform.py path\\to\\MINIMAP.as
 
 The report lists the actual method signatures found in that file and checks for the normal status layouts, satnav attachment and air-meter method. It does not edit the GFX or prove runtime compatibility. Never use a public extracted sample in place of the installed game's own file.
 
+## Prepare the radar masks in graphics.ytd
+
+The circular-radar setup requires the `radarmasksm` and `radarmasklg` texture entries in the game's `graphics.ytd` texture dictionary to be prepared with the corresponding mask images from this repository's `assets/` directory. This is a manual installation step; the ASI does not edit game archives.
+
+Open the appropriate `graphics.ytd` with a compatible GTA V archive/texture editor (for example, OpenIV) and replace/import the two named texture entries using the matching images:
+
+- `radarmasksm` ← `assets/radarmasksm.png` (small gameplay radar).
+- `radarmasklg` ← `assets/radarmasklg.png` (expanded gameplay radar).
+
+Use the archive location matching your installation method:
+
+**With a mods folder (recommended):**
+
+```text
+X:\GTA 5\mods\update\update.rpf\x64\textures\graphics.ytd
+```
+
+**Directly in the game archives (without a mods folder):**
+
+```text
+X:\GTA 5\update\update.rpf\x64\textures\graphics.ytd
+```
+
+Here, `X:\\GTA 5` is only an example game-installation path. If using a `mods` folder, edit the copied archive there so the original game archive remains unchanged. Back up the target archive before editing. Do not replace the entire `graphics.ytd`; change only the two named mask texture entries and preserve the rest of the dictionary. The repository's PNGs are individual texture inputs, not a complete game archive.
+
+The ASI does not perform this replacement automatically. The runtime method that applies the masks to the gameplay radar is still subject to the research and verification requirements below; preparing the texture dictionary alone does not mean circular clipping is already implemented. The pause-menu map must remain untouched.
+
 ## External radar ring texture
 
 The optional ring texture is distributed beside the ASI:
