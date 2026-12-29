@@ -147,7 +147,7 @@ namespace
             << HIWORD(versionInfo.dwFileVersionMS) << '.'
             << LOWORD(versionInfo.dwFileVersionMS) << '.'
             << HIWORD(versionInfo.dwFileVersionLS) << '.'
-            << LOWORD(versionInfo.dwFileVersionLS) << "\\r\\n";
+            << LOWORD(versionInfo.dwFileVersionLS) << "\r\n";
         return output.str();
     }
 
@@ -159,7 +159,7 @@ namespace
             << " optional_magic=0x" << identity.optionalHeaderMagic
             << " timestamp=0x" << identity.timeDateStamp
             << " image_size=0x" << identity.sizeOfImage
-            << "\\r\\n";
+            << "\r\n";
         return output.str();
     }
 }
@@ -195,12 +195,12 @@ namespace gt4sr::runtime
         }
         else
         {
-            log << "main_file_version=unavailable\\r\\n";
+            log << "main_file_version=unavailable\r\n";
         }
 
         // No executable build has an approved gameplay-hook profile yet.
         // Version reporting is diagnostic only; unknown/unverified builds stay inert.
-        log << "compatibility_profile=unverified\\r\\n";
+        log << "compatibility_profile=unverified\r\n";
 
         std::wstring radardiscPath;
         const bool radardiscFound = gt4sr::assets::ResolveRadardiscPath(self, radardiscPath);
