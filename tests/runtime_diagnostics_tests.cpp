@@ -1,4 +1,5 @@
 #include "gt4sr/runtime_diagnostics.hpp"
+#include "gt4sr/scripthookv_runtime_probe.hpp"
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -54,6 +55,26 @@ namespace
 
 int main()
 {
+    gt4sr::runtime::FileVersion kernelVersion{};
+    const auto kernelStatus = gt4sr::runtime::ProbeLoadedModuleFileVersion(
+        L"kernel32.dll", kernelVersion);
+    Check(kernelStatus == gt4sr::runtime::ModuleProbeStatus::VersionAvailable,
+        "loaded Windows system module exposes a readable file version");
+    Check(kernelVersion.major != 0,
+        "loaded Windows system module version has a nonzero major component");
+
+    gt4sr::runtime::FileVersion missingVersion{};
+    const auto missingStatus = gt4sr::runtime::ProbeLoadedModuleFileVersion(
+        L"GTa4StyleRadar_Missing_Module_Test.dll", missingVersion);
+    Check(missingStatus == gt4sr::runtime::ModuleProbeStatus::NotLoaded,
+        "missing module is reported as not loaded");
+
+    gt4sr::runtime::FileVersion invalidVersion{};
+    const auto invalidStatus = gt4sr::runtime::ProbeLoadedModuleFileVersion(
+        nullptr, invalidVersion);
+    Check(invalidStatus == gt4sr::runtime::ModuleProbeStatus::InvalidArgument,
+        "null module name is rejected");
+
     HMODULE module = GetModuleHandleW(nullptr);
     Check(module != nullptr, "test executable module handle is available");
 
@@ -100,6 +121,8 @@ int main()
                     Check(contents.find("[GTa4StyleRadar] runtime diagnostics start") !=
                         std::string::npos,
                         "runtime diagnostics startup marker is written");
+                    Check(contents.find("scripthookv_module=") != std::string::npos,
+                        "diagnostics records the point-in-time Script Hook V module probe");
                     Check(contents.find("runtime_hooks=disabled") != std::string::npos,
                         "diagnostics explicitly records that hooks remain disabled");
                     Check(contents.find("radardisc_asset=missing_or_unreadable") != std::string::npos,

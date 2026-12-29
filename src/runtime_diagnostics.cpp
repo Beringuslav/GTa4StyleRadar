@@ -2,6 +2,7 @@
 
 #include "gt4sr/build_identity.hpp"
 #include "gt4sr/radar_asset_paths.hpp"
+#include "gt4sr/scripthookv_runtime_probe.hpp"
 
 #include <cstdint>
 #include <iomanip>
@@ -201,6 +202,33 @@ namespace gt4sr::runtime
         // No executable build has an approved gameplay-hook profile yet.
         // Version reporting is diagnostic only; unknown/unverified builds stay inert.
         log << "compatibility_profile=unverified\r\n";
+
+        FileVersion scriptHookVersion{};
+        const ModuleProbeStatus scriptHookStatus =
+            ProbeLoadedModuleFileVersion(L"ScriptHookV.dll", scriptHookVersion);
+        switch (scriptHookStatus)
+        {
+        case ModuleProbeStatus::NotLoaded:
+            log << "scripthookv_module=not_loaded_at_probe\\r\\n";
+            break;
+        case ModuleProbeStatus::VersionUnavailable:
+            log << "scripthookv_module=loaded\\r\\n";
+            log << "scripthookv_file_version=unavailable\\r\\n";
+            break;
+        case ModuleProbeStatus::VersionAvailable:
+            log << "scripthookv_module=loaded\\r\\n";
+            log << "scripthookv_file_version="
+                << scriptHookVersion.major << '.'
+                << scriptHookVersion.minor << '.'
+                << scriptHookVersion.build << '.'
+                << scriptHookVersion.revision << "\\r\\n";
+            break;
+        case ModuleProbeStatus::InvalidArgument:
+            log << "scripthookv_module_probe=invalid_argument\\r\\n";
+            break;
+        }
+
+        // Point-in-time observation only; no Script Hook V exports are resolved or called.
 
         std::wstring radardiscPath;
         const bool radardiscFound = gt4sr::assets::ResolveRadardiscPath(self, radardiscPath);

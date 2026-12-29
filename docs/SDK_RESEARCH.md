@@ -321,3 +321,22 @@ References:
 - https://lsmp.gg/docs/natives/graphics
 - https://fam-tools.com/guides/fivem-minimap-scaleform-health-armour (comparative FiveM evidence only)
 - https://github.com/citizenfx/fivem/blob/master/ext/native-decls/CallMinimapScaleformFunction.md
+
+
+### Passive Script Hook V module diagnostics (30 December 2026)
+
+The runtime diagnostics worker now performs a read-only, point-in-time check for an already loaded module named `ScriptHookV.dll` using the Windows module loader API. If present, it reads the module file-version resource and records the four-part file version in the diagnostic log. If absent, the log says `not_loaded_at_probe`; this does not prove that Script Hook V is unavailable, because the module could be loaded later or under a different setup.
+
+This probe does **not**:
+- load Script Hook V or wait for it to appear;
+- resolve or call any Script Hook V exports;
+- register a script callback or create a script thread;
+- validate the module version against the game executable;
+- approve native calls, texture APIs, or a Present callback;
+- enable any gameplay hook or radar rendering.
+
+The implementation uses only documented Windows module and file-version APIs. It is an initial diagnostic step while the current official SDK archive remains inaccessible; it must not be mistaken for a Script Hook V adapter. The next integration step remains blocked until the official SDK/runtime contract can be verified.
+
+Reference for the runtime DLL name and Script Hook V's ASI-plugin role: https://www.dev-c.com/gtav/scripthookv/
+
+Evidence status: implemented read-only diagnostic; no Script Hook V API integration.

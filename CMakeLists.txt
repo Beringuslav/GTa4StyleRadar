@@ -18,13 +18,14 @@ add_library(GTa4StyleRadar SHARED
     src/pattern_scan.cpp
     src/radar_mask_policy.cpp
     src/runtime_diagnostics.cpp
+    src/scripthookv_runtime_probe.cpp
     src/radar_asset_paths.cpp
     src/meter_pixel_sampler.cpp
     src/d3d11_pixel_readback.cpp
 )
 target_include_directories(GTa4StyleRadar PRIVATE include)
 target_compile_features(GTa4StyleRadar PRIVATE cxx_std_17)
-target_link_libraries(GTa4StyleRadar PRIVATE d3d11 dxgi)
+target_link_libraries(GTa4StyleRadar PRIVATE d3d11 dxgi Version)
 
 include(CTest)
 if(BUILD_TESTING)
@@ -73,11 +74,13 @@ if(BUILD_TESTING)
     add_executable(GTa4StyleRadarRuntimeDiagnosticsTests
         tests/runtime_diagnostics_tests.cpp
         src/runtime_diagnostics.cpp
+        src/scripthookv_runtime_probe.cpp
         src/build_identity.cpp
         src/pattern_scan.cpp
         src/radar_asset_paths.cpp
     )
     target_include_directories(GTa4StyleRadarRuntimeDiagnosticsTests PRIVATE include)
+    target_link_libraries(GTa4StyleRadarRuntimeDiagnosticsTests PRIVATE Version)
     target_compile_features(GTa4StyleRadarRuntimeDiagnosticsTests PRIVATE cxx_std_17)
     add_test(NAME GTa4StyleRadar.RuntimeDiagnostics COMMAND GTa4StyleRadarRuntimeDiagnosticsTests)
 
