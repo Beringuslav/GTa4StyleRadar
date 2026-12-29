@@ -133,6 +133,10 @@ int main()
         std::array<double, 3>{ 100.0, 100.0, 100.0 },
         0.015, 0.02, renderPlan),
         "complete render plan is built from valid meter and stroke inputs");
+    Check(NearlyEqual(renderPlan.band.innerRadius, band.innerRadius) &&
+          NearlyEqual(renderPlan.band.outerRadius, band.outerRadius) &&
+          NearlyEqual(renderPlan.band.thickness, band.thickness),
+        "render plan carries the complete ring band geometry");
     Check(NearlyEqual(renderPlan.meterFills[0].startDegrees, 0.0) &&
           NearlyEqual(renderPlan.meterFills[0].sweepDegrees, 60.0) &&
           NearlyEqual(renderPlan.meterFills[1].startDegrees, 120.0) &&
@@ -147,8 +151,10 @@ int main()
         "render plan includes inner and outer contours with shared width");
     Check(NearlyEqual(renderPlan.separators[0].angleDegrees, 0.0) &&
           NearlyEqual(renderPlan.separators[1].angleDegrees, 120.0) &&
-          NearlyEqual(renderPlan.separators[2].angleDegrees, 240.0),
-        "render plan contains fixed separators independent of fill amounts");
+          NearlyEqual(renderPlan.separators[2].angleDegrees, 240.0) &&
+          NearlyEqual(renderPlan.separators[1].innerRadius, band.innerRadius) &&
+          NearlyEqual(renderPlan.separators[1].outerRadius, band.outerRadius),
+        "render plan contains fixed separators spanning the band independently of fill");
 
     RingRenderPlan rejectedPlan{};
     Check(!BuildRingRenderPlan(
@@ -157,7 +163,8 @@ int main()
         std::array<double, 3>{ 100.0, 0.0, 100.0 },
         0.015, 0.02, rejectedPlan),
         "render plan rejects a meter with an invalid maximum");
-    Check(NearlyEqual(rejectedPlan.contours[0].radius, 0.0) &&
+    Check(NearlyEqual(rejectedPlan.band.innerRadius, 0.0) &&
+          NearlyEqual(rejectedPlan.contours[0].radius, 0.0) &&
           NearlyEqual(rejectedPlan.separators[0].angleDegrees, 0.0),
         "failed render plan leaves a reset output");
     Check(!BuildRingRenderPlan(
