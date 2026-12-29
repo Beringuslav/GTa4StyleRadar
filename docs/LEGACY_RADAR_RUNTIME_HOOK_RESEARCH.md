@@ -12,13 +12,11 @@ A circular texture or decorative ring is insufficient. The final result must kee
 
 ## Evidence boundary
 
-The research must be based on independently verifiable, appropriately licensed material, documented public APIs, and the target executable when the user can provide it for inspection.
+Research must rely on independently verifiable information and direct validation against the intended GTA V Legacy executable. Do not use another mod's code, byte patterns, offsets, symbols, or implementation details without explicit permission from its author and a clear license permitting the intended use.
 
-Do not use source mirrors, generated translations, binaries, symbols, signatures, offsets, or behavioral claims whose provenance or authorization is unclear. Public availability alone is not proof of permission or trustworthy provenance. Excluded material must not be used indirectly through copied notes or inferred implementation details.
+No game-specific byte signatures are currently included in the active runtime or scanned during startup. No external mod's signatures or implementation details are accepted as evidence for a GTA V Legacy hook.
 
-The previously used diagnostic byte patterns were described as FusionFix research anchors. FusionFix is a GTA IV project, not a GTA V project. Those patterns are withdrawn as GTA V evidence and have been removed from runtime diagnostics. They must not be repurposed as GTA V Legacy signatures.
-
-A separate generated WebAssembly translation was also considered as a behavioral cross-check. It is not the Windows GTA V Legacy executable and is not an acceptable source of PC offsets, ABI, signatures, or implementation code. Its unverified game-build provenance means it is excluded from implementation evidence as well.
+A generated translation or non-Windows representation of game behavior is not the GTA V Legacy executable and is not an acceptable source of PC offsets, ABI, signatures, or implementation code. Material with unclear provenance is excluded from implementation evidence.
 
 ## What is currently established
 

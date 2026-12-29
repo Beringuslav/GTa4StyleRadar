@@ -2,7 +2,9 @@
 
 ## Safety contract
 
-GTA V Legacy internal functions are not a stable public ABI. A byte signature is valid only for the executable build from which it was verified. The ASI must identify the main executable first, scan only an explicitly bounded executable code section, and refuse to install a hook unless the expected signature is found exactly once.
+GTA V Legacy internal functions are not a stable public ABI. A byte signature is valid only for the executable build from which it was independently verified. The ASI must identify the main executable first, scan only an explicitly bounded executable code section, and refuse to install a hook unless the expected signature is found exactly once.
+
+Signatures must be derived and validated independently against the intended GTA V Legacy executable. Do not import byte patterns, offsets, symbols, or implementation details from another mod's work.
 
 ## Scanner behavior
 
@@ -28,8 +30,8 @@ For each future radar hook, record:
 7. proof of gameplay-HUD-only behavior and pause-map non-interference;
 8. safe failure and teardown behavior.
 
-A mid-function pattern found in a third-party mod is only a research anchor. It is not automatically a safe function hook, and it must not be copied as a universal signature for all Legacy builds.
+A unique byte match alone is not proof of function purpose, ABI, or safe hook placement.
 
 ## Current status
 
-The generic scanner can inspect the loaded main executable's .text section and has unit tests for exact, wildcard, missing, duplicate and malformed signatures. It is not yet invoked by runtime initialization, and no game-specific pattern is installed or used to patch code. Runtime hook installation remains disabled until target-build signatures and state guards are verified.
+The generic scanner can inspect the loaded main executable's .text section and has unit tests for exact, wildcard, missing, duplicate and malformed signatures. It is not yet invoked by runtime initialization, and no game-specific pattern is installed or used to patch code. Runtime hook installation remains disabled until target-build signatures and state guards are independently verified.
