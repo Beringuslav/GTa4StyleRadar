@@ -248,6 +248,66 @@ Do not silently substitute `HUD_COLOUR_RADAR_HEALTH` (25) or `HUD_COLOUR_RADAR_A
 5. The supplied `ColouriseB` body does not use its alpha parameter; do not rely on it for alpha handling without an explicit separate alpha assignment.
 
 
+
+## ActionScript delegate utility
+
+### `mx.utils.Delegate`
+
+The supplied `Delegate` class is a small ActionScript 2.0 callback helper:
+
+- Its constructor stores a function in the `func` member.
+- `Delegate.create(obj, func)` returns a closure that retains `obj) as the callback's `this) value and invokes the stored function with the original arguments using `apply()`.
+- `createDelegate(obj)` is an instance convenience method that creates a delegate for the function stored by that instance.
+
+**What this establishes:** the supplied UI support code includes a way to preserve callback context when passing functions to other code.
+
+**What it does not establish:** which minimap events use this helper, which callbacks are registered through it, or that it participates in radar rendering or meter-value calculation. It is a general callback utility and is not, by itself, a feature that needs to be ported into the ASI.
+
+## Timeline actions observed in the minimap movie
+
+The following findings come from user-supplied ActionScript frame-action text. Sprite identifiers are retained as export identifiers; where no symbol/name mapping was supplied, no visual role is inferred from the numeric identifier alone.
+
+### Root timeline
+
+The root timeline's first-frame action constructs the minimap controller with the current timeline object and then stops that timeline:
+
+```actionscript
+var TIMELINE = new com.rockstargames.gtav.minimap.MINIMAP(this);
+stop();
+```
+
+This connects the root movie timeline to the previously reviewed `com.rockstargames.gtav.minimap.MINIMAP` class. The `stop()` call stops root-timeline playback at that frame; it does not establish that the minimap controller or the game HUD stops updating.
+
+### Sprite playback and looping
+
+| Sprite | Frame | Action | Directly visible behavior |
+|---|---:|---|---|
+| `DefineSprite_40` | 1 | `stop();` | Stops this sprite timeline on its first frame. |
+| `DefineSprite_314` | 1 | `stop();` | Stops this sprite timeline on its first frame. |
+| `DefineSprite_334` | 1 | `stop();` | Initially stops this sprite timeline. |
+| `DefineSprite_334` | 13 | `gotoAndPlay(2);` | Jumps to frame 2 and resumes playback, forming a frame 2–13 loop when that frame is reached. |
+| `DefineSprite_340` | 1 | `play();` | Starts playback of this sprite timeline. |
+| `DefineSprite_340` | 15 | `gotoAndPlay(1);` | Jumps to frame 1 and resumes playback, forming a frame 1–15 loop when that frame is reached. |
+| `DefineSprite_682_radar_level` | 1 | `stop();` | Stops this sprite timeline on its first frame. |
+
+These actions establish timeline playback behavior only. Without the corresponding symbol contents and call sites, they do not identify what is animated or why a particular sprite is started.
+
+### Main blip visibility controlled by radar-level sprites
+
+Two named sprites contain matching frame actions:
+
+| Sprite | Frame | Action | Directly visible behavior |
+|---|---:|---|---|
+| `DefineSprite_677_radar_lower` | 1 | `_parent.main_blip._visible = false;` | Hides the parent's `main_blip) MovieClip. |
+| `DefineSprite_677_radar_lower` | 16 | `_parent.main_blip._visible = true;` | Makes the parent's `main_blip) MovieClip visible again. |
+| `DefineSprite_687_radar_higher` | 1 | `_parent.main_blip._visible = false;` | Hides the parent's `main_blip) MovieClip. |
+| `DefineSprite_687_radar_higher` | 16 | `_parent.main_blip._visible = true;` | Makes the parent's `main_blip) MovieClip visible again. |
+
+**Project relevance:** the supplied code confirms that these two radar-level sprites directly change the visibility of a parent-owned `main_blip) clip. Any future attempt to hide or reconfigure the original gameplay radar must account for this existing visibility control and avoid accidentally leaving the main blip hidden.
+
+**Evidence limits:** the frame actions do not show what starts or stops either sprite, the conditions under which the lower/higher states are selected, the contents of the clips, or whether `main_blip) is the only blip-related element affected. Do not infer those details until the relevant symbol mapping and controlling call sites are inspected.
+
+
 ## Review status and continuation
 
 Reviewed from user-supplied source text:
