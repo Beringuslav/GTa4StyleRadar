@@ -16,6 +16,7 @@ add_library(GTa4StyleRadar SHARED
     src/circular_clip_geometry.cpp
     src/build_identity.cpp
     src/pattern_scan.cpp
+    src/radar_mask_policy.cpp
 )
 target_include_directories(GTa4StyleRadar PRIVATE include)
 target_compile_features(GTa4StyleRadar PRIVATE cxx_std_17)
@@ -54,6 +55,14 @@ if(BUILD_TESTING)
     target_include_directories(GTa4StyleRadarPatternScanTests PRIVATE include)
     target_compile_features(GTa4StyleRadarPatternScanTests PRIVATE cxx_std_17)
     add_test(NAME GTa4StyleRadar.PatternScan COMMAND GTa4StyleRadarPatternScanTests)
+
+    add_executable(GTa4StyleRadarMaskPolicyTests
+        tests/radar_mask_policy_tests.cpp
+        src/radar_mask_policy.cpp
+    )
+    target_include_directories(GTa4StyleRadarMaskPolicyTests PRIVATE include)
+    target_compile_features(GTa4StyleRadarMaskPolicyTests PRIVATE cxx_std_17)
+    add_test(NAME GTa4StyleRadar.MaskPolicy COMMAND GTa4StyleRadarMaskPolicyTests)
 endif()
 target_compile_definitions(GTa4StyleRadar PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
 
