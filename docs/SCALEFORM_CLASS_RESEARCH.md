@@ -74,13 +74,15 @@ Do not infer from the empty `MOVE_MAPMASKSQUARE` method that the game has no min
 
 Source: https://github.com/floppystudiodev/GTAV-Scaleforms-Decompiled/blob/main/minimap.gfx/scripts/__Packages/com/rockstargames/gtav/minimap/MINIMAP.as
 
-### Out-of-scope research: minimap_main_map.gfx
+### `minimap_main_map.gfx`: shared-context asset warning
 
-Earlier public-source research recorded symbol names such as blipLayer, blipContainer, and square-mask variants in minimap_main_map.gfx. Symbol IDs vary between extracted builds, and the exported MINIMAP_MAIN_MAP ActionScript does not itself establish a live gameplay-HUD blip transform or clamp.
+Earlier public-source research recorded symbol names such as `blipLayer`, `blipContainer`, and square-mask variants in `minimap_main_map.gfx`. Symbol IDs vary between extracted builds, and the exported `MINIMAP_MAIN_MAP` ActionScript does not itself establish a live gameplay-HUD blip transform or clamp.
 
-**This movie is explicitly excluded from implementation.** It is associated with the separate main-map presentation, and GTa4StyleRadar must not modify the map shown in the pause menu beside graphics settings and other pause-menu sections. Do not patch this movie, its timeline symbols, masks, or containers, and do not use it as the presumed runtime owner of small HUD radar blips. These findings are retained only to document and close off a previously considered but out-of-scope avenue.
+Do not assume this file belongs exclusively to the pause menu. Public modding references indicate that map content associated with this movie/assets can be visible in both the gameplay radar and pause map. Consequently, it is a **shared-context asset and is not an implementation target** unless a build-matched, runtime-only change is demonstrated to affect the gameplay HUD while leaving the pause-menu map completely unchanged.
 
-The active research target remains the gameplay HUD's own radar rendering path, separately from all pause-menu map resources. See [HUD_RADAR_SCOPE.md](HUD_RADAR_SCOPE.md).
+Do not patch this movie, its timeline symbols, masks, or containers based on names alone. The presence of `mapMaskSquarePause` does not prove that the entire movie is pause-only; likewise, `blipLayer` does not prove that it owns the small HUD's live blips. Keep the movie read-only and continue tracing the live gameplay HUD radar independently.
+
+The exact component boundary is documented in [FRONTEND_RADAR_COMPONENTS.md](FRONTEND_RADAR_COMPONENTS.md).
 
 ## Design implications
 

@@ -17,10 +17,12 @@ The in-scope work includes:
 
 No patch, replacement, hook, texture edit, Scaleform edit, layout change, or blip-clipping change may affect that pause-menu map. Its appearance and behavior must remain exactly as provided by the game.
 
-In particular:
-- minimap_main_map.gfx and its MINIMAP_MAIN_MAP timeline are not implementation targets;
-- blipLayer, blipContainer, mapMaskSquarePause, and related symbols found in public minimap_main_map.gfx extractions must not be treated as approved hooks for the gameplay HUD radar;
-- the read-only tools/inspect_minimap_main_map.py utility is retained only for historical research and must not guide a pause-map modification.
+The component boundary is recorded in [FRONTEND_RADAR_COMPONENTS.md](FRONTEND_RADAR_COMPONENTS.md):
+- `minimap`, `minimap_mask`, and `minimap_blur` are the small gameplay HUD group;
+- `bigmap`, `bigmap_mask`, and `bigmap_blur` are relevant only when used for the expanded gameplay HUD state;
+- `pausemap` and `pausemap_mask` belong to the pause-menu map and are never implementation targets.
+
+`minimap_main_map.gfx` is not approved for modification. Public material indicates that it may contribute shared map content used in both radar and pause-map contexts. It must remain read-only unless a target-build-specific technique is proven to affect only the gameplay HUD and leave the pause map unchanged.
 
 ## Research and implementation rule
 

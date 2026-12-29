@@ -136,40 +136,37 @@ Evidence:
 - Cfx native declaration identifies the API namespace as CFX: https://github.com/citizenfx/fivem/blob/master/ext/native-decls/SetMinimapClipType.md
 - Community discussion reports GPS route leakage as a separate clipping issue: https://www.reddit.com/r/ModdingLab/comments/1wlxjtv
 
-### Important scope correction: timeline symbols are not proof of the HUD blip path
+### Gameplay HUD vs pause-menu map: component-level separation
 
-A second public extraction, from the repository `TomasA7x/GTA-5-Old-Gen-Repository`, provides a symbol table and ActionScript for `minimap_main_map.gfx`. It confirms these names in that extraction:
+A reproduced `frontend.xml` block distinguishes the gameplay radar components from the pause-menu map components:
 
-| Symbol | ID in this extraction |
-|---|---:|
-| `map` | 34 |
-| `mapContainer` | 35 |
-| `blipLayer` | 40 |
-| `blipContainer` | 41 |
-| `mapMaskSquarePause` | 43 |
-| `mapMaskSquareBig` | 44 |
-| `mapMaskSquare` | 45 |
-| `CONTENT` | 48 |
+- Gameplay HUD: `minimap`, `minimap_mask`, `minimap_blur`.
+- Expanded gameplay HUD: `bigmap`, `bigmap_mask`, `bigmap_blur`.
+- Pause-menu map: `pausemap`, `pausemap_mask`.
 
-The accompanying `MINIMAP_MAIN_MAP` class resolves the map through `_level0.asRootContainer.asMapContainer.asMapContainer.map`, toggles named map components, and registers map and roads layers. It does **not** read or position `blipLayer` or `blipContainer` in the exported ActionScript.
+These names are separate component entries, not alternate names for one radar. The project may change only the gameplay HUD groups. The pause-menu entries and their consumers must remain unchanged. Exact coordinates and dimensions are build-dependent; public examples are not values to copy into the user's installation.
 
-The symbol IDs differ from the build-3889 extraction. Therefore, IDs must never be hard-coded across builds; resolve by symbol name and inspect the target movie's actual timeline.
+A further public Scaleform inventory identifies `minimap` as an engine-loaded movie in the radar asset group, while pause-menu pages are in the separate frontend group. This supports investigating the HUD radar and pause UI as distinct consumers, but does not by itself prove that every map texture or tile asset is exclusive to one context.
 
-Most importantly, this evidence does not establish that `minimap_main_map.gfx` owns the live gameplay HUD blips. The movie may serve a map/overlay context distinct from the small live radar. Public guides describe gameplay blips and GPS as engine-rendered, while the Scaleform movie handles surrounding UI. Until the target build's movie invocation and timeline are verified, `blipLayer` / `blipContainer` remain an investigation lead—not an approved runtime hook point.
+References:
+- https://forum.cfx.re/t/get-and-or-configure-minimap-data/2650210
+- https://github.com/Goodvibes74/gta5-under-the-hood/blob/main/docs/ui/scaleform.md
+- https://github.com/Goodvibes74/gta5-under-the-hood/blob/main/docs/ui/hud-colours-blips.md
 
-The next safe verification is limited to the small HUD radar and any expanded gameplay-HUD radar state. Pause-menu maps are explicitly excluded from the project and must not be inspected for patch targets or modified. Do not add a frame-script clamp to `blipContainer` based on symbol names alone.
+### `minimap_main_map.gfx`: shared-asset hazard, not a patch target
 
-Source extraction: https://github.com/TomasA7x/GTA-5-Old-Gen-Repository/tree/main/Documentation/Scaleforms/Scaleform%20Minimap/minimap_main_map.gfx
+Public extractions contain symbols named `blipLayer`, `blipContainer`, and square-mask variants in `minimap_main_map.gfx`. Their presence does not establish a safe hook for the small gameplay HUD radar.
 
-## 3B. minimap_main_map.gfx is not an implementation target
+Crucially, public modding material shows `minimap_main_map.gfx` and its associated map assets can affect map content visible on both the radar and pause map. Therefore the file must be treated as a shared-context asset, not as a file that belongs only to the pause menu or only to the HUD.
 
-The public build-3889 extraction contains a separate minimap_main_map.gfx movie with symbols named blipLayer, blipContainer, mapMaskSquarePause, mapMaskSquareBig, and mapMaskSquare. Earlier research considered these symbols as a possible route for investigating blip clipping.
+**Implementation rule:** do not edit or replace `minimap_main_map.gfx`, its timeline, masks, or containers as part of this project unless a target-build-specific approach proves that the change is isolated to the gameplay HUD and leaves the pause-menu map unchanged. Until then it is read-only. Do not treat `blipLayer` or `blipContainer` as an approved runtime hook.
 
-**Scope decision:** this movie is not a target for modification in GTa4StyleRadar because the associated main-map/pause-menu presentation is outside the project. Do not patch its ActionScript, timeline, masks, containers, or runtime behavior. Do not use blipLayer or blipContainer as a presumed hook for the small gameplay HUD radar.
+The exact runtime path for built-in blips on the small gameplay HUD remains unresolved. The exported ActionScript and symbol tables do not establish the engine's world-to-radar transform or rectangular perimeter clamp. Continue investigating the active gameplay HUD path without touching shared map assets or pause-menu resources.
 
-The symbol inventory remains documented only as background evidence explaining why earlier research must not be conflated with the live HUD radar. The next implementation research must identify the gameplay HUD radar's own engine-side blip projection/clipping path and the existing minimap.gfx presentation path, without touching pause-menu map resources.
-
-Structural reference (background only; not an implementation target): https://github.com/floppystudiodev/GTAV-Scaleforms-Decompiled/tree/main/minimap_main_map.gfx
+Structural references (background only):
+- https://github.com/floppystudiodev/GTAV-Scaleforms-Decompiled/tree/main/minimap_main_map.gfx
+- https://github.com/TomasA7x/GTA-5-Old-Gen-Repository/tree/main/Documentation/Scaleforms/Scaleform%20Minimap/minimap_main_map.gfx
+- https://docs.f5stud.io/docs/gta6-inspired-hud/gta6-atlasmap/installation
 
 ## 4. Layout and aspect ratio
 
