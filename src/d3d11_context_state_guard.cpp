@@ -51,8 +51,12 @@ namespace gt4sr::radar
 
         const D3D_FEATURE_LEVEL featureLevel = device->GetFeatureLevel();
         D3D_FEATURE_LEVEL chosenFeatureLevel{};
+        const UINT contextStateFlags =
+            (device->GetCreationFlags() & D3D11_CREATE_DEVICE_SINGLETHREADED) != 0
+                ? D3D11_1_CREATE_DEVICE_CONTEXT_STATE_SINGLETHREADED
+                : 0;
         if (FAILED(device_->CreateDeviceContextState(
-            0,
+            contextStateFlags,
             &featureLevel,
             1,
             D3D11_SDK_VERSION,

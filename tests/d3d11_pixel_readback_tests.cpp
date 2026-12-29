@@ -232,6 +232,54 @@ namespace
             "rasterizer, blend, render target, viewport, scissor and topology are restored");
     }
 
+
+    bool TestSingleThreadedContextStateGuard()
+    {
+        ComPtr<ID3D11Device> device;
+        ComPtr<ID3D11DeviceContext> context;
+        D3D_FEATURE_LEVEL featureLevel{};
+        const HRESULT result = D3D11CreateDevice(
+            nullptr,
+            D3D_DRIVER_TYPE_WARP,
+            nullptr,
+            D3D11_CREATE_DEVICE_SINGLETHREADED,
+            nullptr,
+            0,
+            D3D11_SDK_VERSION,
+            device.GetAddressOf(),
+            &featureLevel,
+            context.GetAddressOf());
+        if (!Check(SUCCEEDED(result) && device.Get() != nullptr &&
+            context.Get() != nullptr,
+            "WARP creates a single-threaded D3D11 device"))
+        {
+            return false;
+        }
+
+        D3D11ContextStateGuard guard;
+        return Check(guard.Initialize(device.Get(), context.Get()),
+            "context-state guard matches the device single-threaded creation flag") &&
+            Check(guard.Begin(),
+                "single-threaded context-state guard begins on its owner thread") &&
+            Check(guard.End(),
+                "single-threaded context-state guard restores on its owner thread");
+    }
+
+    bool TestDeferredContextRejected(ID3D11Device* device)
+    {
+        ComPtr<ID3D11DeviceContext> deferredContext;
+        if (!Check(SUCCEEDED(device->CreateDeferredContext(
+            0, deferredContext.GetAddressOf())),
+            "WARP creates a deferred context for rejection testing"))
+        {
+            return false;
+        }
+
+        D3D11ContextStateGuard guard;
+        return Check(!guard.Initialize(device, deferredContext.Get()),
+            "context-state guard rejects deferred contexts");
+    }
+
     bool TestRgbaCropAndMeterSampling(ID3D11Device* device,
         ID3D11DeviceContext* context)
     {
@@ -478,6 +526,8 @@ int main()
     }
 
     if (!TestContextStateRestoration(device.Get(), context.Get()) ||
+        !TestDeferredContextRejected(device.Get()) ||
+        !TestSingleThreadedContextStateGuard() ||
         !TestRgbaCropAndMeterSampling(device.Get(), context.Get()) ||
         !TestBgraChannelOrder(device.Get(), context.Get()) ||
         !TestMultisampleResolve(device.Get(), context.Get()))

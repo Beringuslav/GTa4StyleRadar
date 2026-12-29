@@ -132,10 +132,11 @@ GTa4StyleRadar now contains a small `D3D11ContextStateGuard` helper. It:
 - requires both `ID3D11Device1` and `ID3D11DeviceContext1`;
 - rejects deferred contexts because Microsoft documents `SwapDeviceContextState` as unsupported on them;
 - creates a context-state object using the device's current feature level and the `ID3D11Device1` emulated interface;
+- mirrors `D3D11_CREATE_DEVICE_SINGLETHREADED` with `D3D11_1_CREATE_DEVICE_CONTEXT_STATE_SINGLETHREADED` when the supplied device was created as single-threaded;
 - swaps to the private state before caller drawing and restores the previously active state afterward;
 - fails initialization if the required D3D11.1 interfaces or state object cannot be obtained.
 
-A D3D11 WARP test changes rasterizer state, blend state and factors, render-target binding, viewport, scissor rectangle and primitive topology inside the guard, then verifies that the prior values are restored. This is software-device validation only. It does not prove that GTA V Legacy exposes D3D11.1 interfaces, identify the game's active swap chain, establish callback order, or validate rendering on the game's render thread.
+D3D11 WARP tests change rasterizer state, blend state and factors, render-target binding, viewport, scissor rectangle and primitive topology inside the guard, then verify that the prior values are restored. Additional tests confirm that deferred contexts are rejected and that the required single-threaded creation flag is mirrored on a single-threaded WARP device. This is software-device validation only. It does not prove that GTA V Legacy exposes D3D11.1 interfaces, identify the game's active swap chain, establish callback order, or validate rendering on the game's render thread.
 
 Important constraints from Microsoft's contract:
 - `SwapDeviceContextState` is not supported on deferred contexts.
