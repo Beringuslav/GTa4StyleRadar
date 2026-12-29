@@ -421,3 +421,15 @@ The supplied `HUD_RADIO_STATIONS_WHEEL` also calls `Text.setTextWithIcons()`, in
 `HUD_FLOATING_HELP_TEXT_1` and `HUD_FLOATING_HELP_TEXT_2` inherit the shared help-text behavior and only select their respective component enum and help-text type in the supplied constructors. `HUD_MP_INVENTORY` adds no radar-relevant behavior in the reviewed excerpt.
 
 **Implementation boundary:** treat `setTextWithIcons()` as a general Scaleform text-and-icon composition utility. Do not assume it creates, positions, clips, or updates gameplay radar blips.
+
+
+### Wanted-star HUD component is independent of the radar
+
+The supplied `HUD_WANTED_STARS` class is registered as a separate HUD component and manages the wanted-level star display independently:
+- `SET_PLAYER_WANTED_LEVEL` shows the number of stars requested, supports the sixth star, and hides the remaining stars.
+- `FLASH_WANTED_STARS` and its timing helpers control the flashing sequence, including the optional repeating/evasion behavior.
+- `STOP_FLASHING_WANTED_STARS` stops the animation and restores the white HUD color; the flashing off-phase uses the multiplayer mid-grey HUD color.
+
+**Implementation boundary:** preserve the game's wanted-star component and its own lifecycle. The reviewed class does not establish that wanted stars are part of the radar movie, nor does it expose a radar-specific interface. GTa4StyleRadar should not take over or rewrite this component merely because it appears near radar-related HUD material.
+
+The supplied `HUD_SUBTITLE_TEXT` uses `Text.setTextWithIcons()` with a separate `blipLayer`, consistent with the previously documented general inline text-icon utility. This is not evidence of gameplay radar blip rendering. `HUD_WEAPON_ICON` contains weapon/ammunition presentation behavior and no radar-relevant mechanism in the reviewed excerpt.
