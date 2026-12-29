@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <limits>
 
 namespace gt4sr::radar
@@ -10,6 +9,18 @@ namespace gt4sr::radar
     namespace
     {
         constexpr std::size_t kMaximumCandidates = 8;
+
+        struct RunStatistics
+        {
+            std::size_t startColumn = 0;
+            std::size_t length = 0;
+            std::size_t matchedPixels = 0;
+            std::array<std::uint64_t, kMaximumCandidates> candidateCounts{};
+            std::uint64_t sumR = 0;
+            std::uint64_t sumG = 0;
+            std::uint64_t sumB = 0;
+            std::uint64_t sumA = 0;
+        };
 
         std::uint8_t ChannelDistance(std::uint8_t left, std::uint8_t right) noexcept
         {
@@ -68,7 +79,24 @@ namespace gt4sr::radar
                 return false;
             }
 
-            return image.rowPitchBytes >= image.width * 4;
+            if (image.rowPitchBytes < image.width * 4 ||
+                image.rowPitchBytes == 0 ||
+                image.height > std::numeric_limits<std::size_t>::max() / image.rowPitchBytes)
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        void FinalizeRun(
+            const RunStatistics& current,
+            RunStatistics& best) noexcept
+        {
+            if (current.length > best.length)
+            {
+                best = current;
+            }
         }
     }
 
@@ -99,19 +127,17 @@ namespace gt4sr::radar
             return false;
         }
 
-        std::array<std::uint64_t, kMaximumCandidates> candidateCounts{};
-        std::uint64_t sumR = 0;
-        std::uint64_t sumG = 0;
-        std::uint64_t sumB = 0;
-        std::uint64_t sumA = 0;
-        std::size_t matchedPixels = 0;
-        std::size_t filledColumns = 0;
+        RunStatistics currentRun{};
+        RunStatistics bestRun{};
 
-        for (std::size_t column = 0;
-            column < config.maximumFillWidth;
-            ++column)
+        for (std::size_t column = 0; column < config.region.width; ++column)
         {
             std::size_t columnMatches = 0;
+            std::array<std::uint64_t, kMaximumCandidates> columnCandidateCounts{};
+            std::uint64_t columnSumR = 0;
+            std::uint64_t columnSumG = 0;
+            std::uint64_t columnSumB = 0;
+            std::uint64_t columnSumA = 0;
 
             for (std::size_t row = 0; row < config.region.height; ++row)
             {
@@ -139,55 +165,79 @@ namespace gt4sr::radar
                 }
 
                 ++columnMatches;
-                ++matchedPixels;
-                ++candidateCounts[candidateIndex];
-                sumR += pixel.r;
-                sumG += pixel.g;
-                sumB += pixel.b;
-                sumA += pixel.a;
+                ++columnCandidateCounts[candidateIndex];
+                columnSumR += pixel.r;
+                columnSumG += pixel.g;
+                columnSumB += pixel.b;
+                columnSumA += pixel.a;
             }
 
             if (columnMatches < config.minimumMatchingPixelsPerColumn)
             {
-                break;
+                FinalizeRun(currentRun, bestRun);
+                currentRun = {};
+                continue;
             }
 
-            ++filledColumns;
+            if (currentRun.length == 0)
+            {
+                currentRun.startColumn = column;
+            }
+
+            ++currentRun.length;
+            currentRun.matchedPixels += columnMatches;
+            currentRun.sumR += columnSumR;
+            currentRun.sumG += columnSumG;
+            currentRun.sumB += columnSumB;
+            currentRun.sumA += columnSumA;
+
+            for (std::size_t index = 0; index < candidateCount; ++index)
+            {
+                currentRun.candidateCounts[index] += columnCandidateCounts[index];
+            }
         }
 
+        FinalizeRun(currentRun, bestRun);
+
         sample.valid = true;
-        sample.filledColumns = filledColumns;
-        sample.matchedPixelCount = matchedPixels;
+        sample.filledColumns = std::min(
+            bestRun.length,
+            config.maximumFillWidth);
+        sample.fillStartColumn = bestRun.length == 0
+            ? 0
+            : bestRun.startColumn;
+        sample.matchedPixelCount = bestRun.matchedPixels;
         sample.normalizedValue =
-            static_cast<double>(filledColumns) /
+            static_cast<double>(sample.filledColumns) /
             static_cast<double>(config.maximumFillWidth);
 
         std::size_t dominantCandidate = 0;
         for (std::size_t index = 1; index < candidateCount; ++index)
         {
-            if (candidateCounts[index] > candidateCounts[dominantCandidate])
+            if (bestRun.candidateCounts[index] >
+                bestRun.candidateCounts[dominantCandidate])
             {
                 dominantCandidate = index;
             }
         }
         sample.colorCandidateIndex = dominantCandidate;
 
-        if (matchedPixels != 0)
+        if (bestRun.matchedPixels != 0)
         {
             const std::uint64_t count =
-                static_cast<std::uint64_t>(matchedPixels);
+                static_cast<std::uint64_t>(bestRun.matchedPixels);
             sample.observedColor = {
-                static_cast<std::uint8_t>(sumR / count),
-                static_cast<std::uint8_t>(sumG / count),
-                static_cast<std::uint8_t>(sumB / count),
-                static_cast<std::uint8_t>(sumA / count)
+                static_cast<std::uint8_t>(bestRun.sumR / count),
+                static_cast<std::uint8_t>(bestRun.sumG / count),
+                static_cast<std::uint8_t>(bestRun.sumB / count),
+                static_cast<std::uint8_t>(bestRun.sumA / count)
             };
 
             const double possiblePixels =
-                static_cast<double>(filledColumns) *
+                static_cast<double>(bestRun.length) *
                 static_cast<double>(config.region.height);
             sample.confidence = possiblePixels > 0.0
-                ? static_cast<double>(matchedPixels) / possiblePixels
+                ? static_cast<double>(bestRun.matchedPixels) / possiblePixels
                 : 0.0;
         }
         else

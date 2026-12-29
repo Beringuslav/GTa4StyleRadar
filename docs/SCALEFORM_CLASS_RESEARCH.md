@@ -18,10 +18,11 @@ The file defines `com.rockstargames.gtav.minimap.MINIMAP`, an ActionScript 2 cla
 - `SETUP_HEALTH_ARMOUR(healthType)` selects the status-bar clip:
   - type 1: `HEALTH_ARMOUR_ABILITY_SMALL`
   - type 2: `HEALTH_ARMOUR_ABILITY_BIG`
-  - type 3: `GOLF` (not a project solution; it removes the normal bars)
+  - type 3: follows the `HEALTH_ARMOUR_ABILITY_BIG` container path and additionally attaches the `GOLF` clip. The target code does not establish that this hides the normal bars.
 - The normal layout resolves child clips for health, armor, ability, and air.
 - The method assigns original HUD palette colors: green for health, blue for armor, yellow for ability, and light blue for air.
-- The normal setup reattaches the `satnav` clip. That behavior must remain intact.
+- The target code separately attaches the `satnav` clip at `x=10, y=103`. That behavior must remain intact.
+- The user-provided target code shows type 3 still uses the big status-bar container and additionally attaches `GOLF`; inspect the actual `GOLF` symbol before inferring that type 3 removes the standard bars.
 - `SET_AIR_BAR` / `HIDE_AIR_BAR` manage the underwater meter and interact with ability-bar visibility. This interaction must be preserved or explicitly redesigned and tested.
 
 ## Value update methods observed
@@ -139,37 +140,27 @@ When the target `minimap.gfx` is available:
 - Build a patch from that exact file; never ship a stale public sample.
 
 
-## Runtime suppression candidate using the existing minimap Scaleform method
+## Scaleform method call path and golf-layout warning
 
-The target ActionScript material supplied by the user includes `SETUP_HEALTH_ARMOUR(healthType)` and the golf-layout branch. The method selects which lower status-bar clip is attached to the minimap movie. The same target class handles satnav as a separate movie clip, so the golf branch must be evaluated together with the method's satnav attachment/repositioning logic rather than assumed to remove every minimap UI element.
-
-Public GTA V native references document the ordinary Scaleform call sequence:
+The public GTA V Scaleform native sequence can request a movie and invoke a method by name:
 
 1. `REQUEST_SCALEFORM_MOVIE("minimap")` — `0x11FE353CF9733E6F`.
 2. Wait until `HAS_SCALEFORM_MOVIE_LOADED(handle)` — `0x85F01B8D5B90570E`.
 3. `BEGIN_SCALEFORM_MOVIE_METHOD(handle, "SETUP_HEALTH_ARMOUR")` — `0xF6E48914C7A8694E`.
-4. Push integer argument `3` using `SCALEFORM_MOVIE_METHOD_ADD_PARAM_INT` — `0xC3D0841A0CC546A6`.
+4. Push an integer using `SCALEFORM_MOVIE_METHOD_ADD_PARAM_INT` — `0xC3D0841A0CC546A6`.
 5. Finish with `END_SCALEFORM_MOVIE_METHOD` — `0xC6796A8FFA375E53`.
 
-Community documentation describes value 3 as the golf layout without the standard health/armor/ability bars and explains that the method may need to be reapplied after the minimap movie is reinitialized. This is a useful candidate, not yet a verified standalone Legacy runtime result.
+These are ordinary GTA V Scaleform natives. The separate `CALL_MINIMAP_SCALEFORM_FUNCTION` helper documented by Cfx is a Cfx minimap-overlay API and is not established as a standalone native.
 
-**Evidence boundary:** the native calls above are ordinary GTA V Scaleform natives, not Cfx-only minimap-overlay functions. However, the public examples showing `REQUEST_SCALEFORM_MOVIE("minimap")` returning a handle to the already-running gameplay HUD movie are FiveM examples. The target standalone Legacy build must confirm that this handle addresses the live gameplay HUD movie rather than a separate instance. Do not treat FiveM behavior as proof of standalone behavior.
+**Do not use `SETUP_HEALTH_ARMOUR(3)` as a bar-hiding mechanism at this stage.** The target ActionScript supplied by the user shows that type 3 still follows the `HEALTH_ARMOUR_ABILITY_BIG` container path and additionally attaches `GOLF`. It separately attaches satnav. This conflicts with a FiveM-oriented community description that presents the golf layout as removing standard bars. The actual target `GOLF` symbol/timeline must be inspected before any conclusion about visibility or side effects.
 
-The candidate must be checked for:
-- whether the returned handle controls the active gameplay HUD minimap movie;
-- whether layout 3 hides all three original status bars on the target build;
-- whether satnav, air meter, aircraft yoke/stall indicators and interior behavior remain correct;
-- whether the game re-runs its own setup after radar restart, big-map transitions, respawn, pause-menu close, or resolution changes;
-- whether reapplying the method causes flicker or conflicts with another Scaleform caller;
-- whether the pause-menu map remains completely unchanged.
+The public examples showing `REQUEST_SCALEFORM_MOVIE("minimap")` returning a handle to the already-running gameplay HUD movie are FiveM examples. The target standalone Legacy build must also verify whether this handle addresses the live gameplay HUD movie rather than a separate instance. Do not treat FiveM behavior as proof of standalone behavior.
 
-Do not force a big-map toggle to restart the movie. Do not use the Cfx-only `CALL_MINIMAP_SCALEFORM_FUNCTION` helper: Cfx documents it as a call into a minimap overlay's timeline, not as the standalone game's active minimap movie.
-
-Until the standalone handle semantics and all side effects are verified, this remains a research candidate. No runtime suppression call is currently installed, and `minimap.gfx` remains read-only.
+No runtime suppression call is installed. `minimap.gfx` remains read-only. This method path is recorded for later controlled verification, not approved for implementation.
 
 References:
 - GTA V `REQUEST_SCALEFORM_MOVIE`: https://lsmp.gg/docs/natives/graphics/request-scaleform-movie
 - GTA V `BEGIN_SCALEFORM_MOVIE_METHOD`: https://lsmp.gg/docs/natives/graphics/begin-scaleform-movie-method
 - GTA V graphics native list: https://lsmp.gg/docs/natives/graphics
-- FiveM-focused method behavior and restart caveats (comparative evidence only): https://fam-tools.com/guides/fivem-minimap-scaleform-health-armour
+- FiveM comparative description only: https://fam-tools.com/guides/fivem-minimap-scaleform-health-armour
 - Cfx-only `CALL_MINIMAP_SCALEFORM_FUNCTION`: https://github.com/citizenfx/fivem/blob/master/ext/native-decls/CallMinimapScaleformFunction.md

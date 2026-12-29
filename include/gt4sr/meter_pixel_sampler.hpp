@@ -48,13 +48,16 @@ namespace gt4sr::radar
         double normalizedValue;
         Rgba8 observedColor;
         std::size_t filledColumns;
+        std::size_t fillStartColumn;
         std::size_t matchedPixelCount;
         std::size_t colorCandidateIndex;
         double confidence;
     };
 
-    // Samples a left-to-right contiguous colour run from a bounded RGBA8
-    // image region. Candidate colours are supplied by the caller; this
+    // Samples the longest contiguous horizontal colour run anywhere in a
+    // bounded RGBA8 image region. This supports left-, right-, and center-
+    // anchored fills without assuming the Flash symbol registration point.
+    // Candidate colours are supplied by the caller; this
     // helper contains no game palette constants or assumptions about
     // meter position. A valid empty region returns a zero fill.
     bool SampleHorizontalMeter(

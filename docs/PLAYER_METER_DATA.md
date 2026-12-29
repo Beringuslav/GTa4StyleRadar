@@ -156,7 +156,7 @@ A separate, read-only candidate is to sample the original minimap meter pixels f
 5. Convert the contiguous filled width to a normalized visual fill. This reproduces the visible Scaleform meter state without reading undocumented game memory.
 6. Only after sampling, draw the ring and suppress the old bar pixels in the same frame. The sampler must never cover map tiles, blips, GPS or pause-menu content.
 
-The pure CPU sampler is now implemented and unit-tested in `meter_pixel_sampler.cpp`. It accepts a bounded RGBA image view, a caller-supplied meter region, the maximum fill width and one or more candidate HUD colours. It returns a normalized visual fill, the observed colour and a confidence measure. It is not connected to a D3D readback or runtime callback yet.
+The pure CPU sampler is now implemented and unit-tested in `meter_pixel_sampler.cpp`. It accepts a bounded RGBA image view, a caller-supplied meter region, the maximum fill width and one or more candidate HUD colours. It finds the longest contiguous horizontal colour run anywhere in the region, so it does not assume that a Flash clip scales from its left edge. It returns the normalized visual fill, run start, observed colour and confidence measure. It is not connected to a D3D readback or runtime callback yet.
 
 ### Important limitations
 
@@ -173,3 +173,18 @@ This is a research-backed implementation candidate, not yet an enabled runtime f
 - Staging resources: https://learn.microsoft.com/en-us/windows/desktop/api/d3d11/ne-d3d11-d3d11_usage
 - Event queries and completion: https://learn.microsoft.com/en-us/windows/win32/direct3d11/how-to--use-dynamic-resources
 - `GetData`: https://learn.microsoft.com/en-us/windows/win32/api/d3d11/nf-d3d11-id3d11devicecontext-getdata
+
+
+### Target ActionScript clip hierarchy and layout-3 warning
+
+The user-provided target `MINIMAP.as` identifies the original meter clips:
+
+- `HEALTH_ARMOUR_ABILITY_SMALL` for `healthType == 1`.
+- `HEALTH_ARMOUR_ABILITY_BIG` for `healthType == 2` and `healthType == 3`.
+- The nested paths are `healthArmourMC.healthBar`, `healthArmourMC.armourBar`, `abilityMC.abilityBar`, and `airMC.airBar`.
+- Health and armor fills use `_xscale`; ability and air fills use `_width = value * 0.43`.
+- The setup method also attaches the `GOLF` clip for type 3 and separately attaches `satnav` at `x=10, y=103`.
+
+Therefore, do **not** assume that `SETUP_HEALTH_ARMOUR(3)` hides the normal bars. The target method still follows the big-container path for type 3 and adds the golf clip; the visual effect depends on the contents and visibility of those timeline symbols. The FiveM community description of a golf layout without bars is not sufficient evidence for this target Legacy movie. Inspect the target `GOLF` symbol and its timeline before considering the method for suppression.
+
+The target movie's palette IDs observed in the user's `HudColour` material are: green 18, blue 9, yellow 12, light blue 10, and red 6. These are ActionScript palette identifiers, not hard-coded RGB values. A future sampler may obtain the actual RGBA palette values on the Script Hook V script thread and use them as colour candidates. Confirm that the standalone native palette query returns the same colours before enabling it.

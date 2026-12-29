@@ -85,8 +85,9 @@ int main()
         "valid RGBA meter region is sampled");
     Check(sample.valid && NearlyEqual(sample.normalizedValue, 0.5),
         "half-width fill returns a normalized value of 0.5");
-    Check(sample.filledColumns == 5 && sample.matchedPixelCount == 15,
-        "contiguous fill width and matching pixel count are reported");
+    Check(sample.filledColumns == 5 && sample.fillStartColumn == 0 &&
+          sample.matchedPixelCount == 15,
+        "left-anchored fill width, start and matching pixel count are reported");
     Check(sample.colorCandidateIndex == 0 &&
           sample.observedColor.r == green.r &&
           sample.observedColor.g == green.g &&
@@ -146,8 +147,7 @@ int main()
     Check(sample.valid && sample.observedColor.r == green.r,
         "empty meter retains the caller-supplied palette colour");
 
-    // A gap terminates the contiguous fill; later coloured pixels are not
-    // joined into a false longer meter.
+    // Disconnected runs are not joined; the longest valid run is selected.
     for (std::size_t y = 0; y < height; ++y)
     {
         for (std::size_t x = 0; x < width; ++x)
@@ -169,8 +169,53 @@ int main()
     Check(SampleHorizontalMeter(
         image, config, candidates, 2, sample),
         "disconnected pixel runs are processed");
-    Check(NearlyEqual(sample.normalizedValue, 0.3),
-        "only the first contiguous fill run contributes to meter value");
+    Check(NearlyEqual(sample.normalizedValue, 0.4) &&
+          sample.fillStartColumn == 5,
+        "the longest contiguous run is selected independent of its position");
+
+    // Right-anchored and center-anchored Flash fills are supported without
+    // assuming the symbol's registration point.
+    for (std::size_t y = 0; y < height; ++y)
+    {
+        for (std::size_t x = 0; x < width; ++x)
+        {
+            SetPixel(pixels, width, x, y, background);
+        }
+    }
+    for (std::size_t y = 1; y <= 3; ++y)
+    {
+        for (std::size_t x = 5; x < 10; ++x)
+        {
+            SetPixel(pixels, width, x, y, green);
+        }
+    }
+    Check(SampleHorizontalMeter(
+        image, config, candidates, 2, sample),
+        "right-anchored meter is sampled");
+    Check(NearlyEqual(sample.normalizedValue, 0.5) &&
+          sample.fillStartColumn == 5,
+        "right-anchored fill reports its normalized width and position");
+
+    for (std::size_t y = 0; y < height; ++y)
+    {
+        for (std::size_t x = 0; x < width; ++x)
+        {
+            SetPixel(pixels, width, x, y, background);
+        }
+    }
+    for (std::size_t y = 1; y <= 3; ++y)
+    {
+        for (std::size_t x = 3; x < 8; ++x)
+        {
+            SetPixel(pixels, width, x, y, green);
+        }
+    }
+    Check(SampleHorizontalMeter(
+        image, config, candidates, 2, sample),
+        "center-anchored meter is sampled");
+    Check(NearlyEqual(sample.normalizedValue, 0.5) &&
+          sample.fillStartColumn == 3,
+        "center-anchored fill reports its normalized width and position");
 
     const MeterPixelSampleConfig fullConfig{
         PixelRect{ 0, 1, 10, 3 },
