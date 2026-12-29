@@ -8,6 +8,7 @@ ActionScript class with JPEXS first, then pass the exported .as file here.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -196,12 +197,14 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("binary .gfx is not supported; export the MINIMAP ActionScript with JPEXS first")
 
     try:
-        source = args.source.read_text(encoding="utf-8-sig", errors="replace")
+        source_bytes = args.source.read_bytes()
+        source = source_bytes.decode("utf-8-sig", errors="replace")
     except OSError as error:
         print(f"Could not read {args.source}: {error}", file=sys.stderr)
         return 2
 
     report = analyze_source(source, str(args.source))
+    report["source_sha256"] = hashlib.sha256(source_bytes).hexdigest()
     print(json.dumps(report, indent=2, ensure_ascii=False))
     return 0 if report["ready_for_manual_review"] else 1
 
