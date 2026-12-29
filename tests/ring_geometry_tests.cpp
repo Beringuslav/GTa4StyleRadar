@@ -17,7 +17,7 @@ namespace
     {
         if (!condition)
         {
-            std::cerr << "FAIL: " << message << '\n';
+            std::cerr << "FAIL: " << message << '\\n';
             ++failures;
         }
     }
@@ -68,26 +68,29 @@ int main()
         std::numeric_limits<double>::infinity(), band),
         "non-finite ring thickness is rejected");
 
+    // Rebuild after the invalid-input checks above reset the output.
+    Check(BuildRingBandGeometry(1.0, 0.2, band),
+        "valid ring band can be rebuilt after rejected input");
+
     const ArcRange health = GetSegmentArc(RingSegment::Health);
     const ArcRange armor = GetSegmentArc(RingSegment::Armor);
     const ArcRange ability = GetSegmentArc(RingSegment::SpecialAbility);
 
-    Check(NearlyEqual(health.startDegrees, 0.0), "health starts at the 12 o'clock boundary");
-    Check(NearlyEqual(armor.startDegrees, 120.0), "armor starts at the lower-right 4 o'clock boundary");
-    Check(NearlyEqual(ability.startDegrees, 240.0), "special ability starts at the lower-left 8 o'clock boundary");
+    Check(NearlyEqual(health.startDegrees, 0.0), "health starts at 12 o'clock");
+    Check(NearlyEqual(armor.startDegrees, 120.0), "armor starts at 4 o'clock");
+    Check(NearlyEqual(ability.startDegrees, 240.0), "ability starts at 8 o'clock");
     Check(NearlyEqual(health.sweepDegrees, 120.0), "health spans 120 degrees");
     Check(NearlyEqual(armor.sweepDegrees, 120.0), "armor spans 120 degrees");
     Check(NearlyEqual(ability.sweepDegrees, 120.0), "ability spans 120 degrees");
     Check(NearlyEqual(health.startDegrees + health.sweepDegrees,
         armor.startDegrees), "health touches armor at the lower-right boundary");
     Check(NearlyEqual(armor.startDegrees + armor.sweepDegrees,
-        ability.startDegrees), "armor touches special ability at the lower-left boundary");
+        ability.startDegrees), "armor touches ability at the lower-left boundary");
     Check(NearlyEqual(ability.startDegrees + ability.sweepDegrees,
-        kFullCircleDegrees), "special ability closes the ring at 12 o'clock");
+        kFullCircleDegrees), "ability closes the ring at 12 o'clock");
     Check(NearlyEqual(
         health.sweepDegrees + armor.sweepDegrees + ability.sweepDegrees,
-        kFullCircleDegrees),
-        "three contiguous segments cover exactly 360 degrees");
+        kFullCircleDegrees), "three segments cover exactly 360 degrees");
 
     Check(NearlyEqual(NormalizeMeterValue(50.0, 100.0), 0.5),
         "normalizes half-full meter");
@@ -101,40 +104,83 @@ int main()
         "negative maximum produces zero");
     Check(NearlyEqual(
         NormalizeMeterValue(std::numeric_limits<double>::quiet_NaN(), 100.0),
-        0.0),
-        "NaN input produces zero");
+        0.0), "NaN input produces zero");
     Check(NearlyEqual(
         NormalizeMeterValue(20.0, std::numeric_limits<double>::infinity()),
-        0.0),
-        "infinite maximum produces zero");
+        0.0), "infinite maximum produces zero");
 
     const ArcRange halfHealth = GetSegmentFillArc(RingSegment::Health, 50.0, 100.0);
     const ArcRange halfArmor = GetSegmentFillArc(RingSegment::Armor, 50.0, 100.0);
     const ArcRange halfAbility = GetSegmentFillArc(RingSegment::SpecialAbility, 50.0, 100.0);
     Check(NearlyEqual(halfHealth.startDegrees, 0.0) &&
           NearlyEqual(halfHealth.sweepDegrees, 60.0),
-        "half health fills 60 degrees from the fixed 12 o'clock boundary");
+        "half health fills 60 degrees from the fixed top boundary");
     Check(NearlyEqual(halfArmor.startDegrees, 120.0) &&
           NearlyEqual(halfArmor.sweepDegrees, 60.0),
-        "half armor fills 60 degrees from the fixed 4 o'clock boundary");
+        "half armor fills 60 degrees from the fixed lower-right boundary");
     Check(NearlyEqual(halfAbility.startDegrees, 240.0) &&
           NearlyEqual(halfAbility.sweepDegrees, 60.0),
-        "half ability fills 60 degrees from the fixed 8 o'clock boundary");
+        "half ability fills 60 degrees from the fixed lower-left boundary");
     Check(NearlyEqual(
-        GetSegmentFillSweepDegrees(RingSegment::Armor, 100.0, 100.0),
-        120.0),
+        GetSegmentFillSweepDegrees(RingSegment::Armor, 100.0, 100.0), 120.0),
         "full armor fills 120 degrees");
     Check(NearlyEqual(
-        GetSegmentFillSweepDegrees(RingSegment::SpecialAbility, 0.0, 100.0),
-        0.0),
+        GetSegmentFillSweepDegrees(RingSegment::SpecialAbility, 0.0, 100.0), 0.0),
         "empty ability fills zero degrees");
+
+    RingRenderPlan renderPlan{};
+    Check(BuildRingRenderPlan(
+        band,
+        std::array<double, 3>{ 50.0, 25.0, 100.0 },
+        std::array<double, 3>{ 100.0, 100.0, 100.0 },
+        0.015, 0.02, renderPlan),
+        "complete render plan is built from valid meter and stroke inputs");
+    Check(NearlyEqual(renderPlan.meterFills[0].startDegrees, 0.0) &&
+          NearlyEqual(renderPlan.meterFills[0].sweepDegrees, 60.0) &&
+          NearlyEqual(renderPlan.meterFills[1].startDegrees, 120.0) &&
+          NearlyEqual(renderPlan.meterFills[1].sweepDegrees, 30.0) &&
+          NearlyEqual(renderPlan.meterFills[2].startDegrees, 240.0) &&
+          NearlyEqual(renderPlan.meterFills[2].sweepDegrees, 120.0),
+        "render plan preserves meter order and computes each fill arc");
+    Check(NearlyEqual(renderPlan.contours[0].radius, band.innerRadius) &&
+          NearlyEqual(renderPlan.contours[1].radius, band.outerRadius) &&
+          NearlyEqual(renderPlan.contours[0].strokeWidth, 0.02) &&
+          NearlyEqual(renderPlan.contours[1].strokeWidth, 0.02),
+        "render plan includes inner and outer contours with shared width");
+    Check(NearlyEqual(renderPlan.separators[0].angleDegrees, 0.0) &&
+          NearlyEqual(renderPlan.separators[1].angleDegrees, 120.0) &&
+          NearlyEqual(renderPlan.separators[2].angleDegrees, 240.0),
+        "render plan contains all fixed separators independent of fill amounts");
+
+    RingRenderPlan rejectedPlan{};
+    Check(!BuildRingRenderPlan(
+        band,
+        std::array<double, 3>{ 50.0, 25.0, 100.0 },
+        std::array<double, 3>{ 100.0, 0.0, 100.0 },
+        0.015, 0.02, rejectedPlan),
+        "render plan rejects a meter with an invalid maximum");
+    Check(NearlyEqual(rejectedPlan.contours[0].radius, 0.0) &&
+          NearlyEqual(rejectedPlan.separators[0].angleDegrees, 0.0),
+        "failed render plan leaves a reset output");
+    Check(!BuildRingRenderPlan(
+        band,
+        std::array<double, 3>{ 50.0, 25.0, 100.0 },
+        std::array<double, 3>{ 100.0, 100.0, 100.0 },
+        0.015, 0.0, rejectedPlan),
+        "render plan rejects zero contour width");
+    Check(!BuildRingRenderPlan(
+        band,
+        std::array<double, 3>{ 50.0, 25.0, 100.0 },
+        std::array<double, 3>{ 100.0, 100.0, 100.0 },
+        std::numeric_limits<double>::quiet_NaN(), 0.02, rejectedPlan),
+        "render plan rejects non-finite separator width");
 
     if (failures != 0)
     {
-        std::cerr << failures << " ring geometry test(s) failed.\n";
+        std::cerr << failures << " ring geometry test(s) failed.\\n";
         return 1;
     }
 
-    std::cout << "All ring geometry tests passed.\n";
+    std::cout << "All ring geometry tests passed.\\n";
     return 0;
 }
