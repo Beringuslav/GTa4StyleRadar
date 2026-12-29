@@ -1,10 +1,8 @@
 # GTa4StyleRadar
 
-An experimental ASI plugin project for Grand Theft Auto V Legacy (PC).
+A GTA V Legacy PC mod project to develop a circular radar/minimap inspired by the early visual direction of GTA V and the presentation of GTA IV, while preserving the original game's radar behavior and leaving every other HUD element untouched.
 
 ## Goal
-
-Develop a circular radar/minimap inspired by the early visual direction of GTA V and the presentation of GTA IV, while preserving the original game's radar behavior and leaving every other HUD element untouched.
 
 The circular perimeter is intended to contain three equally sized 120-degree live status segments:
 
@@ -12,22 +10,25 @@ The circular perimeter is intended to contain three equally sized 120-degree liv
 - Armor — blue
 - Special ability — yellow
 
-The radar must retain the game's map, blips, markers, GPS routes, rotation, zoom, driving/flight/swimming behavior, and terrain presentation. The three status segments must reflect actual in-game values, not decorative approximations.
+The radar must retain the game's original map, blips, markers, GPS routes, rotation, zoom, perspective, interior floor plans, and vehicle/flight/swimming behavior. The three status segments must reflect actual in-game values, not decorative approximations.
 
 ## Status
 
-This repository is at the research and bootstrap stage. No radar replacement, game-memory access, rendering hook, or compatibility claim is implemented yet. The first implementation milestone is a minimal x64 ASI build and a verified loading test; rendering and game-state integration will follow only after the relevant interfaces have been established.
+The repository is at the research and bootstrap stage. The x64 ASI bootstrap builds successfully, but no radar replacement, game-memory access, rendering hook, or in-game compatibility is implemented yet.
+
+The technical research now indicates that the radar is composed of distinct layers: the game renderer draws map content and blips, while the minimap Scaleform movie draws several HUD elements around it. The eventual implementation may therefore require a combination of build-matched game assets and a native ASI helper. We will not force an ASI-only design if that would compromise the original radar.
 
 ## Build
 
-The project is intended to build with CMake and Visual Studio 2022 (MSVC), targeting Windows x64. See `docs/SDK_RESEARCH.md` and `docs/ARCHITECTURE.md` before treating any proposed integration point as verified.
+The native bootstrap is intended to build with CMake and Visual Studio 2022 (MSVC), targeting Windows x64. See docs/SDK_RESEARCH.md, docs/RADAR_RENDERING_MODEL.md and docs/ARCHITECTURE.md.
 
 ## Scope and compatibility
 
 - Target: GTA V Legacy for PC.
 - GTA V Enhanced is not currently a target.
 - Compatibility across game builds must be tested; no universal build compatibility is claimed.
-- Script Hook V may be evaluated for native/game-state access, but it is not assumed to provide a supported way to replace the original radar renderer.
+- Script Hook V may be evaluated for native/game-state access, but it is not assumed to expose the internal radar renderer.
+- FiveM/Cfx-only APIs are research references, not project dependencies unless independently verified for single-player ASI use.
 - Fan-made early-development recreations are visual references only, not official Rockstar assets or proof of the original implementation.
 
 ## License

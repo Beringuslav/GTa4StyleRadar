@@ -2,50 +2,44 @@
 
 ## Current state
 
-The current native module is a bootstrap-only x64 ASI. It does not install hooks,
-read game memory, call game natives, or render anything.
+The current native module is a bootstrap-only x64 ASI. It does not install game hooks, read game memory, call game natives, or render anything.
+
+The radar research indicates that the eventual mod may need both build-matched game assets and a native ASI helper. Do not force an ASI-only design if the original renderer and Scaleform movie can be preserved more safely through asset adaptation.
 
 ## Required separation
 
-The implementation should keep these concerns separate:
-
-1. **Game-state acquisition** — obtain health, armor, protagonist identity, and
-   special-ability state through verified interfaces.
-2. **Radar rendering integration** — identify the actual radar/minimap rendering
-   path and determine whether its existing presentation can be extended safely.
-3. **Circular presentation** — render a circular map viewport and three live
-   perimeter segments without replacing unrelated HUD components.
-4. **Compatibility layer** — isolate build-sensitive addresses, signatures, and
-   structures from stable logic.
+1. **Game-state acquisition** — obtain health, armor, protagonist identity, and special-ability state through verified interfaces or preserve the game's own live Scaleform value updates.
+2. **Radar map and clipping** — retain the original game-rendered map, blips, markers, GPS, rotation, zoom, and contextual radar states.
+3. **Scaleform presentation** — adapt the existing minimap movie for three live 120-degree ring segments while preserving its other UI functions.
+4. **Asset compatibility** — keep modified masks, Scaleform files and layout data isolated by verified game build.
+5. **Native runtime helper** — add only runtime features that require a verified single-player ASI interface.
 
 ## Non-negotiable behavior
 
 - Change only the radar/minimap presentation.
-- Preserve map content, blips, markers, GPS routes, rotation, zoom, perspective,
-  and vehicle/aircraft/swimming behavior.
-- Display health, armor, and special-ability values from live game state.
+- Preserve map content, blips, markers, GPS routes, rotation, zoom, perspective, and vehicle/aircraft/swimming behavior.
+- Display actual health, armor and special-ability values.
 - Allocate exactly one third of the ring (120 degrees) to each status segment.
 - Keep the rest of the GTA V HUD and game mechanics unchanged.
+- Preserve satnav, interior maps, underwater air meter and aircraft radar indicators.
 
 ## Research gates before implementation
 
-No rendering hook or memory address should be added until its purpose and
-compatibility have been established. In particular:
-
-- Do not assume the radar is a replaceable Scaleform movie.
-- Do not assume Script Hook V exposes the original radar renderer.
+- Do not assume the radar is a single replaceable Scaleform movie.
+- Do not assume Script Hook V exposes the internal radar renderer.
+- Do not assume FiveM/Cfx-only natives are available to single-player ASI plugins.
 - Do not hard-code offsets or signatures copied from an unverified game build.
-- Do not introduce a permanent hook until its original instructions, calling
-  convention, lifetime, and safe restoration have been understood.
+- Do not introduce a permanent hook until its purpose, calling convention, lifetime and safe restoration are understood.
+- Do not replace original map behavior with a separately drawn approximation.
 
 ## Planned modules
 
-The following are design boundaries, not implemented modules yet:
+Design boundaries only; not implemented modules yet:
 
-- GameState: validated reads of player and ability state.
-- RadarBackend: verified integration with the existing radar/map renderer.
-- RingOverlay: health, armor, and special-ability arc drawing.
-- BuildCompatibility: version detection and build-specific integration data.
+- GameState: validated reads of player and ability state, unless the original movie already supplies the required values.
+- RadarAssets: mask textures and build-matched minimap Scaleform assets.
+- RadarLayout: normal/expanded map geometry, aspect ratio and safe-zone handling.
+- RingPresentation: health, armor and ability arcs.
+- BuildCompatibility: runtime version detection and build-specific integration data.
 
-The first milestone is only a successful x64 build and artifact production.
-A successful build is not proof that the ASI loads in the game.
+The first milestone is a successful x64 build and artifact production. A successful build is not proof that the ASI loads in the game.

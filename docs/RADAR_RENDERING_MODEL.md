@@ -1,0 +1,97 @@
+# GTA V radar rendering model — research findings
+
+Research status: public-source findings, not yet verified against the user's installed GTA V Legacy build.
+
+## 1. The radar is not one monolithic HUD widget
+
+The strongest current technical lead is a separation between the game-rendered map layer and the minimap Scaleform layer.
+
+### Game-rendered map layer
+
+Public minimap research identifies the game renderer as responsible for map tiles, roads, sea and terrain, player arrow, blips and markers, GPS route line, and interior floor-plan presentation.
+
+This is the layer we must preserve. Replacing it with a separately drawn map would risk losing original behavior and is not an acceptable shortcut.
+
+### Minimap Scaleform layer
+
+The minimap Scaleform movie (minimap.gfx) is reported to own UI elements around the map, including health, armor and special-ability bars; satnav turn arrow and distance panel; underwater air meter; and aircraft yoke and stall warning.
+
+The commonly documented archive location is:
+update/update.rpf/x64/patch/data/cdimages/scaleform_minimap.rpf/minimap.gfx
+
+The exact archive path and contents must be checked against each target Legacy build before modifying or packaging assets.
+
+Reference: https://fivem-minimaps.com/guides/fivem-minimap-scaleform-health-armour
+
+## 2. Important Scaleform behavior
+
+The existing movie exposes SETUP_HEALTH_ARMOUR(healthType). Public reverse-engineering notes report that the game selects a clip/layout through this method and updates the actual health/armor values from live player state.
+
+This gives us a promising route: modify the existing movie's presentation while preserving its existing value-update path. We should not replace live values with values guessed or polled from a second, competing source unless testing proves it necessary.
+
+Do not use the commonly copied layout value 3 as the solution. It selects a golf layout without the normal bars and can also remove or disturb satnav elements. That is useful evidence about the movie's structure, not an implementation for this project.
+
+Preserve the existing satnav, air meter, aircraft indicators, restart behavior, and every other movie method that the game uses.
+
+References:
+- https://fivem-minimaps.com/guides/fivem-minimap-scaleform-health-armour
+- https://blog.jgscripts.com/hiding-health-armour-bars-minimap-gfx
+- https://forum.cfx.re/t/how-to-remove-the-health-and-armour-bars-from-the-minimap-both-gfx-and-lua-code-methods/5226665
+
+## 3. Circular clipping and mask textures
+
+Community research and existing circle-minimap mods identify radar mask textures named radarmasksm and radarmasklg in the graphics texture dictionary. The small and expanded map use different mask dimensions/layouts. The visible map shape is therefore not necessarily controlled by drawing a circular border over the rectangular radar.
+
+Cfx/FiveM also exposes a framework-specific rounded clip selection and texture replacement workflow. Those APIs are not automatically available to a single-player external ASI. We must verify whether the target Legacy build offers an equivalent native path, or whether the asset override route is the viable solution.
+
+A texture mask alone is not sufficient proof of a correct circular radar. The final result must clip blips and map content consistently, avoid rectangular leftovers, and keep the expanded map behavior correct.
+
+References:
+- https://fivem-minimaps.com/guides/fivem-round-minimap
+- https://forum.cfx.re/t/release-forza-horizon-4-minimap/1283766/38
+- https://www.gta5-mods.com/misc/circle-map-mod
+
+## 4. Layout and aspect ratio
+
+Community examples also identify minimap layout data in frontend.xml, including separate entries for minimap, minimap_mask, and minimap_blur.
+
+The mask is applied within a screen-space rectangle, so the mask's texture aspect ratio and the minimap component dimensions must be considered together. A mathematically circular source texture can appear elliptical if stretched into a non-square viewport.
+
+The project must calculate and validate the small-map and expanded-map layouts separately, including safe-zone and widescreen behavior.
+
+Reference: https://forum.cfx.re/t/get-and-or-configure-minimap-data/2650210
+
+## 5. Proposed implementation direction
+
+The current evidence favors a layered approach:
+
+1. Preserve the game's native radar/map renderer and all its state.
+2. Establish the correct circular mask and clipping behavior for both normal and expanded radar.
+3. Adapt the existing minimap Scaleform movie so its live health, armor, and ability values are drawn as three equal 120-degree arcs around the ring.
+4. Keep satnav, interior indicators, underwater air meter, aircraft indicators, and other original radar UI behavior intact.
+5. Use the native ASI only for functions that require runtime integration and have a verified single-player interface. Do not add a speculative hook just to justify an ASI-only architecture.
+
+This may result in an ASI plus build-matched asset package. That is preferable to a fragile ASI-only implementation that discards original functionality.
+
+## 6. Explicit unknowns and validation gates
+
+Not yet established:
+
+- whether the relevant mask replacement can be done at runtime in single-player through a supported native;
+- whether the Legacy build accepts the same mask/clip behavior described by Cfx;
+- the exact Scaleform ActionScript structure and symbol names in the user's game build;
+- how the three arcs should map to the game's actual health, armor and protagonist-specific ability update calls;
+- how the modified movie behaves after radar restarts, respawn, pause-menu transitions, resolution changes, big-map toggles and game updates.
+
+Before implementation, obtain and inspect the target build's own minimap.gfx, associated texture dictionary and frontend.xml. Then record exact symbol/function names and compare the unmodified and modified movie.
+
+## 7. Non-negotiable acceptance tests
+
+- The map itself remains the game's map, not a recreated approximation.
+- Roads, water, terrain, player arrow, blips, markers and GPS route remain visible and correctly clipped.
+- The circular map remains correctly shaped at different aspect ratios and safe-zone settings.
+- Small radar and expanded radar both work.
+- Health, armor and ability are live values; each occupies exactly one third of the ring.
+- Michael, Franklin and Trevor retain their original special-ability mechanics.
+- Satnav, interior maps, underwater air meter, aircraft indicators and other radar states continue to work.
+- No other HUD component or game mechanic is changed.
