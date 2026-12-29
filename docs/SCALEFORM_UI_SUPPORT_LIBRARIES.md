@@ -178,6 +178,76 @@ It is not a separate animation engine.
 6. Preserve original game state and presentation semantics: health, armour, surface ability, and underwater air remain sourced from verified game behavior. The ring only presents those values.
 7. Avoid adding these ActionScript classes or Rockstar assets to the distributed ASI/package.
 
+
+## HUD colour utilities
+
+### `com.rockstargames.ui.utils.Colour`
+
+The supplied class contains several distinct colour operations:
+
+- `Colourise(movieClip, r, g, b, a)` creates a `flash.geom.Transform` and applies a `ColorTransform` with RGB offsets derived from the supplied channels, then assigns the MovieClip alpha.
+- `setHudColour(hudColourEnum, hudColourObject)` calls `GET_HUD_COLOUR` through `GameInterface.call`, passing `GENERIC_TYPE`, the requested colour ID, and an output object.
+- `ColouriseB(my_mc, r, g, b, a)` uses the legacy `Color` transform API with channel multipliers and offsets. In the supplied body, the `a` argument is not applied.
+- `RGBToHex(r, g, b)` converts channel values to a numeric hexadecimal colour.
+- `HexToRGB(hex)` extracts red, green, and blue channels from a packed value.
+- `ApplyHudColour(mc, colourId)` creates a `HudColour` object, requests the selected HUD colour, and applies its RGBA values to a MovieClip.
+- `ApplyHudColourToTF(tf, colourId)` requests a HUD colour and assigns the resulting RGB value to a text field's `textColor`.
+
+**Important evidence:** this is a concrete ActionScript example of the Scaleform-to-game colour query named `GET_HUD_COLOUR`. It demonstrates how this Scaleform code requests a colour. It does not by itself establish that the same call can be invoked directly from the ASI, identify the native implementation or ABI, or prove that a particular C++ hook/API is available. Those require separate verification.
+
+### `com.rockstargames.ui.utils.HudColour`
+
+The supplied class extends `HudColourLite`, initializes its RGBA members to white with alpha 100, and defines colour IDs from 0 through 234.
+
+Relevant IDs visible in the supplied source include:
+
+| Constant | ID |
+|---|---:|
+| `HUD_COLOUR_WHITE` | 1 |
+| `HUD_COLOUR_BLACK` | 2 |
+| `HUD_COLOUR_RED` | 6 |
+| `HUD_COLOUR_BLUE` | 9 |
+| `HUD_COLOUR_BLUELIGHT` | 10 |
+| `HUD_COLOUR_YELLOW` | 12 |
+| `HUD_COLOUR_GREEN` | 18 |
+| `HUD_COLOUR_RADAR_HEALTH` | 25 |
+| `HUD_COLOUR_RADAR_ARMOUR` | 26 |
+| `HUD_COLOUR_RADAR_DAMAGE` | 27 |
+| `HUD_COLOUR_NET_PLAYER1` | 28 |
+| `HUD_COLOUR_FREEMODE` | 116 |
+| `HUD_COLOUR_WAYPOINT` | 142 |
+| `HUD_COLOUR_WAYPOINTLIGHT` | 150 |
+| `HUD_COLOUR_WAYPOINTDARK` | 151 |
+
+The full supplied class contains additional IDs for player colours, menus, activities, characters, map/waypoint elements, multiplayer, and other UI systems. The numeric identifiers are an inventory from this export, not proof that every ID has identical meaning or availability in every GTA V build.
+
+The class also defines `getGlobeColID(rankNum)`, which selects FreeMode, Bronze, Silver, or Gold IDs according to the supplied rank ranges. This helper is unrelated to the three gameplay meter segments.
+
+### `com.rockstargames.ui.utils.HudColourLite`
+
+The lightweight class defines only a small subset of colour IDs (including Pure White, White, Black, FreeMode, Pause Background, Blue, Red, and North Blue) and initializes RGBA to white with alpha 100. It is a reduced helper, not the complete palette represented by `HudColour`.
+
+### Relationship to the minimap meter controller
+
+The previously reviewed `MINIMAP.as` assigns these original Scaleform colour IDs to its meter elements:
+
+- Health: `HUD_COLOUR_GREEN` (18).
+- Armour: `HUD_COLOUR_BLUE` (9).
+- Ability: `HUD_COLOUR_YELLOW` (12).
+- Air: `HUD_COLOUR_BLUELIGHT` (10).
+- Red warning state: `HUD_COLOUR_RED` (6).
+
+Do not silently substitute `HUD_COLOUR_RADAR_HEALTH` (25) or `HUD_COLOUR_RADAR_ARMOUR` (26) for the IDs actually assigned by the supplied `MINIMAP.as`. The existence of those separate palette entries does not establish that they are the colours used by those meter fills.
+
+### Design guidance for GTa4StyleRadar
+
+1. Preserve the original gameplay meter colour semantics as the reference: green health, blue armour, yellow surface ability, light-blue underwater air, and the original red warning behavior.
+2. Prefer obtaining live game HUD colour values through a verified supported route where feasible, rather than hardcoding assumed RGB values. The Scaleform `GET_HUD_COLOUR` call is evidence of an existing query path inside Scaleform, not yet an approved direct C++ interface.
+3. Keep the project's ring geometry, segment outlines, separators, and wave effect independent of the original colour utility classes.
+4. Do not assume the numeric colour table is stable across all supported game builds without build-specific verification.
+5. The supplied `ColouriseB` body does not use its alpha parameter; do not rely on it for alpha handling without an explicit separate alpha assignment.
+
+
 ## Review status and continuation
 
 Reviewed from user-supplied source text:
