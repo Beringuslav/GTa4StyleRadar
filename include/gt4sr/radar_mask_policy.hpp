@@ -4,6 +4,7 @@ namespace gt4sr::radar
 {
     enum class RadarContext
     {
+        Unknown,
         Hidden,
         GameplaySmall,
         GameplayExpanded,

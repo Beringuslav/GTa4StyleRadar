@@ -2,14 +2,15 @@
 
 This file defines a conservative policy model only. It does not describe an existing GTA V engine switch, renderer hierarchy, or runtime hook.
 
-The runtime adapter must classify context using target-build-verified state. Circular clipping is permitted only for the small gameplay HUD radar and expanded gameplay-HUD radar. Pause-map, custom-map, hidden, and unknown contexts must preserve the game's original behavior.
+The runtime adapter must classify context using target-build-verified state. Circular clipping is permitted only for the small gameplay HUD radar and expanded gameplay-HUD radar. Unknown, pause-map, custom-map, and hidden contexts must preserve the game's original behavior.
 
 ## Context precedence
 
-1. If the radar is not being rendered, classify it as `Hidden`.
-2. Pause-map state takes precedence over an expanded-map flag.
-3. Custom-map state takes precedence over an expanded-map flag.
-4. Otherwise, classify the visible gameplay radar as small or expanded.
+1. If the runtime adapter cannot establish the radar context, use `Unknown` and do not apply clipping.
+2. If the radar is not being rendered, classify it as `Hidden`.
+3. Pause-map state takes precedence over an expanded-map flag.
+4. Custom-map state takes precedence over an expanded-map flag.
+5. Otherwise, classify the visible gameplay radar as small or expanded.
 
 These are policy inputs, not claims about the target executable's internal state fields.
 

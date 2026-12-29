@@ -66,6 +66,9 @@ int main()
     CheckNoGameplayMask(custom,
         "custom map is left untouched");
 
+    CheckNoGameplayMask(RadarContext::Unknown,
+        "unknown radar context fails closed without circular clipping");
+
     const RadarContext hidden = ClassifyRadarContext(false, false, false, false);
     Check(hidden == RadarContext::Hidden,
         "non-rendering radar is classified as hidden");
