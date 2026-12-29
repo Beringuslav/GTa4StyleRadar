@@ -42,6 +42,7 @@ namespace gt4sr::radar
     // or graphics API assumptions are embedded in this data structure.
     struct RingRenderPlan
     {
+        RingBandGeometry band;
         std::array<ArcRange, 3> meterFills;
         std::array<RingSeparatorGeometry, 3> separators;
         // Index 0 is the inner contour; index 1 is the outer contour.
