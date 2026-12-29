@@ -96,6 +96,16 @@ if(BUILD_TESTING)
     target_include_directories(GTa4StyleRadarAssetPathTests PRIVATE include)
     target_compile_features(GTa4StyleRadarAssetPathTests PRIVATE cxx_std_17)
     add_test(NAME GTa4StyleRadar.AssetPaths COMMAND GTa4StyleRadarAssetPathTests)
+
+    add_executable(GTa4StyleRadarD3D11ReadbackTests
+        tests/d3d11_pixel_readback_tests.cpp
+        src/d3d11_pixel_readback.cpp
+        src/meter_pixel_sampler.cpp
+    )
+    target_include_directories(GTa4StyleRadarD3D11ReadbackTests PRIVATE include)
+    target_compile_features(GTa4StyleRadarD3D11ReadbackTests PRIVATE cxx_std_17)
+    target_link_libraries(GTa4StyleRadarD3D11ReadbackTests PRIVATE d3d11 dxgi)
+    add_test(NAME GTa4StyleRadar.D3D11PixelReadback COMMAND GTa4StyleRadarD3D11ReadbackTests)
 endif()
 target_compile_definitions(GTa4StyleRadar PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
 

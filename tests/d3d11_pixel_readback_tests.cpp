@@ -1,0 +1,231 @@
+#include "gt4sr/d3d11_pixel_readback.hpp"
+
+#include <wrl/client.h>
+
+#include <array>
+#include <chrono>
+#include <cstdint>
+#include <iostream>
+#include <thread>
+
+namespace
+{
+    using Microsoft::WRL::ComPtr;
+    using namespace gt4sr::radar;
+
+    constexpr std::size_t kSourceWidth = 6;
+    constexpr std::size_t kSourceHeight = 4;
+    constexpr std::size_t kCropWidth = 4;
+    constexpr std::size_t kCropHeight = 3;
+
+    void SetPixel(std::array<std::uint8_t, kSourceWidth * kSourceHeight * 4>& pixels,
+        std::size_t x, std::size_t y, Rgba8 color)
+    {
+        const std::size_t offset = (y * kSourceWidth + x) * 4;
+        pixels[offset + 0] = color.r;
+        pixels[offset + 1] = color.g;
+        pixels[offset + 2] = color.b;
+        pixels[offset + 3] = color.a;
+    }
+
+    bool WaitForReadback(D3D11PixelReadback& readback,
+        ID3D11DeviceContext* context, std::uint8_t* destination,
+        std::size_t destinationPitch, std::size_t destinationSize,
+        D3D11ReadbackResult& result)
+    {
+        for (int attempt = 0; attempt < 1000; ++attempt)
+        {
+            if (readback.TryReadback(context, destination, destinationPitch,
+                destinationSize, result))
+            {
+                return true;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        return false;
+    }
+
+    bool Check(bool condition, const char* message)
+    {
+        if (!condition)
+        {
+            std::cerr << "FAIL: " << message << '\n';
+        }
+        return condition;
+    }
+
+    bool TestRgbaCropAndMeterSampling(ID3D11Device* device,
+        ID3D11DeviceContext* context)
+    {
+        D3D11_TEXTURE2D_DESC desc{};
+        desc.Width = static_cast<UINT>(kSourceWidth);
+        desc.Height = static_cast<UINT>(kSourceHeight);
+        desc.MipLevels = 1;
+        desc.ArraySize = 1;
+        desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        desc.SampleDesc.Count = 1;
+        desc.Usage = D3D11_USAGE_DEFAULT;
+
+        ComPtr<ID3D11Texture2D> source;
+        if (!Check(SUCCEEDED(device->CreateTexture2D(&desc, nullptr, &source)),
+            "WARP creates an RGBA source texture"))
+        {
+            return false;
+        }
+
+        constexpr Rgba8 background{ 0, 0, 0, 255 };
+        constexpr Rgba8 green{ 24, 190, 72, 255 };
+        std::array<std::uint8_t, kSourceWidth * kSourceHeight * 4> sourcePixels{};
+        for (std::size_t y = 0; y < kSourceHeight; ++y)
+        {
+            for (std::size_t x = 0; x < kSourceWidth; ++x)
+            {
+                SetPixel(sourcePixels, x, y, background);
+            }
+        }
+
+        // The cropped 4x3 region contains a two-column green meter fill.
+        for (std::size_t y = 1; y < 4; ++y)
+        {
+            SetPixel(sourcePixels, 1, y, green);
+            SetPixel(sourcePixels, 2, y, green);
+        }
+        context->UpdateSubresource(source.Get(), 0, nullptr,
+            sourcePixels.data(), static_cast<UINT>(kSourceWidth * 4), 0);
+
+        D3D11PixelReadback readback;
+        const D3D11_BOX crop{ 1, 1, 0, 5, 4, 1 };
+        if (!Check(readback.Queue(device, context, source.Get(), crop, 42),
+            "RGBA crop is queued"))
+        {
+            return false;
+        }
+        context->Flush();
+
+        std::array<std::uint8_t, kCropWidth * kCropHeight * 4> pixels{};
+        D3D11ReadbackResult result{};
+        if (!Check(WaitForReadback(readback, context, pixels.data(),
+            kCropWidth * 4, pixels.size(), result),
+            "asynchronous RGBA crop completes"))
+        {
+            return false;
+        }
+
+        if (!Check(result.width == kCropWidth && result.height == kCropHeight &&
+            result.frameId == 42 && result.channelOrder == PixelChannelOrder::Rgba,
+            "readback reports crop dimensions, frame ID and RGBA channel order"))
+        {
+            return false;
+        }
+
+        const PixelBufferView image{
+            pixels.data(), result.width, result.height,
+            result.rowPitchBytes, result.channelOrder
+        };
+        const MeterColorCandidate candidate[]{ { green } };
+        const MeterPixelSampleConfig config{
+            PixelRect{ 0, 0, kCropWidth, kCropHeight },
+            kCropWidth,
+            2,
+            0
+        };
+        MeterPixelSample sample{};
+        if (!Check(SampleHorizontalMeter(image, config, candidate, 1, sample),
+            "readback pixels can be passed directly to the meter sampler"))
+        {
+            return false;
+        }
+
+        return Check(sample.valid && sample.filledColumns == 2 &&
+            sample.fillStartColumn == 0 &&
+            sample.normalizedValue > 0.499999 &&
+            sample.normalizedValue < 0.500001 &&
+            sample.confidence > 0.999999,
+            "cropped meter pixels produce the expected half-width sample");
+    }
+
+    bool TestBgraChannelOrder(ID3D11Device* device,
+        ID3D11DeviceContext* context)
+    {
+        D3D11_TEXTURE2D_DESC desc{};
+        desc.Width = 2;
+        desc.Height = 2;
+        desc.MipLevels = 1;
+        desc.ArraySize = 1;
+        desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+        desc.SampleDesc.Count = 1;
+        desc.Usage = D3D11_USAGE_DEFAULT;
+
+        ComPtr<ID3D11Texture2D> source;
+        if (!Check(SUCCEEDED(device->CreateTexture2D(&desc, nullptr, &source)),
+            "WARP creates a BGRA source texture"))
+        {
+            return false;
+        }
+
+        const std::array<std::uint8_t, 16> expected{
+            3, 2, 1, 255, 30, 20, 10, 255,
+            60, 50, 40, 255, 90, 80, 70, 255
+        };
+        context->UpdateSubresource(source.Get(), 0, nullptr,
+            expected.data(), 2 * 4, 0);
+
+        D3D11PixelReadback readback;
+        const D3D11_BOX crop{ 0, 0, 0, 2, 2, 1 };
+        if (!Check(readback.Queue(device, context, source.Get(), crop, 43),
+            "BGRA crop is queued"))
+        {
+            return false;
+        }
+        context->Flush();
+
+        std::array<std::uint8_t, 16> actual{};
+        D3D11ReadbackResult result{};
+        if (!Check(WaitForReadback(readback, context, actual.data(),
+            2 * 4, actual.size(), result),
+            "asynchronous BGRA crop completes"))
+        {
+            return false;
+        }
+
+        return Check(result.width == 2 && result.height == 2 &&
+            result.frameId == 43 &&
+            result.channelOrder == PixelChannelOrder::Bgra &&
+            actual == expected,
+            "BGRA bytes are preserved and explicitly identified");
+    }
+}
+
+int main()
+{
+    ComPtr<ID3D11Device> device;
+    ComPtr<ID3D11DeviceContext> context;
+    D3D_FEATURE_LEVEL featureLevel{};
+
+    const HRESULT createResult = D3D11CreateDevice(
+        nullptr,
+        D3D_DRIVER_TYPE_WARP,
+        nullptr,
+        0,
+        nullptr,
+        0,
+        D3D11_SDK_VERSION,
+        &device,
+        &featureLevel,
+        &context);
+
+    if (!Check(SUCCEEDED(createResult) && device && context,
+        "D3D11 WARP device is available"))
+    {
+        return 1;
+    }
+
+    if (!TestRgbaCropAndMeterSampling(device.Get(), context.Get()) ||
+        !TestBgraChannelOrder(device.Get(), context.Get()))
+    {
+        return 1;
+    }
+
+    std::cout << "All D3D11 pixel readback tests passed on WARP.\n";
+    return 0;
+}
