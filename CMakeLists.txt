@@ -18,6 +18,7 @@ add_library(GTa4StyleRadar SHARED
     src/pattern_scan.cpp
     src/radar_mask_policy.cpp
     src/runtime_diagnostics.cpp
+    src/radar_asset_paths.cpp
 )
 target_include_directories(GTa4StyleRadar PRIVATE include)
 target_compile_features(GTa4StyleRadar PRIVATE cxx_std_17)
@@ -75,6 +76,14 @@ if(BUILD_TESTING)
     target_include_directories(GTa4StyleRadarRuntimeDiagnosticsTests PRIVATE include)
     target_compile_features(GTa4StyleRadarRuntimeDiagnosticsTests PRIVATE cxx_std_17)
     add_test(NAME GTa4StyleRadar.RuntimeDiagnostics COMMAND GTa4StyleRadarRuntimeDiagnosticsTests)
+
+    add_executable(GTa4StyleRadarAssetPathTests
+        tests/radar_asset_paths_tests.cpp
+        src/radar_asset_paths.cpp
+    )
+    target_include_directories(GTa4StyleRadarAssetPathTests PRIVATE include)
+    target_compile_features(GTa4StyleRadarAssetPathTests PRIVATE cxx_std_17)
+    add_test(NAME GTa4StyleRadar.AssetPaths COMMAND GTa4StyleRadarAssetPathTests)
 endif()
 target_compile_definitions(GTa4StyleRadar PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
 

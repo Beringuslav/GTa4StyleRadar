@@ -2,6 +2,7 @@
 
 #include "gt4sr/build_identity.hpp"
 #include "gt4sr/pattern_scan.hpp"
+#include "gt4sr/radar_asset_paths.hpp"
 
 #include <array>
 #include <cstdint>
