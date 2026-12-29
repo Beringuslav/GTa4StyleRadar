@@ -47,9 +47,16 @@ See [SCALEFORM_CLASS_RESEARCH.md](SCALEFORM_CLASS_RESEARCH.md).
 - Do not introduce a permanent hook until its purpose, calling convention, lifetime and safe restoration are understood.
 - Do not replace original map behavior with a separately drawn approximation.
 
+## Implemented foundation
+
+- **RingGeometry** — pure C++ calculations for three 120-degree sectors, value/capacity normalization, and per-segment fill sweep. Covered by the `GTa4StyleRadar.RingGeometry` CTest.
+- **Scaleform inspector** — read-only Python tool that reports the method signatures and key layout features in ActionScript exported from a target `minimap.gfx`. Covered by Python unit tests.
+
+These foundations are not yet connected to the game, do not install hooks, and do not render the radar.
+
 ## Planned modules
 
-Design boundaries only; not implemented modules yet:
+Design boundaries for the remaining runtime integration:
 
 - GameState: validated reads of player and ability state, unless the original movie already supplies the required values.
 - RadarAssets: mask textures and build-matched minimap Scaleform assets.

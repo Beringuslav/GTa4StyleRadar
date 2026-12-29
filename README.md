@@ -14,7 +14,7 @@ The radar must retain the game's original map, blips, markers, GPS routes, rotat
 
 ## Status
 
-The repository is at the research and bootstrap stage. The x64 ASI bootstrap builds successfully, but no radar replacement, game-memory access, rendering hook, or in-game compatibility is implemented yet.
+The repository is at the research and integration-preparation stage. The x64 ASI bootstrap builds successfully and includes a pure ring-geometry module for three equal 120-degree segments, with automated tests for segment layout and value normalization. A read-only inspector is also available for ActionScript exported from the target build's minimap.gfx. Neither component is connected to the game's runtime yet: no radar replacement, game-state hook, rendering hook, or in-game compatibility is implemented.
 
 The technical research now indicates that the radar is composed of distinct layers: the game renderer draws map content and blips, while the minimap Scaleform movie draws several HUD elements around it. The eventual implementation may therefore require a combination of build-matched game assets and a native ASI helper. We will not force an ASI-only design if that would compromise the original radar.
 
