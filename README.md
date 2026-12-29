@@ -60,7 +60,7 @@ X:\GTA 5\mods\update\update.rpf\x64\textures\graphics.ytd
 X:\GTA 5\update\update.rpf\x64\textures\graphics.ytd
 ```
 
-Here, `X:\\GTA 5` is only an example game-installation path. If using a `mods` folder, edit the copied archive there so the original game archive remains unchanged. Back up the target archive before editing. Do not replace the entire `graphics.ytd`; change only the two named mask texture entries and preserve the rest of the dictionary. The repository's PNGs are individual texture inputs, not a complete game archive.
+Here, `X:\GTA 5` is only an example game-installation path. If using a `mods` folder, edit the copied archive there so the original game archive remains unchanged. Back up the target archive before editing. Do not replace the entire `graphics.ytd`; change only the two named mask texture entries and preserve the rest of the dictionary. The repository's PNGs are individual texture inputs, not a complete game archive.
 
 The ASI does not perform this replacement automatically. The runtime method that applies the masks to the gameplay radar is still subject to the research and verification requirements below; preparing the texture dictionary alone does not mean circular clipping is already implemented. The pause-menu map must remain untouched.
 
