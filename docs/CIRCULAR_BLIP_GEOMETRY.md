@@ -1,4 +1,4 @@
-# Circular blip and GPS route geometry
+# Circular blip, GPS route and runtime mask geometry
 
 ## Problem being solved
 
@@ -26,35 +26,42 @@ The helper `ClipSegmentToCircle` clips an individual segment. `ClipPolylineToCir
 
 The eventual runtime adapter must preserve route slots, order, colour, alpha, width and any special route-point metadata. It must split or otherwise preserve non-geometric control points before passing ordinary coordinate runs to this geometry helper.
 
+## Runtime Scaleform mask geometry
+
+The helper `BuildEllipseMaskPolygon` creates a closed polygon that can be used to construct a Scaleform mask at runtime. It does not edit or replace `minimap.gfx`. The radii are supplied in the mask's local coordinate space; unequal X/Y radii can compensate for a non-uniform Scaleform stage transform so the resulting viewport is circular in screen pixels.
+
+The runtime integration research identifies separate maskable layers for map content and foreground 3D blips/GPS. The 2D blip layer is separate from the health/status container, so it must be handled selectively rather than masking the entire unmasked root and accidentally clipping HUD elements.
+
 ## Area and radius blips
 
 Area/radius blips are not point icons. Radially clamping their centers is not sufficient to constrain their full shapes. They need a separate shape-clipping strategy or a verified engine-level circular clip. Edge arrows, player/heading indicators and text labels also need separate rendered-bounds tests.
 
 ## Critical limitation
 
-These helpers are **not connected to GTA V's runtime renderer**. They prove and test geometry only. They cannot fix built-in shop/mission blips or GPS route rendering until the target executable's update/submission paths are hooked safely.
+These helpers are **not connected to GTA V's runtime renderer**. They prove and test geometry only. They cannot fix built-in shop/mission blips or GPS route rendering until the target executable's update/submission or runtime mask path is hooked safely.
 
-A per-script loop over user-created blips is insufficient: built-in mission and world blips are engine-managed, and GPS route rendering follows a separate path. The eventual hooks must operate on the original engine-produced radar points and route segments, after the game's original transforms, while preserving all original metadata and behavior.
+A per-script loop over user-created blips is insufficient: built-in mission and world blips are engine-managed, and GPS route rendering follows a separate path. The eventual hooks must operate on original game-managed layers or coordinates, after the game's original transforms, while preserving all original metadata and behavior.
 
 ## Runtime integration requirements
 
-1. Identify the target executable build and locate the engine's blip update/projection routine.
-2. Confirm the point at which the original transform and existing edge/short-range rules have completed.
-3. Apply an icon-safe radius using the actual rendered glyph extent.
-4. Identify the GPS route point submission routine and preserve disconnected runs as separate paths.
-5. Keep area/radius blips, edge arrows, player arrow, heading indicators, off-screen markers and expanded gameplay-HUD behavior under explicit tests.
-6. Ensure the hooks are active only for gameplay HUD states. The pause-menu map is out of scope and must remain unchanged.
+1. Identify the target executable build and locate the runtime Scaleform mask path or engine blip/GPS submission routines.
+2. If using the Scaleform mask path, apply a circular mask to the map root and the foreground 3D blip/GPS root, and selectively handle the 2D blip layer without masking the health/status container.
+3. Keep the pause-menu map on its original mask path. Do not apply gameplay circular geometry to pause-map state.
+4. Apply an icon-safe radius if any blip point is individually clamped.
+5. Preserve disconnected GPS route portions as separate paths and preserve route metadata.
+6. Keep area/radius blips, edge arrows, player arrow, heading indicators and expanded gameplay-HUD behavior under explicit tests.
 7. Preserve original filtering, alpha/fade, scale, sprite, colour, priority and mission semantics.
 
 ## Evidence and status
 
 FiveM's `SET_MINIMAP_CLIP_TYPE(1)` is documented as a Cfx-only rounded blip clipping selector. It demonstrates that blip clipping is a separate concern from the texture mask, but does not establish a callable standalone Legacy native.
 
-A public GTA V-style minimap source mirror and a separate FusionFix source file identify useful function families for target-build research. They do not prove that the current installed Legacy executable has identical code, addresses or ABI. See [LEGACY_RADAR_RUNTIME_HOOK_RESEARCH.md](LEGACY_RADAR_RUNTIME_HOOK_RESEARCH.md).
+A public GTA V-style minimap source mirror and a separate FusionFix source file identify useful function families and the runtime layer structure for target-build research. They do not prove that the current installed Legacy executable has identical code, addresses or ABI. See [LEGACY_RADAR_RUNTIME_HOOK_RESEARCH.md](LEGACY_RADAR_RUNTIME_HOOK_RESEARCH.md).
 
 Sources:
 - https://fivem-minimaps.com/guides/fivem-round-minimap
 - https://github.com/TheeBabyGoat/GameSource/blob/0742398c38d94cbc2c200648145519a833c4a616/source/frontend/MiniMapRenderThread.cpp
+- https://github.com/TheeBabyGoat/GameSource/blob/0742398c38d94cbc2c200648145519a833c4a616/source/frontend/MiniMapRenderThread.h
 - https://github.com/ThirteenAG/WidescreenFixesPack/blob/8444289954f4adccb04a575ff9a14143f31a6993/source/GTAV.FusionFix/Minimap.ixx
 
-Status: point projection, icon-safe radial clamping, segment clipping and continuous polyline clipping are implemented and unit-tested; target-build runtime hooks remain unverified and are not claimed complete.
+Status: point projection, icon-safe radial clamping, segment/polyline clipping and closed runtime-mask polygon geometry are implemented and unit-tested; target-build runtime hooks remain unverified and are not claimed complete.

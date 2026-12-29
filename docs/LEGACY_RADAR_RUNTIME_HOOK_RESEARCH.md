@@ -6,47 +6,52 @@ Status: research and target-build identification only. No hook described here is
 
 The ASI must make the gameplay HUD radar circular in behavior, not merely place a circular texture over a rectangular radar. Original game-managed blips, off-screen indicators, waypoint markers and GPS route geometry must stay inside the circular gameplay-HUD viewport. This must not change the pause-menu map.
 
-Preserve the game's own blip registry, filtering, priority, sprite, color, alpha/fade, scale, mission semantics, world-coordinate projection, GPS destination and route generation. Do not enumerate a hand-picked set of blips and reposition them from script.
+Preserve the game's own blip registry, filtering, priority, sprite, colour, alpha/fade, scale, mission semantics, world-coordinate projection, GPS destination and route generation. Do not enumerate a hand-picked set of blips and reposition them from script.
 
 ## Rendering ownership
 
-Public GTA V Legacy research separates the live radar into at least two responsibilities:
+Public GTA V Legacy research separates the live radar into multiple layers:
 
-- The game-side minimap system calculates blip positions and sends blip display updates to the minimap movie.
-- The GPS path is assembled from route points and sent to a Scaleform GPS layer.
-- Scaleform presents those elements together with the map and HUD controls.
+- The background root contains the map movie and map tiles.
+- A foreground masked root contains the 3D blip container and its foreground overlay, including GPS route layers, radius blips and sonar blips.
+- A separate unmasked root contains the 2D blip layer and the health/status container.
+- Scaleform mask objects are created dynamically at runtime and assigned to these roots; this is distinct from editing the `minimap.gfx` file or replacing the original mask textures.
 
-A texture mask alone is not proof of circular clipping for every display element. A final ring overlay cannot erase content already drawn outside the circle. The current `CircularClipGeometry` module is only a tested mathematical helper; it is not connected to the game.
+A texture mask alone is not proof of circular clipping for every display element. A final ring overlay cannot erase content already drawn outside the circle. The current `CircularClipGeometry` module provides tested geometry primitives but is not connected to the game.
 
-## Concrete integration leads from a public source mirror
+## Strong runtime-mask integration lead
 
 A publicly indexed source mirror named `TheeBabyGoat/GameSource` contains a GTA V-style minimap render-thread implementation. Its provenance and correspondence to the user's installed GTA V Legacy executable are not established. Treat it as a research lead only: do not copy its implementation, offsets, binary material or assume its interfaces match the target build.
 
-The source exposes three particularly relevant conceptual paths:
+The layer setup in the mirror indicates:
 
-### Blip update path
+- The map movie is attached under a background root.
+- The foreground masked root contains the 3D blip container; its foreground overlay contains GPS route layers and radius/sonar blip layers.
+- The separate unmasked root contains the 2D blip layer and the health/status container.
+- The runtime mask routine creates an empty Scaleform movie clip, draws a filled polygon using `beginFill`, `moveTo`, `lineTo` and `endFill`, then assigns it with `setMask`.
+- The mask setup applies masks to the map/background and foreground masked roots. The pause-map path additionally enables a mask on the unmasked root in a specific pause-map state.
+
+This suggests a better primary approach than manually moving known blips: hook the target-build runtime mask-creation path and replace the rectangular mask polygon with a circular polygon for gameplay HUD states. Apply the same screen-space boundary to the background map root and the foreground 3D blip/GPS root. This can potentially clip built-in icons and GPS together while preserving their original positions and metadata.
+
+The 2D blip layer requires separate treatment: it shares the unmasked root with the health/status container. Do **not** simply mask the entire unmasked root during gameplay, because that could clip health bars or unrelated HUD elements. First identify which 2D elements need circular clipping; if required, apply a separate mask directly to the 2D blip layer while leaving the health/status container alone.
+
+The pause-map path must remain exactly as the game expects. Do not replace its rectangular/full-map mask with the gameplay circle. The runtime hook must use a target-build-verified pause-map state guard and must preserve the original mask behavior whenever the map is not the gameplay HUD radar.
+
+The helper `BuildEllipseMaskPolygon` now generates a closed polygon for this runtime mask. Its local X/Y radii can compensate for non-uniform Scaleform stage transforms; the target adapter must calculate those radii from the actual radar viewport and stage transform. The helper is geometry only, not a hook.
+
+### Blip update fallback
 
 `CMiniMap_RenderThread::UpdateIndividualBlip(CBlipComplex*, s32, bool)`
 
-The mirrored implementation performs per-blip eligibility/flag checks, starts from the blip's world position, calculates a radar-space position, applies edge behavior, and updates the Scaleform display object. It also distinguishes display modes and contextual map states. This makes the function family a much stronger candidate for the built-in blip problem than hooks that only suppress map bitmap rendering.
+The mirrored implementation performs per-blip eligibility/flag checks, starts from the blip's world position, calculates a radar-space position, applies edge behavior, and updates the Scaleform display object. It contains both circular and square edge-distance handling, with special branches for pause map, big map, custom map and other contexts. A target-build hook here is a fallback for elements not covered by the mask, not a reason to replace the original filtering or metadata logic.
 
-For GTa4StyleRadar, a target-build hook would need to preserve the original function's complete filtering and metadata behavior, then apply a radial boundary operation only to the gameplay HUD case. It must not alter pause-map behavior. The exact point at which the original transform and edge rules have completed must be established from the target executable before choosing whether to adjust the projected point or the final display-object coordinates.
-
-The mirrored source contains both circular and square edge-distance handling, with special branches for pause map, big map, custom map and other contexts. This is a warning not to replace the entire original routine with a simplified clamp. Preserve the game's own short-range disappearance, flashing, area/radius blip, height indicator, edge-arrow, rotation and scaling rules.
-
-### GPS route path
+### GPS route fallback
 
 `CMiniMap_RenderThread::RenderNavPath(s32 routeNum, s32 pointCount, Vector3* points, Color32 colour, ...)`
 
 The mirrored implementation receives an ordered route-point array and sends a series of `moveTo` / `lineTo` operations to a Scaleform GPS layer. It also has separate pause-map/custom-map handling and different route-width behavior.
 
-This indicates a separate, concrete GPS integration point: a target-build hook can potentially process each consecutive route segment after the game's existing coordinate offsets have been applied and before the route is submitted to Scaleform. The ASI's segment/polyline clipping helpers are intended for this geometry stage. The hook must preserve route order, colour, alpha, width, route slot, special player-trail points and all original pause-map behavior. Do not assume every point is an ordinary route vertex.
-
-### Mask and render-state path
-
-The mirrored source has a mask setup path that creates a Scaleform mask and applies it to selected movie layers. It also has explicit pause-map state branching. This supports the architectural distinction between map/mask setup and per-blip/GPS updates, but does not authorize us to edit `minimap.gfx` or to reuse the source's mask implementation.
-
-The project rule remains: no modification, replacement or patching of `minimap.gfx`, no modification of `graphics.ytd`, and no effect on pause-menu maps.
+If the foreground mask does not clip the GPS layer in the target build, this is a separate candidate route hook. Process each consecutive projected route segment before Scaleform submission, preserve disconnected visible runs as separate `moveTo` paths, and retain route order, colour, alpha, width, route slot and special player-trail points.
 
 Research source:
 - https://github.com/TheeBabyGoat/GameSource/blob/0742398c38d94cbc2c200648145519a833c4a616/source/frontend/MiniMapRenderThread.h
@@ -79,25 +84,27 @@ Source:
 
 The public source names are leads, not usable hook signatures. For the exact target GTA V Legacy executable, the next task is to identify and verify:
 
-1. The target-build function corresponding to the blip update/projection path.
-2. The target-build function corresponding to GPS route point submission.
-3. Whether either function is called for pause-map rendering, and the exact reliable state guard separating gameplay HUD from pause map.
-4. Whether small and expanded gameplay HUD radars share the same functions or require separate handling.
-5. The calling convention, argument layout, pointer validity, thread affinity, lifetime and re-entrancy behavior.
-6. Unique signature match count and surrounding disassembly for each supported executable build.
+1. The target-build runtime mask-creation function and its call sites for map, foreground 3D blips/GPS and the 2D blip layer.
+2. The target-build state guard that distinguishes gameplay HUD from pause-map rendering.
+3. Whether the mask routine is called again after minimap restart, big-map transition, resolution change, respawn or Scaleform movie recreation.
+4. The target-build blip update/projection function for any elements outside the mask.
+5. The target-build GPS route point submission function if the GPS layer is not covered by the foreground mask.
+6. The calling convention, argument layout, pointer validity, render-thread affinity, lifetime and re-entrancy behavior.
+7. Unique signature match count and surrounding disassembly for each supported executable build.
 
 For every hook, record the executable product/build version and PE timestamp, signature, match count, disassembly, ABI, thread constraints, state guard, failure behavior and teardown behavior. If a signature is missing or ambiguous, do not install the hook.
 
 ## Geometry integration contract
 
-- Blips: apply radial clamping to the game's already-projected radar-space position, preserving bearing and original blip metadata. Account for the rendered icon extent so the glyph itself does not cross the circular boundary. Do not move world coordinates.
-- GPS: clip each already-projected route segment against the same circle before the original Scaleform submission. Preserve line style, route slot, order, colour, alpha, width and any special route points.
-- Area/radius blips: do not treat them as point icons; they need a separate shape-clipping strategy or a proven engine-level circular clip.
-- Edge arrows and player/heading indicators: preserve original semantics and test their artwork bounds separately.
-- Small and expanded gameplay HUD: handle only the in-game HUD radar states.
-- Pause map: never change its blip positions, route, mask, viewport or rendering.
+- Primary mask: create a true circle in screen space, using the actual mask viewport and inverse stage transform.
+- Map and foreground 3D blips/GPS: apply the same gameplay-HUD circular mask to both layers.
+- 2D blips: mask the specific 2D blip layer only if required; do not mask the whole unmasked root because it also contains health/status elements.
+- Blips outside the mask: use radial point clamping only as a verified fallback, preserving original metadata and icon bounds.
+- GPS outside the mask: use segment/polyline clipping only if the Scaleform layer is not already covered by the mask.
+- Area/radius blips: ensure the entire shape is clipped by the mask; do not treat them as point icons.
+- Pause map: preserve its original mask, blip positions, route, viewport and rendering without modification.
 
-A render-pass stencil/mask approach may be evaluated only if disassembly proves that all in-scope gameplay radar content is rendered within a uniquely identifiable pass and the pause map is outside it. A rectangular scissor is not a circular clip.
+A render-pass stencil/mask approach may be evaluated only if disassembly proves that all in-scope gameplay radar content is rendered within the identified maskable layers and the pause map is outside the gameplay branch. A rectangular scissor is not a circular clip.
 
 ## Mask and asset boundaries
 
@@ -107,12 +114,11 @@ The external `radardisc.png` is a separate, ASI-owned visual ring asset. It may 
 
 ## Current implementation status
 
-- Radial blip point projection: pure geometry helper implemented and unit-tested; no runtime connection.
-- Icon-safe radial clamping: geometry helper implemented and unit-tested; no runtime connection.
-- GPS segment and continuous-polyline clipping: geometry helpers implemented and unit-tested; no runtime connection.
-- Target-build blip update hook: candidate function family identified from a public source mirror and independently referenced by FusionFix; exact target signature/ABI/state guard not yet verified.
-- Target-build GPS route hook: candidate function family identified from a public source mirror; exact target signature/ABI/state guard not yet verified.
-- Gameplay-HUD-only boundary: not yet proven in the target executable.
+- Radial blip point projection and icon-safe clamping: geometry implemented and unit-tested; no runtime connection.
+- GPS segment and continuous-polyline clipping: geometry implemented and unit-tested; no runtime connection.
+- Closed runtime Scaleform mask polygon: geometry implemented and unit-tested; no runtime connection.
+- Target-build runtime mask hook: strong layer/function candidate identified from a public source mirror; exact target signature/ABI/state guard not yet verified.
+- Target-build 2D blip layer: separate from health/status root in the research mirror; exact target-build clipping needs verification.
 - Pause-map non-interference: mandatory acceptance condition; not runtime-verified.
 
 No in-game test or runtime clipping implementation can be claimed until the target executable paths are identified, hooked safely and exercised in the game.

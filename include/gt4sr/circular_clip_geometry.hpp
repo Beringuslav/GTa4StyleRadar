@@ -38,6 +38,17 @@ namespace gt4sr::radar
     // This is geometry only; it does not hook or alter the game renderer.
     Point2D ClampBlipToCircularViewport(Point2D point) noexcept;
 
+    // Builds a closed polygon suitable for a runtime Scaleform mask. The
+    // caller supplies radii in the target mask's local coordinate space;
+    // unequal radii can compensate for a non-uniform stage transform.
+    // Segment count is bounded to avoid unreasonable allocations.
+    bool BuildEllipseMaskPolygon(
+        Point2D center,
+        double radiusX,
+        double radiusY,
+        std::size_t segments,
+        Polyline2D& polygon);
+
     // Clips a 2D segment to the filled circular viewport. Returns false when
     // the segment has no point inside the circle or the input is invalid.
     // Coordinates must already be relative to the radar center.

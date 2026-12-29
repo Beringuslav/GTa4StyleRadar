@@ -59,6 +59,50 @@ namespace gt4sr::radar
         return ClampBlipToCircle(point, 1.0);
     }
 
+    bool BuildEllipseMaskPolygon(
+        Point2D center,
+        double radiusX,
+        double radiusY,
+        std::size_t segments,
+        Polyline2D& polygon)
+    {
+        polygon.clear();
+
+        constexpr std::size_t minSegments = 12;
+        constexpr std::size_t maxSegments = 512;
+        constexpr double pi = 3.14159265358979323846;
+
+        if (!std::isfinite(center.x) || !std::isfinite(center.y) ||
+            !std::isfinite(radiusX) || !std::isfinite(radiusY) ||
+            radiusX <= 0.0 || radiusY <= 0.0 ||
+            segments < minSegments || segments > maxSegments)
+        {
+            return false;
+        }
+
+        polygon.reserve(segments + 1);
+        for (std::size_t i = 0; i < segments; ++i)
+        {
+            const double angle = (2.0 * pi * static_cast<double>(i)) /
+                static_cast<double>(segments);
+            const Point2D point{
+                center.x + radiusX * std::cos(angle),
+                center.y + radiusY * std::sin(angle)
+            };
+
+            if (!std::isfinite(point.x) || !std::isfinite(point.y))
+            {
+                polygon.clear();
+                return false;
+            }
+
+            polygon.push_back(point);
+        }
+
+        polygon.push_back(polygon.front());
+        return true;
+    }
+
     bool ClipSegmentToCircle(
         Segment2D segment,
         double radius,

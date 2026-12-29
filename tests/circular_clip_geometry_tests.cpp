@@ -71,6 +71,42 @@ int main()
     Check(Near(invalidRadius.x, 0.0) && Near(invalidRadius.y, 0.0),
         "invalid radius fails safely to center");
 
+    Polyline2D maskPolygon;
+    Check(BuildEllipseMaskPolygon({0.0, 0.0}, 1.0, 1.0, 64, maskPolygon),
+        "runtime circular mask polygon is generated");
+    Check(maskPolygon.size() == 65,
+        "closed 64-segment mask polygon includes its repeated first point");
+    if (maskPolygon.size() == 65)
+    {
+        Check(Near(maskPolygon.front().x, maskPolygon.back().x) &&
+              Near(maskPolygon.front().y, maskPolygon.back().y),
+            "mask polygon is explicitly closed");
+        for (std::size_t i = 0; i < 64; ++i)
+        {
+            Check(Near(std::hypot(maskPolygon[i].x, maskPolygon[i].y), 1.0),
+                "circular mask vertices lie on the configured radius");
+        }
+    }
+
+    Check(BuildEllipseMaskPolygon({2.0, 3.0}, 2.0, 1.0, 32, maskPolygon),
+        "aspect-compensated ellipse mask polygon is generated");
+    Check(maskPolygon.size() == 33 &&
+          Near(maskPolygon.front().x, 4.0) &&
+          Near(maskPolygon.front().y, 3.0),
+        "ellipse mask uses its local center and independent radii");
+
+    Check(!BuildEllipseMaskPolygon({0.0, 0.0}, 1.0, 1.0, 8, maskPolygon),
+        "mask polygon rejects too few segments");
+    Check(maskPolygon.empty(),
+        "invalid mask request clears stale polygon data");
+
+    Check(!BuildEllipseMaskPolygon({0.0, 0.0}, 0.0, 1.0, 64, maskPolygon),
+        "mask polygon rejects a non-positive radius");
+
+    Check(!BuildEllipseMaskPolygon({
+        std::numeric_limits<double>::quiet_NaN(), 0.0}, 1.0, 1.0, 64, maskPolygon),
+        "mask polygon rejects non-finite center coordinates");
+
     Segment2D clipped{};
     Check(ClipSegmentToCircle({{-0.5, 0.0}, {0.5, 0.0}}, 1.0, clipped),
         "segment fully inside circle is accepted");
