@@ -244,6 +244,8 @@ namespace gt4sr::runtime
         MEMORY_BASIC_INFORMATION memoryInfo{};
         if (VirtualQuery(module, &memoryInfo, sizeof(memoryInfo)) == 0 ||
             memoryInfo.State != MEM_COMMIT ||
+            memoryInfo.Type != MEM_IMAGE ||
+            memoryInfo.AllocationBase != module ||
             !IsReadableProtection(memoryInfo.Protect))
         {
             return false;
@@ -305,6 +307,8 @@ namespace gt4sr::runtime
         MEMORY_BASIC_INFORMATION memoryInfo{};
         if (VirtualQuery(parsed.data, &memoryInfo, sizeof(memoryInfo)) == 0 ||
             memoryInfo.State != MEM_COMMIT ||
+            memoryInfo.Type != MEM_IMAGE ||
+            memoryInfo.AllocationBase != module ||
             !IsReadableProtection(memoryInfo.Protect) ||
             !IsExecutableProtection(memoryInfo.Protect))
         {
