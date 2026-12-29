@@ -8,9 +8,10 @@ The circular perimeter is intended to contain three equally sized 120-degree liv
 
 - Health — use the current colour of the original in-game health indicator, including its low-health warning colour.
 - Armor — use the original in-game armor indicator colour.
-- Special ability — use the original in-game ability indicator colour.
+- Special ability — use the original in-game ability indicator colour while the character is on the surface.
+- Air/oxygen — occupies that same third segment while the character is underwater; when the character surfaces, the original special-ability presentation returns. The air value and transition must follow the game's own live meter/update behavior, including Lung Capacity effects; do not estimate it from a fixed maximum time.
 
-These colours must be read from the game's current HUD presentation; do not hardcode RGB/HEX values. The radar must retain the game's original map, blips, markers, GPS routes, rotation, zoom, perspective, interior floor plans, and vehicle/flight/swimming behavior. The three status segments must reflect actual in-game values, not decorative approximations. Ring thickness is a separate geometry parameter and must be measured against the GTA IV reference before choosing its final value; no unverified pixel value is hardcoded.
+These colours must be read from the game's current HUD presentation; do not hardcode RGB/HEX values. The radar must retain the game's original map, blips, markers, GPS routes, rotation, zoom, perspective, interior floor plans, and vehicle/flight/swimming behavior. The three status segments must reflect actual in-game values, not decorative approximations. The third segment is contextual: Health + Armor + Special Ability on the surface, and Health + Armor + Air/Oxygen underwater. It is never a fourth segment. Ring thickness is a separate geometry parameter and must be measured against the GTA IV reference before choosing its final value; no unverified pixel value is hardcoded.
 
 **Strict scope:** modify only the gameplay HUD radar/minimap. Maps shown inside the pause menu (including the map tab beside graphics settings and other pause-menu sections) are explicitly out of scope and must remain untouched. See [HUD_RADAR_SCOPE.md](docs/HUD_RADAR_SCOPE.md).
 
@@ -55,10 +56,11 @@ The native ASI is built with CMake and Visual Studio (MSVC), targeting Windows x
 
 ## Scope and compatibility
 
-- Target: GTA V Legacy for PC.
+- Target: GTA V Legacy for PC, with multi-build support as the compatibility goal.
+- First reference executable version: **1.0.3725.0**, reported by the user from the Windows file properties of `GTA5.exe`. This is a reference target, not a claim that its runtime hooks or Scaleform contracts have been verified.
 - GTA V Enhanced is not currently a target.
 - Intended compatibility target: supported GTA V Legacy builds, including older builds required by Liberty City Preservation Project.
-- Compatibility is not yet verified across all Legacy builds. Maintain build-specific fingerprints and signature profiles; unknown builds must fail safely without installing hooks.
+- Compatibility is not yet verified for any gameplay hook or across all Legacy builds. Each executable build requires its own fingerprint and independently validated HUD/Scaleform behavior; unknown or unverified builds must remain fail-safe with gameplay hooks disabled. See [BUILD_COMPATIBILITY.md](docs/BUILD_COMPATIBILITY.md).
 - Script Hook V may be evaluated for native/game-state access, but it is not assumed to expose the internal radar renderer.
 - FiveM/Cfx-only APIs are research references, not project dependencies unless independently verified for single-player ASI use.
 - Fan-made early-development recreations are visual references only, not official Rockstar assets or proof of the original implementation.
