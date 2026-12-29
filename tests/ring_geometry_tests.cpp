@@ -27,6 +27,27 @@ int main()
 {
     using namespace gt4sr::radar;
 
+    RingBandGeometry band{};
+    Check(BuildRingBandGeometry(1.0, 0.2, band),
+        "valid ring band geometry is created");
+    Check(NearlyEqual(band.outerRadius, 1.0) &&
+          NearlyEqual(band.thickness, 0.2) &&
+          NearlyEqual(band.innerRadius, 0.8),
+        "ring thickness is the radial distance between outer and inner radii");
+
+    Check(!BuildRingBandGeometry(1.0, 0.0, band),
+        "zero ring thickness is rejected");
+    Check(!BuildRingBandGeometry(1.0, 1.0, band),
+        "ring thickness equal to outer radius is rejected");
+    Check(!BuildRingBandGeometry(1.0, 1.1, band),
+        "ring thickness larger than outer radius is rejected");
+    Check(!BuildRingBandGeometry(
+        std::numeric_limits<double>::quiet_NaN(), 0.2, band),
+        "non-finite outer radius is rejected");
+    Check(!BuildRingBandGeometry(1.0,
+        std::numeric_limits<double>::infinity(), band),
+        "non-finite ring thickness is rejected");
+
     const ArcRange health = GetSegmentArc(RingSegment::Health);
     const ArcRange armor = GetSegmentArc(RingSegment::Armor);
     const ArcRange ability = GetSegmentArc(RingSegment::SpecialAbility);

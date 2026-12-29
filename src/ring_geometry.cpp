@@ -4,6 +4,26 @@
 
 namespace gt4sr::radar
 {
+    bool BuildRingBandGeometry(
+        double outerRadius,
+        double ringThickness,
+        RingBandGeometry& geometry) noexcept
+    {
+        geometry = {};
+
+        if (!std::isfinite(outerRadius) || !std::isfinite(ringThickness) ||
+            outerRadius <= 0.0 || ringThickness <= 0.0 ||
+            ringThickness >= outerRadius)
+        {
+            return false;
+        }
+
+        geometry.outerRadius = outerRadius;
+        geometry.thickness = ringThickness;
+        geometry.innerRadius = outerRadius - ringThickness;
+        return geometry.innerRadius > 0.0;
+    }
+
     ArcRange GetSegmentArc(RingSegment segment) noexcept
     {
         switch (segment)

@@ -10,7 +10,7 @@ The circular perimeter is intended to contain three equally sized 120-degree liv
 - Armor — use the original in-game armor indicator colour.
 - Special ability — use the original in-game ability indicator colour.
 
-These colours must be read from the game's current HUD presentation; do not hardcode RGB/HEX values. The radar must retain the game's original map, blips, markers, GPS routes, rotation, zoom, perspective, interior floor plans, and vehicle/flight/swimming behavior. The three status segments must reflect actual in-game values, not decorative approximations.
+These colours must be read from the game's current HUD presentation; do not hardcode RGB/HEX values. The radar must retain the game's original map, blips, markers, GPS routes, rotation, zoom, perspective, interior floor plans, and vehicle/flight/swimming behavior. The three status segments must reflect actual in-game values, not decorative approximations. Ring thickness is a separate geometry parameter and must be measured against the GTA IV reference before choosing its final value; no unverified pixel value is hardcoded.
 
 **Strict scope:** modify only the gameplay HUD radar/minimap. Maps shown inside the pause menu (including the map tab beside graphics settings and other pause-menu sections) are explicitly out of scope and must remain untouched. See [HUD_RADAR_SCOPE.md](docs/HUD_RADAR_SCOPE.md).
 

@@ -15,6 +15,20 @@ namespace gt4sr::radar
         double sweepDegrees;
     };
 
+    struct RingBandGeometry
+    {
+        double innerRadius;
+        double outerRadius;
+        double thickness;
+    };
+
+    // RingThickness is supplied by the eventual renderer/configuration in
+    // the same local units as outerRadius. No GTA IV measurement is assumed.
+    bool BuildRingBandGeometry(
+        double outerRadius,
+        double ringThickness,
+        RingBandGeometry& geometry) noexcept;
+
     inline constexpr double kDegreesPerSegment = 120.0;
     inline constexpr double kFullCircleDegrees = 360.0;
 
