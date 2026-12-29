@@ -20,25 +20,6 @@ namespace gt4sr::radar
     using Polyline2D = std::vector<Point2D>;
     using PolylineCollection2D = std::vector<Polyline2D>;
 
-    // Coordinates use a circle-centered normalized space. A point already
-    // inside radius is unchanged; an outside point is projected radially
-    // onto the perimeter. The caller must apply the game's verified
-    // world-to-radar transform before using this helper.
-    Point2D ClampBlipToCircle(Point2D point, double radius) noexcept;
-
-    // Keeps the entire icon inside the circle by reserving iconExtent from
-    // the outer radius. iconExtent is a conservative radial bound for the
-    // rendered glyph in the same normalized coordinate space.
-    Point2D ClampBlipToCircleWithExtent(
-        Point2D point,
-        double radius,
-        double iconExtent) noexcept;
-
-    // Converts a rectangular normalized radar coordinate into a circular
-    // viewport coordinate while preserving its direction from the center.
-    // This is geometry only; it does not hook or alter the game renderer.
-    Point2D ClampBlipToCircularViewport(Point2D point) noexcept;
-
     // Converts a desired screen-space circle radius into local X/Y radii
     // before a non-uniform Scaleform stage transform. Scale magnitudes are
     // used so mirrored axes remain valid.

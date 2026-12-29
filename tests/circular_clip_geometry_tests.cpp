@@ -27,50 +27,6 @@ int main()
 {
     using namespace gt4sr::radar;
 
-    const Point2D center = ClampBlipToCircularViewport({0.0, 0.0});
-    Check(Near(center.x, 0.0) && Near(center.y, 0.0),
-        "center remains at center");
-
-    const Point2D inside = ClampBlipToCircularViewport({0.3, 0.4});
-    Check(Near(inside.x, 0.3) && Near(inside.y, 0.4),
-        "inside blip keeps its world-derived screen position");
-
-    const Point2D corner = ClampBlipToCircularViewport({1.0, 1.0});
-    Check(Near(std::hypot(corner.x, corner.y), 1.0),
-        "rectangular corner is projected to circular perimeter");
-    Check(Near(corner.x, 1.0 / std::sqrt(2.0)) &&
-          Near(corner.y, 1.0 / std::sqrt(2.0)),
-        "projection preserves direction from radar center");
-
-    const Point2D horizontal = ClampBlipToCircle({2.0, 0.0}, 0.75);
-    Check(Near(horizontal.x, 0.75) && Near(horizontal.y, 0.0),
-        "outside horizontal blip clamps to configured radius");
-
-    const Point2D iconInside = ClampBlipToCircleWithExtent({0.7, 0.0}, 1.0, 0.2);
-    Check(Near(iconInside.x, 0.7) && Near(iconInside.y, 0.0),
-        "icon center stays unchanged when its full extent fits inside the circle");
-
-    const Point2D iconClamped = ClampBlipToCircleWithExtent({1.0, 0.0}, 1.0, 0.2);
-    Check(Near(iconClamped.x, 0.8) && Near(iconClamped.y, 0.0),
-        "icon center is clamped to radius minus its rendered extent");
-
-    const Point2D iconTooLarge = ClampBlipToCircleWithExtent({0.5, 0.0}, 1.0, 1.0);
-    Check(Near(iconTooLarge.x, 0.0) && Near(iconTooLarge.y, 0.0),
-        "icon extent equal to radius safely collapses to center");
-
-    const Point2D invalidExtent = ClampBlipToCircleWithExtent({0.5, 0.0}, 1.0, -0.1);
-    Check(Near(invalidExtent.x, 0.0) && Near(invalidExtent.y, 0.0),
-        "negative icon extent fails safely to center");
-
-    const Point2D invalid = ClampBlipToCircularViewport({
-        std::numeric_limits<double>::quiet_NaN(), 1.0});
-    Check(Near(invalid.x, 0.0) && Near(invalid.y, 0.0),
-        "non-finite coordinates fail safely to center");
-
-    const Point2D invalidRadius = ClampBlipToCircle({0.5, 0.5}, 0.0);
-    Check(Near(invalidRadius.x, 0.0) && Near(invalidRadius.y, 0.0),
-        "invalid radius fails safely to center");
-
     double localRadiusX = 0.0;
     double localRadiusY = 0.0;
     Check(ComputeLocalRadiiForScreenCircle(100.0, 2.0, 1.0,

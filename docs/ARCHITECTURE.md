@@ -73,7 +73,7 @@ See [SCALEFORM_CLASS_RESEARCH.md](SCALEFORM_CLASS_RESEARCH.md).
 ## Implemented foundation
 
 - **RingGeometry** — pure C++ calculations for three 120-degree sectors, value/capacity normalization, and per-segment fill sweep. Covered by the `GTa4StyleRadar.RingGeometry` CTest.
-- **CircularClipGeometry** — pure C++ radial blip projection, icon-safe radius clamping, GPS segment/polyline clipping, and closed ellipse-polygon generation. Covered by `GTa4StyleRadar.CircularClipGeometry` tests.
+- **CircularClipGeometry** — pure C++ GPS segment/polyline clipping, local mask-radius conversion, and closed ellipse-polygon generation. It contains no per-blip repositioning helper. Covered by `GTa4StyleRadar.CircularClipGeometry` tests.
 - **BuildIdentity** — reads and validates the loaded main executable's PE fingerprint and bounded section views; covered by PE parser and live test-process checks.
 - **PatternScan** — generic bounded wildcard scanner with tests. It is not connected to runtime diagnostics or any game hook.
 - **RadarMaskPolicy** — pure policy that distinguishes gameplay contexts from pause/custom/hidden contexts and restricts hypothetical circular clipping to map/blip content, never status or unrelated content.

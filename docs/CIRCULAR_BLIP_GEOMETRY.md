@@ -1,22 +1,16 @@
-# Circular blip, GPS route and mask geometry
+# Circular GPS route and mask geometry
 
 ## Problem being solved
 
 A circular map texture does not guarantee that all game-managed icons and GPS geometry are constrained to a circular viewport. The project must solve the behavior, not merely the appearance.
 
-## Blip point projection
+## Blips and markers
 
-After the game's original world-coordinate-to-radar transform has produced a point relative to the radar center, the perimeter operation is radial projection:
+GTa4StyleRadar must not enumerate a selected list of blips and reposition them, nor move individual blips to the circle perimeter as a substitute for clipping.
 
-```text
-d = sqrt(x*x + y*y)
-if d <= R: keep (x, y)
-if d > R:  (x, y) = (x*R/d, y*R/d)
-```
+The required result is a verified original-game clipping boundary that covers the complete rendered marker geometry: ordinary blip sprites, player/heading indicators, off-screen indicators, labels, and area/radius shapes. If the target build does not provide a common clip, each original submission path must be independently identified and clipped without changing the game's blip metadata, projection, filtering, priority, sprite, colour, alpha/fade, scale, or mission semantics.
 
-This preserves the bearing of the blip from the player and changes only its distance to the circular edge. It does not rotate the icon artwork, alter the blip's world coordinates, or change GPS destination data.
-
-The helper `ClampBlipToCircle` implements this operation. `ClampBlipToCircleWithExtent` reserves a conservative radial bound for the rendered icon, so the glyph itself can remain inside the circle rather than merely keeping its center inside. The extent must be calculated from the actual rendered sprite size and scale by the eventual runtime adapter; it is not a hardcoded universal value.
+No blip-position helper is currently approved or connected to the runtime. The previous generic radial-clamping helpers have been removed because they encouraged a per-icon repositioning approach that is not an accepted implementation.
 
 ## GPS route geometry
 
@@ -26,28 +20,24 @@ The helper `ClipSegmentToCircle` clips an individual segment. `ClipPolylineToCir
 
 The eventual runtime adapter must preserve route slots, order, colour, alpha, width and any special route-point metadata. It must split or otherwise preserve non-geometric control points before passing ordinary coordinate runs to this geometry helper.
 
+These helpers are geometry only. They are not connected to GTA V's GPS submission path and do not prove that the game's route is submitted as a polyline in the same coordinate space.
+
 ## Generic mask polygon geometry
 
 The helper `BuildEllipseMaskPolygon` generates a closed polygon mathematically. It does not create or assign a Scaleform mask, identify a render layer, or edit/replace `minimap.gfx`. The radii are supplied by the caller in whatever local coordinate system is established by a verified target runtime adapter.
 
 The helper `ComputeLocalRadiiForScreenCircle` converts a desired screen-space radius into local X/Y radii by dividing through the absolute stage scale on each axis. This compensates for non-uniform transforms when those transform values are known. The helper does not discover a transform and does not prove that a Scaleform mask path is available.
 
-## Area and radius blips
-
-Area/radius blips are not point icons. Radially clamping their centers is not sufficient to constrain their full shapes. They need a separate shape-clipping strategy or a verified engine-level circular clip. Edge arrows, player/heading indicators and text labels also need separate rendered-bounds tests.
-
 ## Critical limitation
 
-These helpers are **not connected to GTA V's runtime renderer**. They prove and test geometry only. They cannot fix built-in shop/mission blips or GPS route rendering until the target executable's update/submission or runtime mask path is independently identified and safely integrated.
-
-A per-script loop over user-created blips is insufficient: built-in mission and world blips are engine-managed, and GPS route rendering may follow a separate path. The eventual integration must preserve original metadata and behavior.
+These helpers are **not connected to GTA V's runtime renderer**. They prove and test GPS and mask geometry only. They cannot fix built-in shop/mission blips or GPS route rendering until the target executable's update/submission or runtime mask path is independently identified and safely integrated.
 
 ## Runtime integration requirements
 
 1. Identify the target executable build and the actual runtime paths responsible for map, blip, and GPS rendering.
 2. Prove which elements are covered by any proposed clip; do not infer a shared render layer from names or third-party source layouts.
 3. Keep the pause-menu map on its original rendering path. Do not apply gameplay circular geometry to pause-map state.
-4. Apply an icon-safe radius if any blip point is individually clamped.
+4. Clip complete marker geometry rather than repositioning individual markers.
 5. Preserve disconnected GPS route portions as separate paths and preserve route metadata.
 6. Keep area/radius blips, edge arrows, player arrow, heading indicators and expanded gameplay-HUD behavior under explicit tests.
 7. Preserve original filtering, alpha/fade, scale, sprite, colour, priority and mission semantics.
@@ -60,4 +50,4 @@ Sources:
 - https://fivem-minimaps.com/guides/fivem-round-minimap
 - https://docs.fivem.net/natives/?_0xB8B4490C
 
-Status: point projection, icon-safe radial clamping, segment/polyline clipping, local mask-radius conversion and closed ellipse-polygon geometry are implemented and unit-tested; target-build runtime integration remains unverified and is not claimed complete.
+Status: GPS segment/polyline clipping, local mask-radius conversion and closed ellipse-polygon geometry are implemented and unit-tested; blip clipping and target-build runtime integration remain unverified and are not claimed complete.
