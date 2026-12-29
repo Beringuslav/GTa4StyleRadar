@@ -43,4 +43,17 @@ For any future build profile, including an unrecognized build being evaluated fo
 
 This is a future validation procedure, not current runtime behavior. Unknown builds currently receive read-only fingerprint logging only; no signature scan or hook installation occurs.
 
-No specific GTA5.exe file version has been supplied yet, so no exact installed build is claimed as tested. The PE identity reader and section scanner are groundwork for building and validating the multi-build profile matrix; they do not themselves provide cross-build runtime compatibility.
+## First reference executable and validation matrix
+
+The first reference installation is **GTA V Legacy file version 1.0.3725.0**, as reported by the user from the Windows file-properties Details tab for `GTA5.exe`. This is a user-reported file-version value, not a PE fingerprint captured from a running copy in this development environment and not proof that any hook, Scaleform method, or renderer behavior has been validated for this build.
+
+| Build/version | Role | Executable fingerprint captured | Scaleform/HUD contract verified | Runtime hooks approved |
+|---|---|---:|---:|---:|
+| 1.0.3725.0 | First reference target | No | No | No |
+| Other GTA V Legacy versions | Multi-version compatibility targets | No | No | No |
+
+For the reference installation, capture the runtime PE identity and compare the logged file version with the user's reported value when the ASI is eventually run in-game. Then inspect the exact installed `minimap.gfx` and independently validate each required HUD/Scaleform behavior. The version string alone must never select a hook profile.
+
+Newer and older Legacy releases remain in scope. Each additional executable must be independently fingerprinted and validated; a result from 1.0.3725.0 must not be silently generalized to another build. Until a row has evidence for its executable fingerprint, Scaleform/HUD contract, and required runtime behavior, its profile remains unverified and runtime hooks stay disabled.
+
+The PE identity reader and section scanner are groundwork for building and validating this multi-build profile matrix; they do not themselves provide cross-build runtime compatibility.
