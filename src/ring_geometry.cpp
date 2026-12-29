@@ -1,6 +1,6 @@
 #include "gt4sr/ring_geometry.hpp"
 
-#include <cmath>
+#include <cmath>\n#include <cstddef>\n#include <algorithm>
 
 namespace gt4sr::radar
 {
@@ -201,6 +201,124 @@ namespace gt4sr::radar
             generated.push_back(innerStart);
             generated.push_back(outerEnd);
             generated.push_back(innerEnd);
+        }
+
+        vertices.swap(generated);
+        return true;
+    }
+
+    bool BuildRingWaveFillTriangleVertices(
+        const RingBandGeometry& band,
+        const ArcRange& segmentArc,
+        double normalizedValue,
+        double elapsedSeconds,
+        double phaseOffset,
+        unsigned int subdivisionsAcrossBand,
+        std::vector<RingVertex>& vertices)
+    {
+        vertices.clear();
+
+        if (!IsValidBand(band) ||
+            !std::isfinite(segmentArc.startDegrees) ||
+            !std::isfinite(segmentArc.sweepDegrees) ||
+            segmentArc.startDegrees < 0.0 ||
+            segmentArc.sweepDegrees <= 0.0 ||
+            segmentArc.sweepDegrees > kDegreesPerSegment ||
+            segmentArc.startDegrees + segmentArc.sweepDegrees >
+                kFullCircleDegrees ||
+            !std::isfinite(normalizedValue) ||
+            !std::isfinite(elapsedSeconds) ||
+            !std::isfinite(phaseOffset) ||
+            subdivisionsAcrossBand == 0)
+        {
+            return false;
+        }
+
+        const double value = std::clamp(normalizedValue, 0.0, 1.0);
+        if (value == 0.0)
+        {
+            return true;
+        }
+
+        const double nominalSweep = segmentArc.sweepDegrees * value;
+
+        // Adapt the source mechanic's two-component liquid edge to the
+        // radial direction of an annular segment. The nominal meter value
+        // remains the center of the animated edge; amplitude is limited by
+        // both the segment size and the amount currently filled.
+        constexpr double twoPi = 6.28318530717958647692;
+        constexpr double primaryFrequency = 2.2;
+        constexpr double secondaryFrequency = 3.7;
+        constexpr double primarySpeed = 2.4;
+        constexpr double secondarySpeed = 1.65;
+        constexpr double secondaryAmplitude = 0.28;
+
+        const double amplitude = std::min(
+            segmentArc.sweepDegrees * 0.012,
+            nominalSweep * 0.18);
+
+        const auto terminalAngleAt = [&](double radialFraction) noexcept
+        {
+            const double primaryPhase =
+                radialFraction * twoPi * primaryFrequency -
+                elapsedSeconds * primarySpeed + phaseOffset;
+            const double secondaryPhase =
+                radialFraction * twoPi * secondaryFrequency +
+                elapsedSeconds * secondarySpeed + phaseOffset * 0.7;
+
+            const double displacement = amplitude * (
+                std::sin(primaryPhase) +
+                std::sin(secondaryPhase) * secondaryAmplitude);
+
+            return std::clamp(
+                segmentArc.startDegrees + nominalSweep + displacement,
+                segmentArc.startDegrees,
+                segmentArc.startDegrees + segmentArc.sweepDegrees);
+        };
+
+        const std::size_t slices =
+            static_cast<std::size_t>(subdivisionsAcrossBand);
+        const std::size_t maxSlices = vertices.max_size() / 6;
+        if (slices > maxSlices)
+        {
+            return false;
+        }
+
+        std::vector<RingVertex> generated;
+        generated.reserve(slices * 6);
+
+        for (std::size_t index = 0; index < slices; ++index)
+        {
+            const double innerFraction =
+                static_cast<double>(index) / static_cast<double>(slices);
+            const double outerFraction =
+                static_cast<double>(index + 1) / static_cast<double>(slices);
+
+            const double innerRadius =
+                band.innerRadius + band.thickness * innerFraction;
+            const double outerRadius =
+                band.innerRadius + band.thickness * outerFraction;
+
+            const double innerTerminal =
+                terminalAngleAt(innerFraction);
+            const double outerTerminal =
+                terminalAngleAt(outerFraction);
+
+            const RingVertex innerStart =
+                PointOnCircle(innerRadius, segmentArc.startDegrees);
+            const RingVertex innerEnd =
+                PointOnCircle(innerRadius, innerTerminal);
+            const RingVertex outerStart =
+                PointOnCircle(outerRadius, segmentArc.startDegrees);
+            const RingVertex outerEnd =
+                PointOnCircle(outerRadius, outerTerminal);
+
+            generated.push_back(innerStart);
+            generated.push_back(innerEnd);
+            generated.push_back(outerEnd);
+            generated.push_back(innerStart);
+            generated.push_back(outerEnd);
+            generated.push_back(outerStart);
         }
 
         vertices.swap(generated);
