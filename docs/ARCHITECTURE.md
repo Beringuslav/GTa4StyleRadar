@@ -28,6 +28,22 @@ The ASI must not disable the entire minimap movie: that could remove satnav, air
 
 The ring itself should be drawn by an ASI-owned overlay. The original map renderer remains responsible for map tiles, blips, markers, GPS, and contextual radar states. Do not assume a public ActionScript sample's clip names or method signatures match the target build.
 
+## Circular clipping strategy
+
+The current research lead is a runtime Scaleform mask path, not a modified texture or a replacement `minimap.gfx`. A public source mirror shows a background map root and a separate foreground masked root containing the 3D blip container and GPS route layers. The mask is created dynamically by a `SetMaskOnLayer(bool, layer)` routine that draws a filled polygon and assigns it with Scaleform `setMask`.
+
+The intended runtime design is:
+
+1. Generate a closed circular polygon in the target mask's local coordinates.
+2. Apply it to the gameplay-HUD map/background root and the foreground 3D blip/GPS root so the original map, built-in icons and GPS are clipped by the same viewport.
+3. Treat the 2D blip layer separately. It is a child of the unmasked root, which also contains the health/status container. Never mask the whole unmasked root just to clip 2D blips; target that child layer only if target-build inspection confirms it is required.
+4. Preserve the original mask path for pause-menu map states. The gameplay circular mask must never be applied to the pause map.
+5. Keep original map textures `radarmasksm` and `radarmasklg` untouched. `radardisc.png` is only the high-resolution visual ring overlay; it is not the clipping mask.
+
+The source mirror also exposes a global square/circle blip-edge mode: its non-final development parameter can switch the blip routine to radial edge handling. This is a fallback research lead, not an approved retail hook. The flag is global and must not be changed in a way that alters pause-map behavior.
+
+All of these are architectural leads only. The exact target Legacy executable's signatures, ABI, render-thread behavior, mask transform, pause-map state guard and 2D-layer lifetime still require verification before installing a hook. See [LEGACY_RADAR_RUNTIME_HOOK_RESEARCH.md](LEGACY_RADAR_RUNTIME_HOOK_RESEARCH.md).
+
 See [SCALEFORM_CLASS_RESEARCH.md](SCALEFORM_CLASS_RESEARCH.md).
 
 ## Meter acquisition constraints
@@ -58,6 +74,7 @@ See [SCALEFORM_CLASS_RESEARCH.md](SCALEFORM_CLASS_RESEARCH.md).
 ## Implemented foundation
 
 - **RingGeometry** — pure C++ calculations for three 120-degree sectors, value/capacity normalization, and per-segment fill sweep. Covered by the `GTa4StyleRadar.RingGeometry` CTest.
+- **CircularClipGeometry** — pure C++ radial blip projection, icon-safe radius clamping, GPS segment/polyline clipping, and closed runtime-mask polygon generation with local radii compensation for non-uniform Scaleform stage scale. Covered by `GTa4StyleRadar.CircularClipGeometry` tests.
 - **Scaleform inspector** — read-only Python tool that reports the method signatures and key layout features in ActionScript exported from a target `minimap.gfx`. Covered by Python unit tests.
 
 These foundations are not yet connected to the game, do not install hooks, and do not render the radar.
@@ -67,7 +84,7 @@ These foundations are not yet connected to the game, do not install hooks, and d
 Design boundaries for the remaining runtime integration:
 
 - GameState: validated reads of player and ability state, unless the original movie already supplies the required values.
-- RadarAssets: mask textures and build-matched minimap Scaleform assets.
+- RadarAssets: locate the external `radardisc/radardisc.png` ring texture beside the ASI; preserve the game's original mask textures and Scaleform assets without modification.
 - RadarLayout: normal/expanded map geometry, aspect ratio and safe-zone handling.
 - RingPresentation: health, armor and ability arcs.
 - BuildCompatibility: runtime version detection and build-specific integration data.
