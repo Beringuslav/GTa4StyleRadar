@@ -17,6 +17,16 @@ namespace gt4sr::radar
                 std::fabs((band.outerRadius - band.innerRadius) -
                     band.thickness) <= 0.000001;
         }
+
+        RingVertex PointOnCircle(double radius, double angleDegrees) noexcept
+        {
+            constexpr double pi = 3.14159265358979323846;
+            const double radians = angleDegrees * (pi / 180.0);
+            return {
+                std::sin(radians) * radius,
+                -std::cos(radians) * radius
+            };
+        }
     }
 
     bool BuildRingBandGeometry(
@@ -119,6 +129,81 @@ namespace gt4sr::radar
         candidate.contours[0] = { band.innerRadius, contourStrokeWidth };
         candidate.contours[1] = { band.outerRadius, contourStrokeWidth };
         plan = candidate;
+        return true;
+    }
+
+    bool BuildRingArcTriangleVertices(
+        const RingBandGeometry& band,
+        const ArcRange& arc,
+        unsigned int subdivisionsPerFullCircle,
+        std::vector<RingVertex>& vertices)
+    {
+        vertices.clear();
+
+        if (!IsValidBand(band) ||
+            !std::isfinite(arc.startDegrees) ||
+            !std::isfinite(arc.sweepDegrees) ||
+            arc.sweepDegrees < 0.0 ||
+            arc.sweepDegrees > kFullCircleDegrees ||
+            subdivisionsPerFullCircle == 0)
+        {
+            return false;
+        }
+
+        if (arc.sweepDegrees == 0.0)
+        {
+            return true;
+        }
+
+        const double requestedSlices = std::ceil(
+            arc.sweepDegrees *
+            static_cast<double>(subdivisionsPerFullCircle) /
+            kFullCircleDegrees);
+
+        const std::size_t maxSlices = vertices.max_size() / 6;
+        if (!std::isfinite(requestedSlices) ||
+            requestedSlices < 1.0 ||
+            requestedSlices > static_cast<double>(maxSlices))
+        {
+            return false;
+        }
+
+        const std::size_t slices = static_cast<std::size_t>(requestedSlices);
+        std::vector<RingVertex> generated;
+        generated.reserve(slices * 6);
+
+        for (std::size_t index = 0; index < slices; ++index)
+        {
+            const double startFraction =
+                static_cast<double>(index) / static_cast<double>(slices);
+            const double endFraction =
+                static_cast<double>(index + 1) / static_cast<double>(slices);
+
+            const double startAngle =
+                arc.startDegrees + arc.sweepDegrees * startFraction;
+            const double endAngle =
+                arc.startDegrees + arc.sweepDegrees * endFraction;
+
+            const RingVertex innerStart =
+                PointOnCircle(band.innerRadius, startAngle);
+            const RingVertex outerStart =
+                PointOnCircle(band.outerRadius, startAngle);
+            const RingVertex innerEnd =
+                PointOnCircle(band.innerRadius, endAngle);
+            const RingVertex outerEnd =
+                PointOnCircle(band.outerRadius, endAngle);
+
+            // Two triangles form one ring-band quad. The six vertices are
+            // deliberately duplicated so this is a simple triangle list.
+            generated.push_back(innerStart);
+            generated.push_back(outerStart);
+            generated.push_back(outerEnd);
+            generated.push_back(innerStart);
+            generated.push_back(outerEnd);
+            generated.push_back(innerEnd);
+        }
+
+        vertices.swap(generated);
         return true;
     }
 
