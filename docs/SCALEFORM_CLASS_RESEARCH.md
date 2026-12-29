@@ -18,12 +18,26 @@ The file defines `com.rockstargames.gtav.minimap.MINIMAP`, an ActionScript 2 cla
 - `SETUP_HEALTH_ARMOUR(healthType)` selects the status-bar clip:
   - type 1: `HEALTH_ARMOUR_ABILITY_SMALL`
   - type 2: `HEALTH_ARMOUR_ABILITY_BIG`
-  - type 3: follows the `HEALTH_ARMOUR_ABILITY_BIG` container path and additionally attaches the `GOLF` clip. The target code does not establish that this hides the normal bars.
+  - type 3: `GOLF` (this public sample's layout label; it does not establish that the target Legacy golf clip hides the normal bars).
 - The normal layout resolves child clips for health, armor, ability, and air.
 - The method assigns original HUD palette colors: green for health, blue for armor, yellow for ability, and light blue for air.
 - The target code separately attaches the `satnav` clip at `x=10, y=103`. That behavior must remain intact.
 - The user-provided target code shows type 3 still uses the big status-bar container and additionally attaches `GOLF`; inspect the actual `GOLF` symbol before inferring that type 3 removes the standard bars.
 - `SET_AIR_BAR` / `HIDE_AIR_BAR` manage the underwater meter and interact with ability-bar visibility. This interaction must be preserved or explicitly redesigned and tested.
+
+
+
+## Cross-check against the user-supplied target Legacy ActionScript
+
+The user's own target `MINIMAP.as` is separate evidence from the public Local9 decompile above. Its `SETUP_HEALTH_ARMOUR(healthType)` implementation shows:
+
+- type 1 attaches `HEALTH_ARMOUR_ABILITY_SMALL`;
+- types 2 and 3 attach `HEALTH_ARMOUR_ABILITY_BIG`;
+- type 3 additionally attaches the separate `GOLF` clip;
+- the `GOLF` symbol was described by the user as containing `healthArmourMC`, `abilityMC`, `airMC`, `wantedOverlaySP`, `healthHitMC`, and `minimapFlashMC` — the same major indicator groups found in the small/big variants;
+- the method separately attaches `satnav` at `x=10, y=103`.
+
+This target evidence does **not** show that `GOLF` replaces or hides the normal meter groups. Because the `GOLF` symbol contains the same health/armor/ability/air groups, do not treat type 3 as a bar-suppression switch. The exact timeline, visibility and layering of `GOLF` still need to be established from the target symbol. The user has not supplied evidence of its internal frame contents or bounds, so do not infer them.
 
 ## Value update methods observed
 
@@ -152,7 +166,7 @@ The public GTA V Scaleform native sequence can request a movie and invoke a meth
 
 These are ordinary GTA V Scaleform natives. The separate `CALL_MINIMAP_SCALEFORM_FUNCTION` helper documented by Cfx is a Cfx minimap-overlay API and is not established as a standalone native.
 
-**Do not use `SETUP_HEALTH_ARMOUR(3)` as a bar-hiding mechanism at this stage.** The target ActionScript supplied by the user shows that type 3 still follows the `HEALTH_ARMOUR_ABILITY_BIG` container path and additionally attaches `GOLF`. It separately attaches satnav. This conflicts with a FiveM-oriented community description that presents the golf layout as removing standard bars. The actual target `GOLF` symbol/timeline must be inspected before any conclusion about visibility or side effects.
+**Do not use `SETUP_HEALTH_ARMOUR(3)` as a bar-hiding mechanism at this stage.** The target ActionScript supplied by the user shows that type 3 still follows the `HEALTH_ARMOUR_ABILITY_BIG` container path and additionally attaches `GOLF`. The user also identified the same major meter/indicator groups inside `GOLF`. It separately attaches satnav. This conflicts with a FiveM-oriented community description that presents the golf layout as removing standard bars. The actual target `GOLF` symbol/timeline must be inspected before any conclusion about visibility or side effects.
 
 The public examples showing `REQUEST_SCALEFORM_MOVIE("minimap")` returning a handle to the already-running gameplay HUD movie are FiveM examples. The target standalone Legacy build must also verify whether this handle addresses the live gameplay HUD movie rather than a separate instance. Do not treat FiveM behavior as proof of standalone behavior.
 

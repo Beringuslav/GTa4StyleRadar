@@ -164,7 +164,7 @@ The pure CPU sampler is now implemented and unit-tested in `meter_pixel_sampler.
 - The sample measures the rendered visual fill, not the underlying raw gameplay scalar. It is suitable only if matching the visible meter is the project's intended source of truth.
 - Anti-aliasing, alpha blending, post-processing, compression/format conversion and overlapping HUD elements can reduce confidence. Low-confidence samples must be rejected rather than fabricated.
 - A zero-filled bar and a missing/unrendered bar are distinguishable only when the caller has independently verified that the expected movie/layout is active.
-- If the original bar is hidden with `SETUP_HEALTH_ARMOUR(3)`, its pixels are no longer available for sampling. Do not combine that suppression method with pixel sampling unless a safe pre-suppression capture path is established.
+- Do not assume `SETUP_HEALTH_ARMOUR(3)` hides the original bars. The target code still attaches the big meter container and a `GOLF` clip with the same major indicator groups. Its visibility effect is unverified. If a later, independently verified suppression method removes the original bar pixels, the sampler cannot read those pixels unless a safe pre-suppression capture path is established.
 - The Present callback must not call game natives. Any state gating and palette queries must be sampled on the Script Hook V script thread and transferred to the renderer as a thread-safe snapshot.
 - The pause-menu map remains excluded. No overlay or pixel patch may run while the pause menu is active or the active map context is uncertain.
 
@@ -183,7 +183,7 @@ The user-provided target `MINIMAP.as` identifies the original meter clips:
 - `HEALTH_ARMOUR_ABILITY_BIG` for `healthType == 2` and `healthType == 3`.
 - The nested paths are `healthArmourMC.healthBar`, `healthArmourMC.armourBar`, `abilityMC.abilityBar`, and `airMC.airBar`.
 - Health and armor fills use `_xscale`; ability and air fills use `_width = value * 0.43`.
-- The setup method also attaches the `GOLF` clip for type 3 and separately attaches `satnav` at `x=10, y=103`.
+- The setup method also attaches the separate `GOLF` clip for type 3 and separately attaches `satnav` at `x=10, y=103`. The user's JPEXS notes say `GOLF` contains the same major health/armor/ability/air indicator groups, so type 3 is not proven to hide those bars.
 
 Therefore, do **not** assume that `SETUP_HEALTH_ARMOUR(3)` hides the normal bars. The target method still follows the big-container path for type 3 and adds the golf clip; the visual effect depends on the contents and visibility of those timeline symbols. The FiveM community description of a golf layout without bars is not sufficient evidence for this target Legacy movie. Inspect the target `GOLF` symbol and its timeline before considering the method for suppression.
 
