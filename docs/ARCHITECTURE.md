@@ -4,7 +4,7 @@
 
 The current native module is a bootstrap-only x64 ASI. It does not install game hooks, read game memory, call game natives, or render anything.
 
-The radar research indicates that the eventual mod may need both build-matched game assets and a native ASI helper. Do not force an ASI-only design if the original renderer and Scaleform movie can be preserved more safely through asset adaptation.
+The user has specified a runtime-only ASI design: do not modify, patch, replace, or redistribute a modified `minimap.gfx`. The original Scaleform movie and game assets remain untouched. The ASI must selectively hide only the original gameplay-HUD elements that are superseded by the new presentation, using a verified runtime mechanism. If no safe per-element runtime visibility mechanism can be proven, stop and investigate rather than silently falling back to editing the GFX.
 
 ## Strict HUD-only scope
 
@@ -16,15 +16,17 @@ See [HUD_RADAR_SCOPE.md](HUD_RADAR_SCOPE.md).
 
 1. **Game-state acquisition** — obtain health, armor, protagonist identity, and special-ability state through verified interfaces or preserve the game's own live Scaleform value updates.
 2. **Radar map and clipping** — retain the original game-rendered map, blips, markers, GPS, rotation, zoom, and contextual radar states.
-3. **Scaleform presentation** — adapt the existing minimap movie for three live 120-degree ring segments while preserving its other UI functions.
-4. **Asset compatibility** — keep modified masks, Scaleform files and layout data isolated by verified game build.
-5. **Native runtime helper** — add only runtime features that require a verified single-player ASI interface.
+3. **Original HUD element suppression** — identify the exact original Scaleform clips/components that should be hidden and suppress only those instances at runtime. Do not edit the movie file or disable the entire minimap movie.
+4. **Ring presentation** — render the three live 120-degree segments in an ASI-owned overlay, without taking ownership of the original map renderer.
+5. **Native runtime helper** — implement only verified single-player runtime interfaces, with build-aware checks and safe teardown.
 
-## Scaleform preservation constraints
+## Scaleform runtime-only constraints
 
-The public extracted GTA V minimap class shows that the normal status layout contains health, armor, ability, air, and satnav clips. Its setup routine applies the game's green/blue/yellow status colors and reattaches satnav. It also contains special behavior for low health, health damage flashes, ability glow, underwater air, and layout restarts.
+The original `minimap.gfx` is read-only and must remain byte-for-byte untouched by this project. Public ActionScript extracts may be inspected to learn the movie structure, but they are not assets to patch or package.
 
-A target-build patch must preserve the original game-fed method inputs and these behaviors, changing only the status presentation into the ring. Do not replace the normal setup with the golf layout, and do not assume public sample method signatures are valid for the target build.
+The ASI must not disable the entire minimap movie: that could remove satnav, air meter, aircraft indicators, labels, or other original behavior. It must identify and hide only the specific original status visuals that the new ring replaces, while preserving the game's original update path and all unrelated clips. Candidate methods include verified runtime Scaleform clip visibility controls or a narrowly scoped HUD draw suppression hook; neither is approved until its availability, lifetime, and exact effect are proven for the target Legacy build.
+
+The ring itself should be drawn by an ASI-owned overlay. The original map renderer remains responsible for map tiles, blips, markers, GPS, and contextual radar states. Do not assume a public ActionScript sample's clip names or method signatures match the target build.
 
 See [SCALEFORM_CLASS_RESEARCH.md](SCALEFORM_CLASS_RESEARCH.md).
 

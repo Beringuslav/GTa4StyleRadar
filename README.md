@@ -16,13 +16,13 @@ The radar must retain the game's original map, blips, markers, GPS routes, rotat
 
 ## Status
 
-The repository is at the research and integration-preparation stage. The x64 ASI bootstrap builds successfully and includes a pure ring-geometry module for three equal 120-degree segments, with automated tests for segment layout and value normalization. A read-only inspector is also available for ActionScript exported from the target build's minimap.gfx. Neither component is connected to the game's runtime yet: no radar replacement, game-state hook, rendering hook, or in-game compatibility is implemented.
+The repository is at the research and integration-preparation stage. The x64 ASI bootstrap builds successfully and includes pure C++ ring and circular-clipping geometry with automated tests. No runtime hooks, game-state reads, visibility controls, or in-game rendering are implemented yet.
 
-The technical research now indicates that the radar is composed of distinct layers: the game renderer draws map content and blips, while the minimap Scaleform movie draws several HUD elements around it. The eventual implementation may therefore require a combination of build-matched game assets and a native ASI helper. We will not force an ASI-only design if that would compromise the original radar.
+**Runtime-only presentation rule:** the ASI must not edit, patch, replace, or ship a modified `minimap.gfx`. It must leave the game's original Scaleform movie intact and hide only the specific original HUD elements that the new presentation replaces, using a verified runtime-only method. The original map renderer and its data paths must remain active for map tiles, blips, markers, GPS, rotation, zoom, interiors, and contextual radar behavior. The exact safe way to hide individual movie elements is still a research gate; do not claim it is solved until verified on the target build.
 
 ## Inspect a target minimap Scaleform
 
-The repository includes a read-only inspector for ActionScript exported from the target game's own `minimap.gfx`.
+The repository includes a read-only inspector for ActionScript exported from the target game's own `minimap.gfx`. This is analysis only: the project does not modify or replace that file.
 
 1. Export `minimap.gfx` from the exact GTA V Legacy build with OpenIV or CodeWalker.
 2. Open that file in JPEXS Free Flash Decompiler and export the ActionScript for `com.rockstargames.gtav.minimap.MINIMAP`.

@@ -24,6 +24,10 @@ The component boundary is recorded in [FRONTEND_RADAR_COMPONENTS.md](FRONTEND_RA
 
 `minimap_main_map.gfx` is not approved for modification. Public material indicates that it may contribute shared map content used in both radar and pause-map contexts. It must remain read-only unless a target-build-specific technique is proven to affect only the gameplay HUD and leave the pause map unchanged.
 
+## Runtime-only ASI rule
+
+The ASI must not modify, patch, replace, or ship a modified `minimap.gfx`. Publicly extracted ActionScript may be inspected read-only to identify original clips and update paths. At runtime, the ASI must selectively hide only the original HUD visuals that the new overlay replaces. It must not disable the whole minimap movie or interfere with map rendering, blip updates, GPS, satnav, air meter, aircraft indicators, or interior behavior. The new ring is an ASI-owned overlay. The exact per-element suppression mechanism remains unverified and is a mandatory research gate.
+
 ## Research and implementation rule
 
 Trace the live gameplay HUD radar independently. Identify the exact runtime movie, map mask, blip projection/clipping path, and GPS route path used while playing. Keep those separate from pause-menu map resources.
