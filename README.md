@@ -34,6 +34,16 @@ python tools/inspect_minimap_scaleform.py path\\to\\MINIMAP.as
 
 The report lists the actual method signatures found in that file and checks for the normal status layouts, satnav attachment and air-meter method. It does not edit the GFX or prove runtime compatibility. Never use a public extracted sample in place of the installed game's own file.
 
+## Audit the target frontend.xml
+
+A read-only inspector inventories the gameplay HUD radar and pause-menu map entries separately. Export `frontend.xml` from the exact installed GTA V Legacy build, then run:
+
+```powershell
+python tools/inspect_frontend_minimap.py path\\to\\frontend.xml
+```
+
+The report classifies `minimap` / `minimap_mask` / `minimap_blur` as the small gameplay HUD, the `bigmap` group as the expanded gameplay HUD, and `pausemap` / `pausemap_mask` as pause-menu-only entries. It is read-only and never edits the file. See [FRONTEND_RADAR_COMPONENTS.md](docs/FRONTEND_RADAR_COMPONENTS.md).
+
 ## Build
 
 The native bootstrap is intended to build with CMake and Visual Studio 2022 (MSVC), targeting Windows x64. See docs/SDK_RESEARCH.md, docs/RADAR_RENDERING_MODEL.md and docs/ARCHITECTURE.md.
