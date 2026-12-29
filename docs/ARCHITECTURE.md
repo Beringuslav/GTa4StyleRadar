@@ -2,7 +2,7 @@
 
 ## Current state
 
-The current native module is an x64 ASI with one-shot, read-only startup diagnostics. A worker launched after DllMain reads the main executable's PE identity and checks for the optional external ring asset beside the ASI. It does not install game hooks, read gameplay state, call game natives, change Scaleform objects, or render the radar.
+The current native module is an x64 ASI with one-shot, read-only startup diagnostics. A worker launched after DllMain reads the main executable's PE identity and checks for the optional external ring asset beside the ASI. It does not install game hooks, read gameplay state, call game natives, change Scaleform objects, or render the radar. The Script Hook V SDK's script-thread and texture APIs, and the original minimap Scaleform layout method, are documented research candidates only; they are not yet connected.
 
 The design is runtime-only: do not modify, patch, replace, or redistribute a modified `minimap.gfx`. Original Scaleform movies and game assets remain untouched. The ASI must selectively hide only the original gameplay-HUD elements superseded by the new presentation, using a verified runtime mechanism. If no safe per-element runtime visibility mechanism can be proven, stop and investigate rather than silently falling back to editing the GFX.
 
