@@ -285,6 +285,13 @@ References:
 
 Evidence status: official product-page version/support statement; SDK archive availability not verified. The exact runtime compatibility with build 1.0.3725.0 remains unresolved.
 
+### User-confirmed ASI environment: GTA V Legacy 1.0.3889.0 (30 December 2026)
+
+The user reports that their ASI mods load and work with GTA V Legacy **1.0.3889.0**, matching the currently listed Script Hook V release **v3889.0 / 1158.13** and its supported patch **1.0.3889.0**. Treat this as user-confirmed evidence that the user's ASI mod environment is operational on that game build.
+
+Scope limitation: this confirms the user's ASI mod setup, not every Script Hook V API, callback, rendering interface, or GTa4StyleRadar feature. The project must still verify the specific runtime/API contract before depending on it. Keep **1.0.3725.0** as the earlier reference build and retain the multi-build Legacy compatibility goal; do not infer that either build is the only supported target.
+
+
 
 ### Existing minimap Scaleform suppression candidate
 
