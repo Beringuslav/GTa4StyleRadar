@@ -15,8 +15,7 @@ namespace gt4sr::runtime
         PatternScanResult result{};
 
         if (data == nullptr || pattern.bytes == nullptr ||
-            pattern.mask == nullptr || pattern.length == 0 ||
-            dataSize < pattern.length)
+            pattern.length == 0 || pattern.mask.size() != pattern.length)
         {
             return result;
         }
@@ -30,6 +29,11 @@ namespace gt4sr::runtime
         }
 
         result.valid = true;
+        if (dataSize < pattern.length)
+        {
+            return result;
+        }
+
         const std::size_t lastOffset = dataSize - pattern.length;
         for (std::size_t offset = 0; offset <= lastOffset; ++offset)
         {

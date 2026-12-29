@@ -2,13 +2,14 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 
 namespace gt4sr::runtime
 {
     struct BytePatternView
     {
         const std::uint8_t* bytes = nullptr;
-        const char* mask = nullptr;
+        std::string_view mask{};
         std::size_t length = 0;
     };
 

@@ -61,6 +61,14 @@ int main()
         image, sizeof(image), { exactBytes, "xzxx", sizeof(exactBytes) });
     Check(!invalidMask.valid, "unknown mask character is rejected");
 
+    const auto shortMask = ScanPattern(
+        image, sizeof(image), { exactBytes, "x", sizeof(exactBytes) });
+    Check(!shortMask.valid, "mask shorter than pattern is rejected");
+
+    const auto longMask = ScanPattern(
+        image, sizeof(image), { exactBytes, "xxxxx", sizeof(exactBytes) });
+    Check(!longMask.valid, "mask longer than pattern is rejected");
+
     const auto emptyPattern = ScanPattern(image, sizeof(image), { exactBytes, "xxxx", 0 });
     Check(!emptyPattern.valid, "empty pattern is rejected");
 
@@ -74,7 +82,8 @@ int main()
 
     const auto shortData = ScanPattern(image, 2,
         { exactBytes, "xxxx", sizeof(exactBytes) });
-    Check(!shortData.valid, "data shorter than pattern is rejected");
+    Check(shortData.valid && shortData.matchCount == 0,
+        "valid pattern against short data reports no matches");
 
     if (failures != 0)
     {

@@ -6,13 +6,12 @@ GTA V Legacy internal functions are not a stable public ABI. A byte signature is
 
 ## Scanner behavior
 
-The PatternScan helper supports exact bytes and wildcard bytes. It returns:
+The PatternScan helper supports exact bytes and wildcard bytes. The mask is length-bounded with string_view and must contain exactly one character per pattern byte:
 
-- whether the pattern description was valid;
-- the total number of matches;
-- the first match offset, or NoMatch.
+- x requires an exact byte match;
+- ? accepts any byte.
 
-A signature with zero matches or more than one match is not hookable. Never silently take the first result from an ambiguous scan.
+The result reports whether the pattern description was valid, the total number of matches, and the first match offset (or NoMatch). A signature with zero matches or more than one match is not hookable. Never silently take the first result from an ambiguous scan.
 
 ## Required hook-validation record
 
