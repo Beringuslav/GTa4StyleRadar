@@ -35,6 +35,14 @@ This suggests a better primary approach than manually moving known blips: hook t
 
 The 2D blip layer requires separate treatment: it shares the unmasked root with the health/status container. Do **not** simply mask the entire unmasked root during gameplay, because that could clip health bars or unrelated HUD elements. First identify which 2D elements need circular clipping; if required, apply a separate mask directly to the 2D blip layer while leaving the health/status container alone.
 
+### Existing circular edge-mode flag
+
+The same public source mirror declares a global `bMiniMapSquare`, initialized to `true`. In its non-final initialization path, the development parameter `PARAM_minimapRound` sets this flag to `false`. The blip update routine then selects its circular radial edge-distance logic when the flag is false, and its rectangular edge-clamp branch when it is true.
+
+This is a valuable lead: instead of replacing Rockstar's entire blip update logic, the ASI may be able to activate the game's existing circular blip behavior for gameplay-HUD updates. However, the development parameter is guarded by `#if !__FINAL`, so it cannot be assumed to exist in the retail executable. The global flag also affects any code path that reads it, including pause-map blip updates. Do not write to it globally or permanently until the exact target-build data location and a reliable gameplay-only state guard are verified. Preserve the original value and pause-map behavior.
+
+This flag is a blip-position/edge-behavior lead only. It does not by itself prove circular clipping of GPS route geometry, area/radius blip shapes, or the complete rendered glyph bounds. The runtime Scaleform mask path remains the preferred way to clip the map and foreground 3D blip/GPS layers together.
+
 The pause-map path must remain exactly as the game expects. Do not replace its rectangular/full-map mask with the gameplay circle. The runtime hook must use a target-build-verified pause-map state guard and must preserve the original mask behavior whenever the map is not the gameplay HUD radar.
 
 The helper `BuildEllipseMaskPolygon` now generates a closed polygon for this runtime mask. Its local X/Y radii can compensate for non-uniform Scaleform stage transforms; the target adapter must calculate those radii from the actual radar viewport and stage transform. The helper is geometry only, not a hook.
@@ -118,6 +126,7 @@ The external `radardisc.png` is a separate, ASI-owned visual ring asset. It may 
 - GPS segment and continuous-polyline clipping: geometry implemented and unit-tested; no runtime connection.
 - Closed runtime Scaleform mask polygon: geometry implemented and unit-tested; no runtime connection.
 - Target-build runtime mask hook: strong layer/function candidate identified from a public source mirror; exact target signature/ABI/state guard not yet verified.
+- Existing circular blip edge-mode flag: candidate global and development-only round-mode parameter identified in the source mirror; retail data location and gameplay-only control remain unverified.
 - Target-build 2D blip layer: separate from health/status root in the research mirror; exact target-build clipping needs verification.
 - Pause-map non-interference: mandatory acceptance condition; not runtime-verified.
 
