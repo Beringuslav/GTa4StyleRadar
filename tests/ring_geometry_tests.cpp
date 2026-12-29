@@ -1,0 +1,85 @@
+#include "gt4sr/ring_geometry.hpp"
+
+#include <cmath>
+#include <limits>
+#include <iostream>
+
+namespace
+{
+    bool NearlyEqual(double left, double right)
+    {
+        return std::fabs(left - right) < 0.000001;
+    }
+
+    int failures = 0;
+
+    void Check(bool condition, const char* message)
+    {
+        if (!condition)
+        {
+            std::cerr << "FAIL: " << message << '\n';
+            ++failures;
+        }
+    }
+}
+
+int main()
+{
+    using namespace gt4sr::radar;
+
+    const ArcRange health = GetSegmentArc(RingSegment::Health);
+    const ArcRange armor = GetSegmentArc(RingSegment::Armor);
+    const ArcRange ability = GetSegmentArc(RingSegment::SpecialAbility);
+
+    Check(NearlyEqual(health.startDegrees, 0.0), "health starts at 0 degrees");
+    Check(NearlyEqual(armor.startDegrees, 120.0), "armor starts at 120 degrees");
+    Check(NearlyEqual(ability.startDegrees, 240.0), "ability starts at 240 degrees");
+    Check(NearlyEqual(health.sweepDegrees, 120.0), "health spans 120 degrees");
+    Check(NearlyEqual(armor.sweepDegrees, 120.0), "armor spans 120 degrees");
+    Check(NearlyEqual(ability.sweepDegrees, 120.0), "ability spans 120 degrees");
+    Check(NearlyEqual(
+        health.sweepDegrees + armor.sweepDegrees + ability.sweepDegrees,
+        kFullCircleDegrees),
+        "three segments cover exactly 360 degrees");
+
+    Check(NearlyEqual(NormalizeMeterValue(50.0, 100.0), 0.5),
+        "normalizes half-full meter");
+    Check(NearlyEqual(NormalizeMeterValue(-5.0, 100.0), 0.0),
+        "clamps negative meter to zero");
+    Check(NearlyEqual(NormalizeMeterValue(150.0, 100.0), 1.0),
+        "clamps overfilled meter to one");
+    Check(NearlyEqual(NormalizeMeterValue(20.0, 0.0), 0.0),
+        "zero maximum produces zero");
+    Check(NearlyEqual(NormalizeMeterValue(20.0, -1.0), 0.0),
+        "negative maximum produces zero");
+    Check(NearlyEqual(
+        NormalizeMeterValue(std::numeric_limits<double>::quiet_NaN(), 100.0),
+        0.0),
+        "NaN input produces zero");
+    Check(NearlyEqual(
+        NormalizeMeterValue(20.0, std::numeric_limits<double>::infinity()),
+        0.0),
+        "infinite maximum produces zero");
+
+    Check(NearlyEqual(
+        GetSegmentFillSweepDegrees(RingSegment::Health, 50.0, 100.0),
+        60.0),
+        "half health fills 60 degrees");
+    Check(NearlyEqual(
+        GetSegmentFillSweepDegrees(RingSegment::Armor, 100.0, 100.0),
+        120.0),
+        "full armor fills 120 degrees");
+    Check(NearlyEqual(
+        GetSegmentFillSweepDegrees(RingSegment::SpecialAbility, 0.0, 100.0),
+        0.0),
+        "empty ability fills zero degrees");
+
+    if (failures != 0)
+    {
+        std::cerr << failures << " ring geometry test(s) failed.\n";
+        return 1;
+    }
+
+    std::cout << "All ring geometry tests passed.\n";
+    return 0;
+}

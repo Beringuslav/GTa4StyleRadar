@@ -10,8 +10,23 @@ if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "GTa4StyleRadar must be built for 64-bit Windows (x64).")
 endif()
 
-add_library(GTa4StyleRadar SHARED src/dllmain.cpp)
+add_library(GTa4StyleRadar SHARED
+    src/dllmain.cpp
+    src/ring_geometry.cpp
+)
+target_include_directories(GTa4StyleRadar PRIVATE include)
 target_compile_features(GTa4StyleRadar PRIVATE cxx_std_17)
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(GTa4StyleRadarTests
+        tests/ring_geometry_tests.cpp
+        src/ring_geometry.cpp
+    )
+    target_include_directories(GTa4StyleRadarTests PRIVATE include)
+    target_compile_features(GTa4StyleRadarTests PRIVATE cxx_std_17)
+    add_test(NAME GTa4StyleRadar.RingGeometry COMMAND GTa4StyleRadarTests)
+endif()
 target_compile_definitions(GTa4StyleRadar PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
 
 set_target_properties(GTa4StyleRadar PROPERTIES
