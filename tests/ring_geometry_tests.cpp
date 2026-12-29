@@ -1,8 +1,8 @@
 #include "gt4sr/ring_geometry.hpp"
 
 #include <cmath>
-#include <limits>
 #include <iostream>
+#include <limits>
 
 namespace
 {
@@ -17,7 +17,7 @@ namespace
     {
         if (!condition)
         {
-            std::cerr << "FAIL: " << message << '\\n';
+            std::cerr << "FAIL: " << message << '\n';
             ++failures;
         }
     }
@@ -67,8 +67,6 @@ int main()
     Check(!BuildRingBandGeometry(1.0,
         std::numeric_limits<double>::infinity(), band),
         "non-finite ring thickness is rejected");
-
-    // Rebuild after the invalid-input checks above reset the output.
     Check(BuildRingBandGeometry(1.0, 0.2, band),
         "valid ring band can be rebuilt after rejected input");
 
@@ -150,7 +148,7 @@ int main()
     Check(NearlyEqual(renderPlan.separators[0].angleDegrees, 0.0) &&
           NearlyEqual(renderPlan.separators[1].angleDegrees, 120.0) &&
           NearlyEqual(renderPlan.separators[2].angleDegrees, 240.0),
-        "render plan contains all fixed separators independent of fill amounts");
+        "render plan contains fixed separators independent of fill amounts");
 
     RingRenderPlan rejectedPlan{};
     Check(!BuildRingRenderPlan(
@@ -177,10 +175,10 @@ int main()
 
     if (failures != 0)
     {
-        std::cerr << failures << " ring geometry test(s) failed.\\n";
+        std::cerr << failures << " ring geometry test(s) failed.\n";
         return 1;
     }
 
-    std::cout << "All ring geometry tests passed.\\n";
+    std::cout << "All ring geometry tests passed.\n";
     return 0;
 }
