@@ -1,6 +1,7 @@
 #include "gt4sr/d3d11_ring_renderer.hpp"
 
 #include <algorithm>
+#include <d3dcompiler.h>
 #include <cmath>
 #include <cstring>
 #include <limits>
@@ -149,23 +150,6 @@ namespace gt4sr::radar
         const bool pixelCompiled = CompileShader(
             compile, kPixelShaderSource, sizeof(kPixelShaderSource) - 1,
             "PSMain", "ps_4_0", pixelBytecode);
-        FreeLibrary(compilerModule);
-
-        if (!vertexCompiled || !pixelCompiled ||
-            FAILED(device_->CreateVertexShader(
-                vertexBytecode->GetBufferPointer(),
-                vertexBytecode->GetBufferSize(),
-                nullptr,
-                vertexShader_.GetAddressOf())) ||
-            FAILED(device_->CreatePixelShader(
-                pixelBytecode->GetBufferPointer(),
-                pixelBytecode->GetBufferSize(),
-                nullptr,
-                pixelShader_.GetAddressOf())))
-        {
-            Reset();
-            return false;
-        }
 
         const D3D11_INPUT_ELEMENT_DESC inputElements[] = {
             { "POSITION", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 0,
@@ -173,12 +157,33 @@ namespace gt4sr::radar
             { "COLOR", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, 8,
                 D3D11_INPUT_PER_VERTEX_DATA, 0 }
         };
-        if (FAILED(device_->CreateInputLayout(
-            inputElements,
-            static_cast<UINT>(std::size(inputElements)),
-            vertexBytecode->GetBufferPointer(),
-            vertexBytecode->GetBufferSize(),
-            inputLayout_.GetAddressOf())))
+        const bool shadersCreated =
+            vertexCompiled &&
+            pixelCompiled &&
+            SUCCEEDED(device_->CreateVertexShader(
+                vertexBytecode->GetBufferPointer(),
+                vertexBytecode->GetBufferSize(),
+                nullptr,
+                vertexShader_.GetAddressOf())) &&
+            SUCCEEDED(device_->CreatePixelShader(
+                pixelBytecode->GetBufferPointer(),
+                pixelBytecode->GetBufferSize(),
+                nullptr,
+                pixelShader_.GetAddressOf())) &&
+            SUCCEEDED(device_->CreateInputLayout(
+                inputElements,
+                2,
+                vertexBytecode->GetBufferPointer(),
+                vertexBytecode->GetBufferSize(),
+                inputLayout_.GetAddressOf()));
+
+        // ID3DBlob objects are implemented by D3DCompiler. Release them before
+        // unloading the dynamically loaded compiler module.
+        vertexBytecode.Reset();
+        pixelBytecode.Reset();
+        FreeLibrary(compilerModule);
+
+        if (!shadersCreated)
         {
             Reset();
             return false;
