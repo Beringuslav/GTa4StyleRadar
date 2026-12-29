@@ -1,36 +1,23 @@
-# Gameplay radar circular mask policy
+# Radar mask and native blip-edge policy
 
-## Context classification
+The runtime policy has two separate decisions:
 
-The runtime adapter must classify the minimap state using verified target-build values corresponding to:
+1. `ShouldApplyCircularMask` selects which gameplay-HUD render layers may receive the circular Scaleform mask.
+2. `ShouldEnableNativeCircularBlipEdgeMode` selects when a verified adapter may activate the game's existing radial edge-positioning behavior for ordinary blips.
 
-- whether the minimap should render;
-- whether the expanded gameplay radar is active;
-- whether the pause-menu map is active;
-- whether a custom map is active.
+Both decisions are limited to `GameplaySmall` and `GameplayExpanded`. Hidden, pause-map and custom-map contexts must retain the original game behavior.
 
-The policy gives hidden state first priority, then pause map, then custom map, and only then distinguishes small versus expanded gameplay HUD. This is intentionally conservative: pause/custom states must not accidentally inherit the gameplay circular mask because another state flag is also set.
+The public source mirror shows an existing `bMiniMapSquare` switch that selects radial rather than rectangular edge positioning inside `UpdateIndividualBlip`. The development parameter that enables it is compiled only in non-final builds. This policy helper does not read or write that global and does not install a hook; it only centralizes the required context decision for a future target-build-verified adapter.
 
 ## Layer policy
 
-For small and expanded gameplay HUD only:
+- `MapBackground`: circular mask allowed in gameplay.
+- `Foreground3D`: circular mask allowed in gameplay; verify that GPS route layers are actually children of this masked layer in the target build.
+- `Blip2D`: a targeted child mask is allowed in gameplay, but never mask the whole unmasked root.
+- `UnmaskedRoot`, `HealthStatus`, `Other`: never apply the gameplay circle.
 
-- MapBackground: circular mask enabled.
-- Foreground3D: circular mask enabled (built-in 3D blips, GPS and foreground overlays).
-- Blip2D: circular mask enabled on the targeted 2D blip child only.
-- UnmaskedRoot: never mask the whole root.
-- HealthStatus: never mask this container.
-- Other: unchanged.
+Pause-map, custom-map and hidden contexts never receive the gameplay circle or native circular edge mode.
 
-PauseMap, CustomMap and Hidden contexts receive no gameplay circular mask on any layer.
+## Runtime safety
 
-## Important limitation
-
-This policy is pure C++ and unit-tested. It does not read the game's state, access Scaleform objects or install hooks. The runtime adapter must prove that its state values correspond to the target executable's actual small/expanded/pause/custom map modes before using the policy.
-
-
-## Source-mirror context and runtime guard
-
-The public source mirror shows that the original per-blip update path already contains circular radial edge positioning behind a `bMiniMapSquare` flag. Its round-mode development parameter is compiled only in non-final builds, so the retail ASI cannot rely on that parameter being present. A target-build-specific way to reach the existing circular branch must be found without globally changing pause/custom map behavior.
-
-The same source mirror's `SetMaskOnLayer` routine is shared by gameplay and pause-map setup. The policy therefore gives pause-map, custom-map and hidden states precedence and only authorizes the gameplay circle for the small/expanded gameplay radar. The runtime adapter must populate the state from verified target-build data; the unit-tested booleans are not runtime evidence.
+The adapter must classify context from target-build-verified render state. Do not infer the context from an unverified offset, a generic pause-menu-active flag, or a WebAssembly function index. If state is unknown, preserve the original game behavior.

@@ -28,6 +28,13 @@ namespace gt4sr::radar
             : RadarContext::GameplaySmall;
     }
 
+    bool ShouldEnableNativeCircularBlipEdgeMode(
+        RadarContext context) noexcept
+    {
+        return context == RadarContext::GameplaySmall ||
+            context == RadarContext::GameplayExpanded;
+    }
+
     bool ShouldApplyCircularMask(
         RadarContext context,
         RadarLayer layer) noexcept

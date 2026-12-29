@@ -43,12 +43,16 @@ int main()
     using namespace gt4sr::radar;
 
     const RadarContext small = ClassifyRadarContext(true, false, false, false);
+    Check(ShouldEnableNativeCircularBlipEdgeMode(small),
+        "native circular blip edge mode is enabled for the small gameplay radar");
     Check(small == RadarContext::GameplaySmall,
         "ordinary active radar is classified as small gameplay HUD");
     CheckGameplayMask(small,
         "small gameplay HUD receives circular masks on intended layers");
 
     const RadarContext expanded = ClassifyRadarContext(true, true, false, false);
+    Check(ShouldEnableNativeCircularBlipEdgeMode(expanded),
+        "native circular blip edge mode is enabled for the expanded gameplay radar");
     Check(expanded == RadarContext::GameplayExpanded,
         "expanded gameplay radar is classified separately");
     CheckGameplayMask(expanded,
@@ -59,18 +63,24 @@ int main()
         "pause-map state takes precedence over big-map flag");
     CheckNoGameplayMask(pause,
         "pause map never receives gameplay circular masks");
+    Check(!ShouldEnableNativeCircularBlipEdgeMode(pause),
+        "native circular blip edge mode is disabled for the pause map");
 
     const RadarContext custom = ClassifyRadarContext(true, true, false, true);
     Check(custom == RadarContext::CustomMap,
         "custom-map state takes precedence over big-map flag");
     CheckNoGameplayMask(custom,
         "custom map is left untouched");
+    Check(!ShouldEnableNativeCircularBlipEdgeMode(custom),
+        "native circular blip edge mode is disabled for custom maps");
 
     const RadarContext hidden = ClassifyRadarContext(false, false, false, false);
     Check(hidden == RadarContext::Hidden,
         "non-rendering radar is classified as hidden");
     CheckNoGameplayMask(hidden,
         "hidden radar receives no circular mask");
+    Check(!ShouldEnableNativeCircularBlipEdgeMode(hidden),
+        "native circular blip edge mode is disabled when the radar is hidden");
 
     const RadarContext hiddenPause = ClassifyRadarContext(false, false, true, false);
     Check(hiddenPause == RadarContext::Hidden,

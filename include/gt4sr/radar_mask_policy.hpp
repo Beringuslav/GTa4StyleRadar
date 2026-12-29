@@ -36,4 +36,9 @@ namespace gt4sr::radar
     bool ShouldApplyCircularMask(
         RadarContext context,
         RadarLayer layer) noexcept;
+
+    // Enables the game's existing radial edge-positioning branch only for
+    // gameplay HUD contexts. This does not install a hook or alter game state.
+    bool ShouldEnableNativeCircularBlipEdgeMode(
+        RadarContext context) noexcept;
 }
