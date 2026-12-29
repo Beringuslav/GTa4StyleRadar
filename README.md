@@ -48,7 +48,7 @@ GTA V/
     └── radardisc.png
 ```
 
-The PNG is a separate, high-resolution visual overlay with a transparent background. It does not replace or modify the original `radarmasksm` / `radarmasklg` assets in `graphics.ytd`, and it does not perform map, blip or GPS clipping. If the file is absent, the ASI records the missing asset and must leave the game running safely. The repository does not contain a placeholder image; the actual PNG bytes must be supplied and validated before distribution.
+The PNG is a separate visual ring overlay with a transparent background. It does not replace or modify the user-identified `radarmasksm` / `radarmasklg` mask references in `graphics.ytd`, and it does not perform map, blip or GPS clipping. The circular mask references are the starting point for the map shape; the correct standalone GTA V Legacy mechanism that applies them to the live gameplay radar must still be verified. Do not use a black overlay to hide rectangular radar remnants. If the optional ring file is absent, the ASI records the missing asset and must leave the game running safely. The repository does not contain a placeholder image; the actual PNG bytes must be supplied and validated before distribution.
 
 ## Build
 

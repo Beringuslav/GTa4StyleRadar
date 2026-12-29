@@ -66,18 +66,15 @@ References:
 - https://fivem-minimaps.com/guides/fivem-minimap-scaleform-health-armour
 - https://tomgrobbe.com/fivem/scaleform/
 
-## 3. Original radar masks and the separate ring overlay
+## 3. User-provided circular mask references and the separate ring overlay
 
-The user has confirmed that the target GTA V Legacy installation uses the original textures:
+The user identified `radarmasksm.png` and `radarmasklg.png` as the starting mask references for the small and expanded gameplay radar. The previously identified archive location is `update/update.rpf/x64/textures/graphics.ytd`.
 
-- `radarmasksm.png` — small gameplay radar mask.
-- `radarmasklg.png` — expanded gameplay radar mask.
+The user's description is that the black square/rectangular texture canvas contains a circular map region in the place where the square/rectangular map region would otherwise be; the circle is filled with map imagery. These files are **not documented here as verified, unmodified Rockstar originals**: their exact bytes, provenance and alpha-channel semantics have not been independently inspected in this environment. See [RADAR_MASK_TEXTURES.md](RADAR_MASK_TEXTURES.md).
 
-They are located in `update/update.rpf/x64/textures/graphics.ytd`. Both original textures and the containing dictionary must remain untouched. Do not edit `graphics.ytd`, replace either mask, or ship modified copies.
+The mask references establish the intended circular map shape, but they do not by themselves establish which standalone GTA V Legacy render stage loads or applies them, nor whether blips and GPS use the same clipping path. GTa4StyleRadar must preserve the game's own radar mechanisms and verify the correct mask application point for each supported executable build. Do not substitute a black overlay over a rectangular radar.
 
-The ASI-owned `radardisc/radardisc.png` is a separate visual ring overlay. It may use a higher resolution than Rockstar's original assets and must preserve its transparent background. It does not replace either mask, does not render the map, and does not provide circular clipping of map tiles, blips or GPS.
-
-A texture mask and a visual ring are separate responsibilities. The final result must clip all relevant gameplay-radar content consistently, including engine-managed blips and the GPS route, without leaving rectangular remnants. The exact runtime clipping path must be verified in the target Legacy executable.
+The ASI-owned `radardisc/radardisc.png` is a separate visual ring overlay. It must preserve its transparent background. It does not replace the mask references, render the map, or prove circular clipping of map tiles, blips or GPS.
 
 Cfx/FiveM exposes framework-specific rounded clipping and texture replacement APIs. Those APIs are not automatically available to a single-player external ASI and must not be called unless an equivalent standalone path is independently verified.
 

@@ -1,34 +1,47 @@
-# Original radar mask texture research
+# User-provided circular radar mask references
 
-## User-confirmed original assets
+## Reference inputs
 
-The user has confirmed that the target GTA V Legacy installation uses these original radar mask textures:
+The user identified these mask textures as the starting point for the gameplay radar:
 
-- `radarmasksm.png` — small gameplay HUD radar mask.
-- `radarmasklg.png` — expanded gameplay radar mask.
+- `radarmasksm.png` — small gameplay HUD radar.
+- `radarmasklg.png` — expanded gameplay HUD radar.
 
-Archive location:
+The previously identified archive location is:
 
 `update/update.rpf/x64/textures/graphics.ytd`
 
-These are original game resources. **GTa4StyleRadar must leave both textures and the containing `graphics.ytd` dictionary untouched.** Do not replace them with `radardisc.png`, do not edit the archive, and do not package modified copies.
+The user's visual description is specific: each reference has a black square/rectangular texture canvas, with a circular map region occupying the place where a square or rectangular map region would otherwise be. The circle is filled with map imagery; it is not an empty hole or merely a decorative ring.
+
+**Do not describe these files as verified, unmodified Rockstar originals.** Their exact binary contents, provenance, pixel format and alpha-channel semantics have not been independently inspected in this development environment. The project must use the exact user-provided/target-build files as read-only reference inputs and verify the corresponding installed assets before making build-specific claims.
 
 ## Separate responsibilities
 
-1. `radarmasksm` and `radarmasklg` remain the game's original map-mask resources.
-2. `radardisc.png` is a separate, ASI-owned visual ring overlay. It may have a higher resolution than Rockstar's original assets and must preserve its transparent background.
-3. Runtime circular clipping of map content, blips and GPS is a separate renderer/Scaleform task. Neither the ring texture nor the original map masks alone prove that all rendered elements are clipped to a circle.
+1. The mask textures describe the intended circular map region and are the starting reference for the mask work.
+2. The game's own radar mechanisms must continue to produce and update map imagery, projection, rotation, zoom and contextual behavior.
+3. The correct game rendering stage must apply the mask to the intended gameplay map content. A black texture or a circular-looking image alone does not prove that the engine applies it at the right stage.
+4. Blips, edge indicators, area/radius markers and GPS geometry may follow separate submission paths. Their clipping must be verified independently; do not assume the map texture mask clips every element.
+5. `radardisc.png` is a separate ASI-owned visual ring overlay. It must not be used as a substitute for the map mask or for the game's own clipping behavior.
+
+## Runtime and asset safety
+
+- Do not edit `graphics.ytd` or replace the supplied mask files as part of the ASI implementation.
+- Do not ship modified copies of Rockstar game assets.
+- Do not cover a rectangular radar with a black overlay as a substitute for correct engine-level masking.
+- Preserve the original gameplay radar update paths and apply only a verified, gameplay-only mask behavior.
+- Keep the pause-menu map and its mask completely untouched.
 
 ## Build-specific research rule
 
-Some community references discuss other mask names, including `radarmaskm`, or describe different behavior in Enhanced/FiveM branches. Those references do not override the user's confirmed Legacy assets. If another Legacy build is encountered, inspect its own texture dictionary read-only and record the result; do not mutate any game assets.
+The mask names and their behavior must be checked against each target GTA V Legacy build. A filename or a circular-looking reference image does not establish how a particular build loads, samples or applies the texture. Inspect the target build read-only and record the exact asset identity before approving any runtime interaction. Do not infer standalone behavior from Enhanced or FiveM/Cfx-only implementations.
 
 ## Verification requirements
 
-The eventual ASI must be tested with the original masks untouched:
+The eventual implementation must be validated with the target build's own mask resources and original radar mechanisms:
 
 - small and expanded gameplay radar;
 - map rotation, zoom, GPS route and blips near the perimeter;
+- player/heading indicators, labels, off-screen indicators and area/radius markers;
 - interiors and floor plans;
 - safe-zone and widescreen aspect ratios;
 - vehicles, aircraft and swimming;
