@@ -13,9 +13,9 @@ import re
 from pathlib import Path
 from typing import Dict, List
 
-MINIMAP_BLOCK_RE = re.compile(r"<minimap\\b[^>]*>(.*?)</minimap\\s*>", re.IGNORECASE | re.DOTALL)
-DATA_TAG_RE = re.compile(r"<data\\b([^>]*)/?>", re.IGNORECASE | re.DOTALL)
-ATTRIBUTE_RE = re.compile(r"""([A-Za-z_][A-Za-z0-9_-]*)\\s*=\\s*(?:"([^"]*)"|'([^']*)')""")
+MINIMAP_BLOCK_RE = re.compile(r"<minimap\b[^>]*>(.*?)</minimap\s*>", re.IGNORECASE | re.DOTALL)
+DATA_TAG_RE = re.compile(r"<data\b([^>]*)/?>", re.IGNORECASE | re.DOTALL)
+ATTRIBUTE_RE = re.compile(r"""([A-Za-z_][A-Za-z0-9_-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')""")
 
 SMALL_HUD = {"minimap", "minimap_mask", "minimap_blur"}
 EXPANDED_HUD = {"bigmap", "bigmap_mask", "bigmap_blur"}
