@@ -20,6 +20,8 @@ namespace
         using namespace gt4sr::radar;
         Check(ShouldApplyCircularMask(context, RadarContent::MapContent), label);
         Check(ShouldApplyCircularMask(context, RadarContent::BlipContent), label);
+        Check(ShouldApplyCircularMask(context, RadarContent::GpsContent),
+            "gameplay GPS category is permitted by context policy");
         Check(!ShouldApplyCircularMask(context, RadarContent::StatusContent),
             "status content is never clipped by the radar circle");
         Check(!ShouldApplyCircularMask(context, RadarContent::Other),
@@ -31,6 +33,8 @@ namespace
         using namespace gt4sr::radar;
         Check(!ShouldApplyCircularMask(context, RadarContent::MapContent), label);
         Check(!ShouldApplyCircularMask(context, RadarContent::BlipContent), label);
+        Check(!ShouldApplyCircularMask(context, RadarContent::GpsContent),
+            "pause, custom, and hidden GPS content is never clipped");
     }
 }
 

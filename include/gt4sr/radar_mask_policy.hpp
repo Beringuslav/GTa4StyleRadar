@@ -15,6 +15,7 @@ namespace gt4sr::radar
     {
         MapContent,
         BlipContent,
+        GpsContent,
         StatusContent,
         Other
     };
@@ -28,9 +29,9 @@ namespace gt4sr::radar
         bool isPauseMap,
         bool isCustomMap) noexcept;
 
-    // This policy is intentionally abstract: it does not assume that map,
-    // blips, and GPS share a renderer layer. The runtime adapter must prove
-    // ownership and clipping coverage before acting on these categories.
+    // This policy is intentionally abstract: map, blips, and GPS have
+    // separate content categories and are not assumed to share a renderer
+    // layer. The runtime adapter must prove ownership and clipping coverage.
     bool ShouldApplyCircularMask(
         RadarContext context,
         RadarContent content) noexcept;

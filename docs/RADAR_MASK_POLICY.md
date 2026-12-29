@@ -17,10 +17,11 @@ These are policy inputs, not claims about the target executable's internal state
 
 - `MapContent`: may receive gameplay circular clipping only after the target adapter proves the clip affects the intended map pixels and no out-of-scope map.
 - `BlipContent`: may receive gameplay circular clipping only after the target adapter proves that all required game-managed blips and edge indicators are covered.
+- `GpsContent`: may receive gameplay circular clipping only after its own target-build route submission path and full route geometry are independently verified. It is not assumed to share the map or blip clip.
 - `StatusContent`: do not clip; the ring and status visuals are handled separately.
 - `Other`: preserve original behavior.
 
-The model intentionally does not assume that map, blips, and GPS share a single render layer. GPS must be verified independently.
+The model intentionally does not assume that map, blips, and GPS share a single render layer. Each category receives the same gameplay-only context gate, but each requires independent proof of clipping coverage.
 
 ## Runtime safety
 

@@ -39,6 +39,7 @@ namespace gt4sr::radar
         }
 
         return content == RadarContent::MapContent ||
-            content == RadarContent::BlipContent;
+            content == RadarContent::BlipContent ||
+            content == RadarContent::GpsContent;
     }
 }
