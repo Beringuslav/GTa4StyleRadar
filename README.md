@@ -12,6 +12,8 @@ The circular perimeter is intended to contain three equally sized 120-degree liv
 
 The radar must retain the game's original map, blips, markers, GPS routes, rotation, zoom, perspective, interior floor plans, and vehicle/flight/swimming behavior. The three status segments must reflect actual in-game values, not decorative approximations.
 
+**Strict scope:** modify only the gameplay HUD radar/minimap. Maps shown inside the pause menu (including the map tab beside graphics settings and other pause-menu sections) are explicitly out of scope and must remain untouched. See [HUD_RADAR_SCOPE.md](docs/HUD_RADAR_SCOPE.md).
+
 ## Status
 
 The repository is at the research and integration-preparation stage. The x64 ASI bootstrap builds successfully and includes a pure ring-geometry module for three equal 120-degree segments, with automated tests for segment layout and value normalization. A read-only inspector is also available for ActionScript exported from the target build's minimap.gfx. Neither component is connected to the game's runtime yet: no radar replacement, game-state hook, rendering hook, or in-game compatibility is implemented.

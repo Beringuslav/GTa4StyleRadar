@@ -6,6 +6,12 @@ The current native module is a bootstrap-only x64 ASI. It does not install game 
 
 The radar research indicates that the eventual mod may need both build-matched game assets and a native ASI helper. Do not force an ASI-only design if the original renderer and Scaleform movie can be preserved more safely through asset adaptation.
 
+## Strict HUD-only scope
+
+The project changes only the radar/minimap displayed in the gameplay HUD. The map presented inside the pause menu (including the map tab alongside graphics settings and other pause-menu sections) is explicitly excluded. Do not patch, replace, hook, or otherwise alter the pause-menu map movie, its assets, layout, blips, or behavior. Research involving minimap_main_map.gfx is historical/contextual only and is not an implementation target for this project. The small HUD radar—and its expanded gameplay-HUD state where applicable—must be traced independently.
+
+See [HUD_RADAR_SCOPE.md](HUD_RADAR_SCOPE.md).
+
 ## Required separation
 
 1. **Game-state acquisition** — obtain health, armor, protagonist identity, and special-ability state through verified interfaces or preserve the game's own live Scaleform value updates.

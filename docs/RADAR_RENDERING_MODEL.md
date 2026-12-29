@@ -157,33 +157,19 @@ The symbol IDs differ from the build-3889 extraction. Therefore, IDs must never 
 
 Most importantly, this evidence does not establish that `minimap_main_map.gfx` owns the live gameplay HUD blips. The movie may serve a map/overlay context distinct from the small live radar. Public guides describe gameplay blips and GPS as engine-rendered, while the Scaleform movie handles surrounding UI. Until the target build's movie invocation and timeline are verified, `blipLayer` / `blipContainer` remain an investigation lead—not an approved runtime hook point.
 
-The next safe verification is to establish which Scaleform movie is active for (a) the small HUD radar, (b) expanded radar, and (c) pause map, then compare their timeline instances and the engine's blip submission path. Do not add a frame-script clamp to `blipContainer` based on symbol names alone.
+The next safe verification is limited to the small HUD radar and any expanded gameplay-HUD radar state. Pause-menu maps are explicitly excluded from the project and must not be inspected for patch targets or modified. Do not add a frame-script clamp to `blipContainer` based on symbol names alone.
 
 Source extraction: https://github.com/TomasA7x/GTA-5-Old-Gen-Repository/tree/main/Documentation/Scaleforms/Scaleform%20Minimap/minimap_main_map.gfx
 
-## 3B. Build 3889: separate minimap-main-map blip containers
+## 3B. minimap_main_map.gfx is not an implementation target
 
-The build-3889 public decompile exposes a second movie, `minimap_main_map.gfx`, separate from `minimap.gfx`. Its symbol table names distinct timeline symbols:
+The public build-3889 extraction contains a separate minimap_main_map.gfx movie with symbols named blipLayer, blipContainer, mapMaskSquarePause, mapMaskSquareBig, and mapMaskSquare. Earlier research considered these symbols as a possible route for investigating blip clipping.
 
-- `blipLayer` (symbol 46)
-- `blipContainer` (symbol 47)
-- `mapMaskSquarePause` (symbol 49)
-- `mapMaskSquareBig` (symbol 50)
-- `mapMaskSquare` (symbol 51)
+**Scope decision:** this movie is not a target for modification in GTa4StyleRadar because the associated main-map/pause-menu presentation is outside the project. Do not patch its ActionScript, timeline, masks, containers, or runtime behavior. Do not use blipLayer or blipContainer as a presumed hook for the small gameplay HUD radar.
 
-Its root ActionScript class is `MINIMAP_MAIN_MAP`. The class registers the map and roads layers and toggles map components, but the decompiled class does not contain a blip world-to-screen transform or a blip perimeter clamp. This is a more precise lead than treating all minimap behavior as one `MINIMAP` class.
+The symbol inventory remains documented only as background evidence explaining why earlier research must not be conflated with the live HUD radar. The next implementation research must identify the gameplay HUD radar's own engine-side blip projection/clipping path and the existing minimap.gfx presentation path, without touching pause-menu map resources.
 
-The names suggest that the main-map movie has dedicated blip-layer/container objects alongside square mask symbols. This makes the runtime contents and parent/mask relationships of `blipLayer`, `blipContainer`, and the square masks the next specific items to inspect. A Scaleform-side post-update radial clamp over the correct container is a possible route, but it is **not yet proven**: the decompile does not establish the timeline parent hierarchy, coordinate origin, or whether the engine overwrites clip positions after Scaleform frame scripts run.
-
-Do not implement an `onEnterFrame` clamp until the target build confirms:
-1. which container actually owns the live built-in blip clips;
-2. whether player arrow, edge pointers, waypoint, GPS route, and radius markers share that container or use separate paths;
-3. the container's local center and effective radius under normal, expanded, interior, safe-zone, and aspect-ratio layouts;
-4. the order in which the game updates clip positions relative to Scaleform frame advancement.
-
-If confirmed, the existing radial projection helper can be evaluated against the actual container-local coordinates. This would preserve the game's world-to-radar transform and adjust only the final perimeter behavior. It remains a candidate, not an implemented fix.
-
-Structural reference: https://github.com/floppystudiodev/GTAV-Scaleforms-Decompiled/tree/main/minimap_main_map.gfx
+Structural reference (background only; not an implementation target): https://github.com/floppystudiodev/GTAV-Scaleforms-Decompiled/tree/main/minimap_main_map.gfx
 
 ## 4. Layout and aspect ratio
 
