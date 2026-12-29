@@ -180,6 +180,129 @@ int main()
         std::numeric_limits<double>::quiet_NaN(), 0.02, rejectedPlan),
         "render plan rejects non-finite separator width");
 
+    // Animated radial fill geometry: empty/full values, stable segment bounds,
+    // deterministic animation inputs, and finite triangle-list output.
+    std::vector<RingVertex> waveVertices;
+    Check(BuildRingWaveFillTriangleVertices(
+        band, health, 0.0, 1.0, 0.0, 8, waveVertices),
+        "zero wave fill is accepted");
+    Check(waveVertices.empty(),
+        "zero meter produces no wave-fill triangles");
+
+    Check(BuildRingWaveFillTriangleVertices(
+        band, health, 0.5, 1.0, 0.0, 8, waveVertices),
+        "half-full animated ring fill is generated");
+    Check(waveVertices.size() == 8u * 6u,
+        "wave mesh emits six vertices for each radial subdivision");
+
+    const std::vector<RingVertex> firstWave = waveVertices;
+    Check(BuildRingWaveFillTriangleVertices(
+        band, health, 0.5, 2.0, 0.0, 8, waveVertices),
+        "wave mesh can be regenerated at a later animation time");
+    Check(waveVertices.size() == firstWave.size(),
+        "wave mesh vertex count remains stable over time");
+    bool timeChangedGeometry = false;
+    for (std::size_t index = 0; index < waveVertices.size(); ++index)
+    {
+        if (!NearlyEqual(waveVertices[index].x, firstWave[index].x) ||
+            !NearlyEqual(waveVertices[index].y, firstWave[index].y))
+        {
+            timeChangedGeometry = true;
+            break;
+        }
+    }
+    Check(timeChangedGeometry,
+        "elapsed time changes the animated wave geometry");
+
+    Check(BuildRingWaveFillTriangleVertices(
+        band, health, 0.5, 1.0, 1.1, 8, waveVertices),
+        "independent phase offset is accepted");
+    bool phaseChangedGeometry = false;
+    for (std::size_t index = 0; index < waveVertices.size(); ++index)
+    {
+        if (!NearlyEqual(waveVertices[index].x, firstWave[index].x) ||
+            !NearlyEqual(waveVertices[index].y, firstWave[index].y))
+        {
+            phaseChangedGeometry = true;
+            break;
+        }
+    }
+    Check(phaseChangedGeometry,
+        "phase offset changes the wave geometry independently");
+
+    Check(BuildRingWaveFillTriangleVertices(
+        band, armor, 0.35, 1.25, 0.4, 6, waveVertices),
+        "wave fill is generated for a non-zero segment start");
+    Check(waveVertices.size() == 6u * 6u,
+        "custom radial subdivision count controls mesh size");
+
+    bool allWaveVerticesFinite = true;
+    bool allWaveVerticesInsideBand = true;
+    for (const RingVertex& vertex : waveVertices)
+    {
+        const double radius = std::sqrt(
+            vertex.x * vertex.x + vertex.y * vertex.y);
+        if (!std::isfinite(vertex.x) || !std::isfinite(vertex.y))
+        {
+            allWaveVerticesFinite = false;
+        }
+        if (radius < band.innerRadius - 0.000001 ||
+            radius > band.outerRadius + 0.000001)
+        {
+            allWaveVerticesInsideBand = false;
+        }
+    }
+    Check(allWaveVerticesFinite,
+        "wave mesh contains only finite vertex coordinates");
+    Check(allWaveVerticesInsideBand,
+        "wave mesh remains inside the ring band's radial bounds");
+
+    Check(BuildRingWaveFillTriangleVertices(
+        band, health, 1.0, 1.0, 0.0, 8, waveVertices),
+        "full meter wave fill is generated");
+    Check(waveVertices.size() == 8u * 6u,
+        "full meter retains a complete triangle-list mesh");
+
+    Check(BuildRingWaveFillTriangleVertices(
+        band, health, 1.5, 1.0, 0.0, 8, waveVertices),
+        "over-range normalized wave value is safely clamped");
+    const std::vector<RingVertex> clampedFullWave = waveVertices;
+    Check(BuildRingWaveFillTriangleVertices(
+        band, health, 1.0, 1.0, 0.0, 8, waveVertices),
+        "exact full wave value is accepted");
+    bool clampedMatchesFull = clampedFullWave.size() == waveVertices.size();
+    for (std::size_t index = 0;
+        clampedMatchesFull && index < waveVertices.size(); ++index)
+    {
+        clampedMatchesFull =
+            NearlyEqual(clampedFullWave[index].x, waveVertices[index].x) &&
+            NearlyEqual(clampedFullWave[index].y, waveVertices[index].y);
+    }
+    Check(clampedMatchesFull,
+        "over-range wave value produces the same mesh as a full meter");
+
+    Check(!BuildRingWaveFillTriangleVertices(
+        band, health, std::numeric_limits<double>::quiet_NaN(),
+        1.0, 0.0, 8, waveVertices),
+        "wave fill rejects a NaN meter value");
+    Check(!BuildRingWaveFillTriangleVertices(
+        band, health, 0.5,
+        std::numeric_limits<double>::infinity(), 0.0, 8, waveVertices),
+        "wave fill rejects a non-finite animation time");
+    Check(!BuildRingWaveFillTriangleVertices(
+        band, health, 0.5, 1.0,
+        std::numeric_limits<double>::quiet_NaN(), 8, waveVertices),
+        "wave fill rejects a non-finite phase offset");
+    Check(!BuildRingWaveFillTriangleVertices(
+        band, health, 0.5, 1.0, 0.0, 0, waveVertices),
+        "wave fill rejects zero radial subdivisions");
+    Check(!BuildRingWaveFillTriangleVertices(
+        band, ArcRange{ 350.0, 20.0 }, 0.5, 1.0, 0.0, 8, waveVertices),
+        "wave fill rejects a segment that crosses the full-circle boundary");
+    Check(!BuildRingWaveFillTriangleVertices(
+        band, ArcRange{ 0.0, 121.0 }, 0.5, 1.0, 0.0, 8, waveVertices),
+        "wave fill rejects a segment wider than the project's 120-degree segment");
+
     if (failures != 0)
     {
         std::cerr << failures << " ring geometry test(s) failed.\n";
