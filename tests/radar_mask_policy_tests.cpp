@@ -74,10 +74,10 @@ int main()
 
     if (failures != 0)
     {
-        std::cerr << failures << " radar mask policy test(s) failed.\\n";
+        std::cerr << failures << " radar mask policy test(s) failed.\n";
         return 1;
     }
 
-    std::cout << "All radar mask policy tests passed.\\n";
+    std::cout << "All radar mask policy tests passed.\n";
     return 0;
 }

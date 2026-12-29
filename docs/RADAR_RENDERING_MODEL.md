@@ -1,6 +1,6 @@
-# GTA V radar rendering model — research findings
+# GTA V radar rendering model — research boundaries
 
-Research status: public-source findings, not yet verified against the user's installed GTA V Legacy build.
+Research status: public API and Scaleform references only; not verified against the user's installed GTA V Legacy executable.
 
 ## 0. Strict frontend.xml scope boundary
 
@@ -18,24 +18,24 @@ The `<PauseMenu>` section and all other frontend components are also out of scop
 
 The read-only inventory tool `tools/inspect_frontend_minimap.py` reports these entries separately. Its test fixture includes the user's supplied values for the gameplay radar, expanded radar, and pause map, and verifies that `pausemap` / `pausemap_mask` remain classified as out of scope. This is a scope guard, not an XML patcher.
 
-## 1. The radar is not one monolithic HUD widget
+## 1. Separate map rendering and HUD presentation
 
-The strongest current technical lead is a separation between the game-rendered map layer and the minimap Scaleform layer.
+Public minimap documentation describes the game-rendered map content and the Scaleform HUD presentation as distinct responsibilities.
 
-### Game-rendered map layer
+### Game-rendered map content
 
-Public minimap research identifies the game renderer as responsible for map tiles, roads, sea and terrain, player arrow, blips and markers, GPS route line, and interior floor-plan presentation.
+Public minimap research identifies map tiles, roads, sea and terrain, player arrow, blips and markers, GPS route line, and interior floor-plan presentation as game-rendered radar content.
 
-This is the layer we must preserve. Replacing it with a separately drawn map would risk losing original behavior and is not an acceptable shortcut.
+This is the content GTa4StyleRadar must preserve. Replacing it with a separately drawn map would risk losing original behavior and is not an acceptable shortcut.
 
-### Minimap Scaleform layer
+### Minimap Scaleform presentation
 
-The minimap Scaleform movie (minimap.gfx) is reported to own UI elements around the map, including health, armor and special-ability bars; satnav turn arrow and distance panel; underwater air meter; and aircraft yoke and stall warning.
+The minimap Scaleform movie (`minimap.gfx`) is reported to own UI elements around the map, including health, armor and special-ability bars; satnav turn arrow and distance panel; underwater air meter; and aircraft yoke and stall warning.
 
 The commonly documented archive location is:
-update/update.rpf/x64/patch/data/cdimages/scaleform_minimap.rpf/minimap.gfx
+`update/update.rpf/x64/patch/data/cdimages/scaleform_minimap.rpf/minimap.gfx`
 
-The exact archive path and contents must be checked against each target Legacy build before modifying or packaging assets.
+The exact archive path and contents must be checked against each target Legacy build before any runtime interaction.
 
 Reference: https://fivem-minimaps.com/guides/fivem-minimap-scaleform-health-armour
 
@@ -43,7 +43,7 @@ Reference: https://fivem-minimaps.com/guides/fivem-minimap-scaleform-health-armo
 
 The original `minimap.gfx` remains part of the game and must not be edited, patched, replaced or redistributed in modified form by GTa4StyleRadar.
 
-Public research identifies the original movie methods and live update path for health, armor, ability, satnav, air meter and aircraft indicators. This is useful for understanding which original UI elements the ASI may eventually need to suppress or supplement. It does **not** authorize editing the movie or replacing its methods.
+Public research identifies original movie methods and live update paths for health, armor, ability, satnav, air meter and aircraft indicators. This is useful for understanding which original UI elements the ASI may eventually need to suppress or supplement. It does **not** authorize editing the movie or replacing its methods.
 
 The intended integration is runtime-only:
 
@@ -52,13 +52,9 @@ The intended integration is runtime-only:
 - Suppress only those specific gameplay-HUD elements through a target-build-verified runtime mechanism.
 - Leave satnav, distance, air meter, aircraft indicators, unrelated UI, and pause-menu content unchanged.
 - Add the three live ring segments as a separate ASI-owned overlay, driven by verified game values and colours.
-- Do not use the golf layout (type 3) as a shortcut; it removes normal bars and may disturb satnav.
+- Do not use the golf layout as a shortcut; it removes normal bars and may disturb satnav.
 
 The public sample class and method catalogs are structural research only. Their exact signatures and behavior must be checked against the installed GTA V Legacy build before any runtime interaction. The ASI must not call an unverified Scaleform method or assume a method signature from another build.
-
-### Extracted Scaleform class structure
-
-A public GTA V Scaleform extraction contains the ActionScript 2 class `com.rockstargames.gtav.minimap.MINIMAP` and confirms the existence of health, armor, ability, air and satnav presentation paths. In that sample, `SETUP_HEALTH_ARMOUR` selects small/big/golf clips, resolves child clips, applies presentation colours and reattaches satnav. The golf layout is not a solution for this project.
 
 ### Live meter methods in the minimap movie
 
@@ -87,19 +83,27 @@ Cfx/FiveM exposes framework-specific rounded clipping and texture replacement AP
 
 See [RADAR_MASK_TEXTURES.md](RADAR_MASK_TEXTURES.md), [RADARDISC_ASSET_CONTRACT.md](RADARDISC_ASSET_CONTRACT.md), and [LEGACY_RADAR_RUNTIME_HOOK_RESEARCH.md](LEGACY_RADAR_RUNTIME_HOOK_RESEARCH.md).
 
-## 3A. Blip perimeter and GPS route are distinct runtime paths
+## 3A. Blip perimeter and GPS route must be verified independently
 
 A circular map mask changes which map pixels are visible; it does not, by itself, prove that all blip sprites, edge indicators, area/radius blips or GPS route geometry are clipped.
 
-The current public research identifies a render-thread GPS path named `CMiniMap_RenderThread::RenderNavPath`, called from the ActionScript update path. It must be tracked separately from mask creation. The same public WebAssembly call graph shows mask setup being used from both gameplay and pause-menu setup, so a generic hook on the shared mask routine must not blindly impose a circle.
+The target-build research must independently establish:
+
+- which renderer path submits ordinary and off-screen blips;
+- whether player/heading indicators, labels, and area/radius shapes use the same clipping boundary;
+- how GPS route geometry is generated and submitted;
+- whether the GPS route is covered by the same verified circular clip as map pixels and blips;
+- how the relevant gameplay-HUD state is distinguished from the pause-menu map.
+
+Do not infer internal function names, layer ownership, call graphs, or state fields from unverified source mirrors or generated game translations. Do not hook a generic mask or rendering routine unless its target-build call sites prove that the change is limited to the gameplay HUD.
 
 The runtime implementation must:
 - apply the gameplay circle only after a target-build-verified gameplay-HUD state check;
-- preserve original mask behavior for pause maps, custom maps and non-gameplay contexts;
-- prove whether the GPS route is inside the foreground mask; if not, clip the ordered route polyline before its Scaleform submission;
+- preserve original behavior for pause maps, custom maps and non-gameplay contexts;
 - preserve original blip registration, filtering, priority, sprite, colour, alpha/fade, scale, mission semantics and projection;
 - use radial point clamping only as a verified fallback for icons not covered by the mask, with full sprite bounds kept inside the circle;
-- clip full area/radius shapes, not only their center points.
+- clip full area/radius shapes, not only their center points;
+- preserve disconnected GPS route portions as separate paths and preserve route metadata.
 
 The pure `CircularClipGeometry` and `RadarMaskPolicy` modules are tested but are not connected to the game's renderer.
 
@@ -110,4 +114,3 @@ The frontend layout contains distinct entries for the small gameplay radar, expa
 The small HUD radar is the primary target. The expanded gameplay radar is a separate state that must be preserved and tested; whether it receives a circular mask or remains rectangular must follow the agreed gameplay design and not be inferred from the pause map.
 
 The pause-menu map is explicitly excluded from this project. Its map, mask, layout and menu behavior must remain unchanged.
-
