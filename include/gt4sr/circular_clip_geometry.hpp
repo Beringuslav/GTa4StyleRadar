@@ -1,5 +1,7 @@
 #pragma once
 
+#include <vector>
+
 namespace gt4sr::radar
 {
     struct Point2D
@@ -14,11 +16,22 @@ namespace gt4sr::radar
         Point2D end;
     };
 
+    using Polyline2D = std::vector<Point2D>;
+    using PolylineCollection2D = std::vector<Polyline2D>;
+
     // Coordinates use a circle-centered normalized space. A point already
     // inside radius is unchanged; an outside point is projected radially
     // onto the perimeter. The caller must apply the game's verified
     // world-to-radar transform before using this helper.
     Point2D ClampBlipToCircle(Point2D point, double radius) noexcept;
+
+    // Keeps the entire icon inside the circle by reserving iconExtent from
+    // the outer radius. iconExtent is a conservative radial bound for the
+    // rendered glyph in the same normalized coordinate space.
+    Point2D ClampBlipToCircleWithExtent(
+        Point2D point,
+        double radius,
+        double iconExtent) noexcept;
 
     // Converts a rectangular normalized radar coordinate into a circular
     // viewport coordinate while preserving its direction from the center.
@@ -32,4 +45,13 @@ namespace gt4sr::radar
         Segment2D segment,
         double radius,
         Segment2D& clipped) noexcept;
+
+    // Clips an ordered polyline into one or more continuous visible runs.
+    // Disconnected runs remain separate so callers can issue a new moveTo
+    // rather than accidentally drawing a chord across an outside region.
+    // Input points must already be transformed into radar-centered space.
+    bool ClipPolylineToCircle(
+        const Polyline2D& points,
+        double radius,
+        PolylineCollection2D& clippedPolylines);
 }

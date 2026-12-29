@@ -40,7 +40,7 @@ The mirrored source contains both circular and square edge-distance handling, wi
 
 The mirrored implementation receives an ordered route-point array and sends a series of `moveTo` / `lineTo` operations to a Scaleform GPS layer. It also has separate pause-map/custom-map handling and different route-width behavior.
 
-This indicates a separate, concrete GPS integration point: a target-build hook can potentially process each consecutive route segment after the game's existing coordinate offsets have been applied and before the route is submitted to Scaleform. The ASI's segment-circle clipping helper is intended for this geometry stage. The hook must preserve route order, colour, alpha, width, route slot, special player-trail points and all original pause-map behavior. Do not assume every point is an ordinary route vertex.
+This indicates a separate, concrete GPS integration point: a target-build hook can potentially process each consecutive route segment after the game's existing coordinate offsets have been applied and before the route is submitted to Scaleform. The ASI's segment/polyline clipping helpers are intended for this geometry stage. The hook must preserve route order, colour, alpha, width, route slot, special player-trail points and all original pause-map behavior. Do not assume every point is an ordinary route vertex.
 
 ### Mask and render-state path
 
@@ -51,6 +51,17 @@ The project rule remains: no modification, replacement or patching of `minimap.g
 Research source:
 - https://github.com/TheeBabyGoat/GameSource/blob/0742398c38d94cbc2c200648145519a833c4a616/source/frontend/MiniMapRenderThread.h
 - https://github.com/TheeBabyGoat/GameSource/blob/0742398c38d94cbc2c200648145519a833c4a616/source/frontend/MiniMapRenderThread.cpp
+
+## Independent FusionFix confirmation of the blip update function family
+
+A separate public FusionFix source file for GTA V references `CMiniMap_RenderThread::UpdateIndividualBlip` and contains a build-specific pattern used for a heading/precision adjustment inside that code path. It also references the area-blip and heading-indicator routines.
+
+This is useful independent evidence that the blip update function family is present in a maintained GTA V modding target and can be located with pattern scanning. However, the published pattern is a mid-function code location used for a different correction; it is **not** a verified function-entry hook or a ready-made radial-clipping hook. Do not copy it as the GTa4StyleRadar hook signature or assume it matches every Legacy executable build.
+
+The inspected FusionFix file does not establish a GPS `RenderNavPath` hook. The GPS route path therefore remains a separate target-build identification task.
+
+Source:
+- https://github.com/ThirteenAG/WidescreenFixesPack/blob/8444289954f4adccb04a575ff9a14143f31a6993/source/GTAV.FusionFix/Minimap.ixx
 
 ## A separate Legacy ASI hook example — and why it is not our solution
 
@@ -97,8 +108,9 @@ The external `radardisc.png` is a separate, ASI-owned visual ring asset. It may 
 ## Current implementation status
 
 - Radial blip point projection: pure geometry helper implemented and unit-tested; no runtime connection.
-- GPS segment-to-circle clipping: pure geometry helper implemented and unit-tested; no runtime connection.
-- Target-build blip update hook: candidate function family identified from a public source mirror; exact target signature/ABI/state guard not yet verified.
+- Icon-safe radial clamping: geometry helper implemented and unit-tested; no runtime connection.
+- GPS segment and continuous-polyline clipping: geometry helpers implemented and unit-tested; no runtime connection.
+- Target-build blip update hook: candidate function family identified from a public source mirror and independently referenced by FusionFix; exact target signature/ABI/state guard not yet verified.
 - Target-build GPS route hook: candidate function family identified from a public source mirror; exact target signature/ABI/state guard not yet verified.
 - Gameplay-HUD-only boundary: not yet proven in the target executable.
 - Pause-map non-interference: mandatory acceptance condition; not runtime-verified.

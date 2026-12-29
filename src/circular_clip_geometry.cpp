@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace gt4sr::radar
 {
@@ -21,6 +22,26 @@ namespace gt4sr::radar
 
         const double scale = radius / distance;
         return { point.x * scale, point.y * scale };
+    }
+
+    Point2D ClampBlipToCircleWithExtent(
+        Point2D point,
+        double radius,
+        double iconExtent) noexcept
+    {
+        if (!std::isfinite(iconExtent) || iconExtent < 0.0 ||
+            !std::isfinite(radius) || radius <= 0.0)
+        {
+            return { 0.0, 0.0 };
+        }
+
+        const double safeRadius = radius - iconExtent;
+        if (safeRadius <= 0.0)
+        {
+            return { 0.0, 0.0 };
+        }
+
+        return ClampBlipToCircle(point, safeRadius);
     }
 
     Point2D ClampBlipToCircularViewport(Point2D point) noexcept
@@ -84,5 +105,73 @@ namespace gt4sr::radar
             { p.x + dx * tEnd, p.y + dy * tEnd }
         };
         return true;
+    }
+
+    bool ClipPolylineToCircle(
+        const Polyline2D& points,
+        double radius,
+        PolylineCollection2D& clippedPolylines)
+    {
+        clippedPolylines.clear();
+        if (points.size() < 2 || !std::isfinite(radius) || radius <= 0.0)
+        {
+            return false;
+        }
+
+        constexpr double joinTolerance = 1e-10;
+        Polyline2D current;
+
+        const auto samePoint = [](Point2D a, Point2D b) noexcept
+        {
+            return std::hypot(a.x - b.x, a.y - b.y) <= joinTolerance;
+        };
+
+        const auto flush = [&]()
+        {
+            if (current.size() >= 2)
+            {
+                clippedPolylines.push_back(std::move(current));
+            }
+            current.clear();
+        };
+
+        for (std::size_t i = 1; i < points.size(); ++i)
+        {
+            Segment2D segment{};
+            if (!ClipSegmentToCircle(
+                { points[i - 1], points[i] }, radius, segment))
+            {
+                flush();
+                continue;
+            }
+
+            // A tangent is a single contact point, not a drawable route run.
+            if (samePoint(segment.start, segment.end))
+            {
+                flush();
+                continue;
+            }
+
+            if (current.empty())
+            {
+                current.push_back(segment.start);
+                current.push_back(segment.end);
+                continue;
+            }
+
+            if (!samePoint(current.back(), segment.start))
+            {
+                flush();
+                current.push_back(segment.start);
+            }
+
+            if (!samePoint(current.back(), segment.end))
+            {
+                current.push_back(segment.end);
+            }
+        }
+
+        flush();
+        return !clippedPolylines.empty();
     }
 }

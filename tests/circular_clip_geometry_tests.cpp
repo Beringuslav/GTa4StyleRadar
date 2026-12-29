@@ -46,6 +46,22 @@ int main()
     Check(Near(horizontal.x, 0.75) && Near(horizontal.y, 0.0),
         "outside horizontal blip clamps to configured radius");
 
+    const Point2D iconInside = ClampBlipToCircleWithExtent({0.7, 0.0}, 1.0, 0.2);
+    Check(Near(iconInside.x, 0.7) && Near(iconInside.y, 0.0),
+        "icon center stays unchanged when its full extent fits inside the circle");
+
+    const Point2D iconClamped = ClampBlipToCircleWithExtent({1.0, 0.0}, 1.0, 0.2);
+    Check(Near(iconClamped.x, 0.8) && Near(iconClamped.y, 0.0),
+        "icon center is clamped to radius minus its rendered extent");
+
+    const Point2D iconTooLarge = ClampBlipToCircleWithExtent({0.5, 0.0}, 1.0, 1.0);
+    Check(Near(iconTooLarge.x, 0.0) && Near(iconTooLarge.y, 0.0),
+        "icon extent equal to radius safely collapses to center");
+
+    const Point2D invalidExtent = ClampBlipToCircleWithExtent({0.5, 0.0}, 1.0, -0.1);
+    Check(Near(invalidExtent.x, 0.0) && Near(invalidExtent.y, 0.0),
+        "negative icon extent fails safely to center");
+
     const Point2D invalid = ClampBlipToCircularViewport({
         std::numeric_limits<double>::quiet_NaN(), 1.0});
     Check(Near(invalid.x, 0.0) && Near(invalid.y, 0.0),
@@ -90,6 +106,38 @@ int main()
         {std::numeric_limits<double>::quiet_NaN(), 0.0}, {0.0, 0.0}},
         1.0, clipped),
         "non-finite segment input is rejected");
+
+    PolylineCollection2D clippedRuns;
+    Check(ClipPolylineToCircle(
+        {{-2.0, 0.0}, {0.0, 0.0}, {2.0, 0.0}}, 1.0, clippedRuns),
+        "crossing route polyline produces a visible run");
+    Check(clippedRuns.size() == 1 && clippedRuns[0].size() == 3,
+        "continuous route stays one run with its inside vertex");
+    if (clippedRuns.size() == 1 && clippedRuns[0].size() == 3)
+    {
+        Check(Near(clippedRuns[0][0].x, -1.0) &&
+              Near(clippedRuns[0][1].x, 0.0) &&
+              Near(clippedRuns[0][2].x, 1.0),
+            "polyline run preserves order and clips both ends");
+    }
+
+    Check(ClipPolylineToCircle(
+        {{-2.0, 0.0}, {0.0, 0.0}, {2.0, 0.0},
+         {2.0, 2.0}, {0.0, 0.0}, {-2.0, 0.0}},
+        1.0, clippedRuns),
+        "route with separated visible portions is accepted");
+    Check(clippedRuns.size() == 2,
+        "outside gap becomes two independent moveTo runs");
+
+    Check(!ClipPolylineToCircle(
+        {{2.0, 2.0}, {3.0, 3.0}, {4.0, 4.0}}, 1.0, clippedRuns),
+        "polyline fully outside circle is rejected");
+    Check(clippedRuns.empty(),
+        "fully outside route leaves no stale clipped runs");
+
+    Check(!ClipPolylineToCircle(
+        {{0.0, 0.0}}, 1.0, clippedRuns),
+        "single point is not treated as a route segment");
 
     if (failures != 0)
     {
