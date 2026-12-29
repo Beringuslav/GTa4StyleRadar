@@ -59,7 +59,10 @@ namespace
 
     bool IsExecutableProtection(DWORD protection) noexcept
     {
-        if ((protection & PAGE_GUARD) != 0) return false;
+        if ((protection & PAGE_GUARD) != 0)
+        {
+            return false;
+        }
         const DWORD baseProtection = protection & 0xFF;
         return baseProtection == PAGE_EXECUTE_READ ||
             baseProtection == PAGE_EXECUTE_READWRITE ||

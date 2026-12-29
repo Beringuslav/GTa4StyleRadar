@@ -32,6 +32,13 @@ For each future radar hook, record:
 
 A unique byte match alone is not proof of function purpose, ABI, or safe hook placement.
 
+## Microsoft API references
+
+- [PE format — section flags](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format): defines `IMAGE_SCN_MEM_EXECUTE` (`0x20000000`) in the PE section `Characteristics` field.
+- [IMAGE_SECTION_HEADER](https://learn.microsoft.com/en-us/windows/desktop/api/winnt/ns-winnt-image_section_header): documents the section-header layout and characteristics.
+- [VirtualQuery](https://learn.microsoft.com/en-us/windows/desktop/api/memoryapi/nf-memoryapi-virtualquery): reports the state, protection, and size of a contiguous region of pages.
+- [Memory protection constants](https://learn.microsoft.com/en-us/windows/win32/memory/memory-protection-constants): defines readable and executable page-protection values.
+
 ## Current status
 
 The generic scanner can inspect the loaded main executable's .text section and has unit tests for exact, wildcard, missing, duplicate and malformed signatures. It is not yet invoked by runtime initialization, and no game-specific pattern is installed or used to patch code. Runtime hook installation remains disabled until target-build signatures and state guards are independently verified.

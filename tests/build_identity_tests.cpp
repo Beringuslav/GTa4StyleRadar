@@ -168,6 +168,8 @@ int main()
         "current test process text section is readable");
     Check(section.data != nullptr && section.size != 0,
         "current process text section view is populated");
+    Check(section.IsExecutable(),
+        "current process text section has executable PE characteristics");
 
     if (failures != 0)
     {
