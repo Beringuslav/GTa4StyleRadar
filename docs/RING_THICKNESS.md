@@ -20,7 +20,13 @@ Angles are measured clockwise from the top of the ring (12 o'clock). The three e
 
 Each segment spans exactly 120 degrees. Their endpoints touch with no gaps or overlaps, and together they cover the full 360-degree ring. The ring renderer must use this same orientation for the meter fills and `radardisc` alignment; it must not reorder the three meters.
 
-The new pure helper BuildRingBandGeometry accepts the outer radius and thickness in the same coordinate units and returns the inner/outer radii. It rejects non-finite, zero, negative and over-wide values.
+## Separators and contours
+
+Three radial separator centerlines are placed at 0, 120 and 240 degrees. Each runs from the inner radius to the outer radius of the ring band. The renderer applies the black separator stroke; its width remains a renderer/configuration value and is not guessed here.
+
+The inner and outer circular contours follow the band's inner and outer radii. They are black visual outlines and remain independent of meter fill. The purple background in the user's mock-up is only a preview filler; the final asset must have transparent pixels in the center and outside the ring.
+
+`BuildRingSeparatorGeometry` returns the three boundary angles, radial extents and caller-supplied stroke width. It does not rasterize lines or select a colour.
 
 ## GTA IV visual reference
 
@@ -31,6 +37,7 @@ A reliable measurement requires an unmodified GTA IV HUD screenshot or the relev
 ## Current status
 
 - Ring band geometry is implemented and unit-tested.
+- Radial separator centerline geometry is implemented and unit-tested.
 - No final GTA IV thickness measurement is recorded.
 - No default pixel thickness is hardcoded.
-- The renderer must supply the measured/configured thickness at runtime.
+- The renderer must supply the measured/configured thickness and separator stroke width at runtime.

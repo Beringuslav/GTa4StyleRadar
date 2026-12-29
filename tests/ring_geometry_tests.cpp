@@ -35,6 +35,26 @@ int main()
           NearlyEqual(band.innerRadius, 0.8),
         "ring thickness is the radial distance between outer and inner radii");
 
+    std::array<RingSeparatorGeometry, 3> separators{};
+    Check(BuildRingSeparatorGeometry(band, 0.015, separators),
+        "three separator centerlines are created for a valid ring band");
+    Check(NearlyEqual(separators[0].angleDegrees, 0.0) &&
+          NearlyEqual(separators[1].angleDegrees, 120.0) &&
+          NearlyEqual(separators[2].angleDegrees, 240.0),
+        "separator centerlines match the three shared segment boundaries");
+    Check(NearlyEqual(separators[0].innerRadius, band.innerRadius) &&
+          NearlyEqual(separators[0].outerRadius, band.outerRadius) &&
+          NearlyEqual(separators[0].strokeWidth, 0.015),
+        "separator geometry spans the ring band with the requested stroke width");
+    Check(!BuildRingSeparatorGeometry(band, 0.0, separators),
+        "zero-width separator is rejected");
+    Check(!BuildRingSeparatorGeometry(band,
+        std::numeric_limits<double>::quiet_NaN(), separators),
+        "non-finite separator width is rejected");
+    Check(!BuildRingSeparatorGeometry(
+        RingBandGeometry{ 1.0, 0.5, 0.5 }, 0.01, separators),
+        "inconsistent or reversed ring radii are rejected");
+
     Check(!BuildRingBandGeometry(1.0, 0.0, band),
         "zero ring thickness is rejected");
     Check(!BuildRingBandGeometry(1.0, 1.0, band),

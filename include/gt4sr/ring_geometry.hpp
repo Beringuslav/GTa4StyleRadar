@@ -1,5 +1,7 @@
 #pragma once
 
+#include <array>
+
 namespace gt4sr::radar
 {
     enum class RingSegment
@@ -22,12 +24,30 @@ namespace gt4sr::radar
         double thickness;
     };
 
+    // A radial separator is centered on a shared segment boundary. strokeWidth
+    // is the renderer's line width in the same local units as the radii.
+    struct RingSeparatorGeometry
+    {
+        double angleDegrees;
+        double innerRadius;
+        double outerRadius;
+        double strokeWidth;
+    };
+
     // RingThickness is supplied by the eventual renderer/configuration in
     // the same local units as outerRadius. No GTA IV measurement is assumed.
     bool BuildRingBandGeometry(
         double outerRadius,
         double ringThickness,
         RingBandGeometry& geometry) noexcept;
+
+    // Produces the three radial separator centerlines at the shared 12, 4,
+    // and 8 o'clock boundaries. The renderer supplies the visual colour
+    // (black for the reference design) and line rasterization.
+    bool BuildRingSeparatorGeometry(
+        const RingBandGeometry& band,
+        double strokeWidth,
+        std::array<RingSeparatorGeometry, 3>& separators) noexcept;
 
     inline constexpr double kDegreesPerSegment = 120.0;
     inline constexpr double kFullCircleDegrees = 360.0;
