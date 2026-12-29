@@ -24,11 +24,11 @@ REQUIRED_METHODS = (
 )
 
 _METHOD_RE = re.compile(
-    r"\\bfunction\\s+(?P<name>[A-Za-z_$][\\w$]*)\\s*"
-    r"\\((?P<args>[^)]*)\\)\\s*\\{"
+    r"\bfunction\s+(?P<name>[A-Za-z_$][\w$]*)\s*"
+    r"\((?P<args>[^)]*)\)\s*\{"
 )
 _CLASS_RE = re.compile(
-    r"\\bclass\\s+(?P<name>[A-Za-z0-9_$.]+)\\s+extends\\s+MovieClip"
+    r"\bclass\s+(?P<name>[A-Za-z0-9_$.]+)\s+extends\s+MovieClip"
 )
 
 
@@ -46,7 +46,7 @@ def _matching_brace(source: str, opening_brace: int) -> int | None:
         next_char = source[index + 1] if index + 1 < len(source) else ""
 
         if line_comment:
-            if char == "\\n":
+            if char == "\n":
                 line_comment = False
             index += 1
             continue
@@ -62,7 +62,7 @@ def _matching_brace(source: str, opening_brace: int) -> int | None:
         if quote is not None:
             if escaped:
                 escaped = False
-            elif char == "\\\\":
+            elif char == "\\":
                 escaped = True
             elif char == quote:
                 quote = None
@@ -130,10 +130,10 @@ def analyze_source(source: str, source_path: str = "<memory>") -> dict[str, Any]
     features = {
         "small_status_layout": "HEALTH_ARMOUR_ABILITY_SMALL" in setup_body,
         "big_status_layout": "HEALTH_ARMOUR_ABILITY_BIG" in setup_body,
-        "golf_layout_branch": bool(re.search(r"\\bGOLF\\b", setup_body)),
+        "golf_layout_branch": bool(re.search(r"\bGOLF\b", setup_body)),
         "satnav_reattached": bool(
             re.search(
-                r"attachMovie\\s*\\(\\s*['\\\"]satnav['\\\"]",
+                r"""attachMovie\s*\(\s*['"]satnav['"]""",
                 setup_body,
                 re.IGNORECASE,
             )
