@@ -45,6 +45,8 @@ The blip update declaration is:
 
 These declarations help define what must be recovered from the target binary, but they are not target-build ABI evidence. The target's exact calling convention, register/stack layout, static state location, enum values and structure offsets must be independently verified. In particular, never infer a pause-map guard from a guessed structure offset.
 
+The mirror also defines `IsInGameMiniMapDisplaying()` as a predicate based on `m_bShouldRenderMiniMap`, `m_bIsInBigMap`, `m_bIsInCustomMap` and `m_bIsInPauseMap`. This is a more precise conceptual guard for small/expanded gameplay-HUD radar than checking only whether the pause menu is active. The target-build implementation and its exact state semantics still need to be verified before use.
+
 This suggests a better primary approach than manually moving known blips: hook the target-build runtime mask-creation path and replace the rectangular mask polygon with a circular polygon for gameplay HUD states. Apply the same screen-space boundary to the background map root and the foreground 3D blip/GPS root. This can potentially clip built-in icons and GPS together while preserving their original positions and metadata.
 
 The 2D blip layer requires separate treatment: it shares the unmasked root with the health/status container. Do **not** simply mask the entire unmasked root during gameplay, because that could clip health bars or unrelated HUD elements. First identify which 2D elements need circular clipping; if required, apply a separate mask directly to the 2D blip layer while leaving the health/status container alone.
