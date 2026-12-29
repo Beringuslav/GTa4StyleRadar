@@ -144,6 +144,85 @@ namespace
             "cropped meter pixels produce the expected half-width sample");
     }
 
+    bool TestMultisampleResolve(ID3D11Device* device,
+        ID3D11DeviceContext* context)
+    {
+        UINT qualityLevels = 0;
+        if (!Check(SUCCEEDED(device->CheckMultisampleQualityLevels(
+            DXGI_FORMAT_R8G8B8A8_UNORM, 4, &qualityLevels)) && qualityLevels > 0,
+            "WARP reports a supported 4x RGBA8 multisample quality level"))
+        {
+            return false;
+        }
+
+        D3D11_TEXTURE2D_DESC desc{};
+        desc.Width = 4;
+        desc.Height = 4;
+        desc.MipLevels = 1;
+        desc.ArraySize = 1;
+        desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        desc.SampleDesc.Count = 4;
+        desc.SampleDesc.Quality = qualityLevels - 1;
+        desc.Usage = D3D11_USAGE_DEFAULT;
+        desc.BindFlags = D3D11_BIND_RENDER_TARGET;
+
+        ComPtr<ID3D11Texture2D> source;
+        if (!Check(SUCCEEDED(device->CreateTexture2D(&desc, nullptr, source.GetAddressOf())),
+            "WARP creates a 4x multisampled source texture"))
+        {
+            return false;
+        }
+
+        ComPtr<ID3D11RenderTargetView> target;
+        if (!Check(SUCCEEDED(device->CreateRenderTargetView(
+            source.Get(), nullptr, target.GetAddressOf())),
+            "WARP creates a render-target view for the multisampled texture"))
+        {
+            return false;
+        }
+
+        const float clearColor[4]{ 0.25f, 0.5f, 0.75f, 1.0f };
+        context->ClearRenderTargetView(target.Get(), clearColor);
+
+        D3D11PixelReadback readback;
+        const D3D11_BOX crop{ 1, 1, 0, 3, 3, 1 };
+        if (!Check(readback.Queue(device, context, source.Get(), crop, 44),
+            "multisampled RGBA crop is queued for resolve"))
+        {
+            return false;
+        }
+        context->Flush();
+
+        std::array<std::uint8_t, 2 * 2 * 4> pixels{};
+        D3D11ReadbackResult result{};
+        if (!Check(WaitForReadback(readback, context, pixels.data(),
+            2 * 4, pixels.size(), result),
+            "resolved multisample crop completes asynchronously"))
+        {
+            return false;
+        }
+
+        if (!Check(result.width == 2 && result.height == 2 &&
+            result.frameId == 44 && result.channelOrder == PixelChannelOrder::Rgba,
+            "resolved crop reports dimensions, frame ID and RGBA channel order"))
+        {
+            return false;
+        }
+
+        for (std::size_t offset = 0; offset < pixels.size(); offset += 4)
+        {
+            if (!Check(pixels[offset + 0] >= 63 && pixels[offset + 0] <= 65 &&
+                pixels[offset + 1] >= 127 && pixels[offset + 1] <= 129 &&
+                pixels[offset + 2] >= 190 && pixels[offset + 2] <= 192 &&
+                pixels[offset + 3] == 255,
+                "resolved pixels retain the expected clear colour"))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
     bool TestBgraChannelOrder(ID3D11Device* device,
         ID3D11DeviceContext* context)
     {
@@ -221,7 +300,8 @@ int main()
     }
 
     if (!TestRgbaCropAndMeterSampling(device.Get(), context.Get()) ||
-        !TestBgraChannelOrder(device.Get(), context.Get()))
+        !TestBgraChannelOrder(device.Get(), context.Get()) ||
+        !TestMultisampleResolve(device.Get(), context.Get()))
     {
         return 1;
     }
