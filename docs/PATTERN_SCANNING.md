@@ -15,7 +15,7 @@ The PatternScan helper supports exact bytes and wildcard bytes. The mask is leng
 
 The generic scanner returns whether the pattern description was valid, the total number of matches, and the first match offset (or NoMatch). A signature with zero matches or more than one match is not hookable. Never silently take the first result from an ambiguous scan.
 
-The loaded-module helper can read a named PE section from the main executable. The runtime pattern scanner deliberately accepts only the .text section; it refuses .rdata and other non-code sections. It also refuses a section whose mapped memory is not readable or spans multiple VirtualQuery protection regions.
+The loaded-module helper can read a named PE section from the main executable. The runtime pattern scanner deliberately accepts only the .text section; it refuses .rdata and other non-code sections. Before exposing the section to the scanner, the PE section header must include IMAGE_SCN_MEM_EXECUTE and the mapped memory must be both readable and executable. Guarded, non-executable, unreadable, or multi-region sections are refused.
 
 ## Required hook-validation record
 

@@ -21,6 +21,9 @@ namespace gt4sr::runtime
         const std::uint8_t* data = nullptr;
         std::size_t size = 0;
         std::uint32_t virtualAddress = 0;
+        std::uint32_t characteristics = 0;
+
+        bool IsExecutable() const noexcept;
     };
 
     // Parses the DOS header, NT signature, COFF header and optional header

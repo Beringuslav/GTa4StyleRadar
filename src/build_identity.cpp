@@ -57,6 +57,15 @@ namespace
         }
     }
 
+    bool IsExecutableProtection(DWORD protection) noexcept
+    {
+        if ((protection & PAGE_GUARD) != 0) return false;
+        const DWORD baseProtection = protection & 0xFF;
+        return baseProtection == PAGE_EXECUTE_READ ||
+            baseProtection == PAGE_EXECUTE_READWRITE ||
+            baseProtection == PAGE_EXECUTE_WRITECOPY;
+    }
+
     bool ReadNtHeaderOffsets(
         const std::uint8_t* image,
         std::size_t imageSize,
@@ -90,6 +99,12 @@ namespace
 
 namespace gt4sr::runtime
 {
+    bool PeSectionView::IsExecutable() const noexcept
+    {
+        constexpr std::uint32_t imageScnMemExecute = 0x20000000;
+        return (characteristics & imageScnMemExecute) != 0;
+    }
+
     bool PeImageIdentity::IsX64() const noexcept
     {
         return machine == kAmd64Machine && optionalHeaderMagic == kPe32PlusMagic;
@@ -193,6 +208,7 @@ namespace gt4sr::runtime
             const std::uint32_t virtualSize = ReadU32(image, headerOffset + 8);
             const std::uint32_t virtualAddress = ReadU32(image, headerOffset + 12);
             const std::uint32_t rawSize = ReadU32(image, headerOffset + 16);
+            const std::uint32_t characteristics = ReadU32(image, headerOffset + 36);
             const std::size_t sectionSize = virtualSize != 0 ? virtualSize : rawSize;
 
             if (sectionSize == 0 ||
@@ -205,6 +221,7 @@ namespace gt4sr::runtime
             section.data = image + virtualAddress;
             section.size = sectionSize;
             section.virtualAddress = virtualAddress;
+            section.characteristics = characteristics;
             return true;
         }
 
@@ -276,7 +293,8 @@ namespace gt4sr::runtime
             reinterpret_cast<const std::uint8_t*>(module),
             identity.sizeOfImage,
             sectionName,
-            parsed))
+            parsed) ||
+            !parsed.IsExecutable())
         {
             return false;
         }
@@ -284,7 +302,8 @@ namespace gt4sr::runtime
         MEMORY_BASIC_INFORMATION memoryInfo{};
         if (VirtualQuery(parsed.data, &memoryInfo, sizeof(memoryInfo)) == 0 ||
             memoryInfo.State != MEM_COMMIT ||
-            !IsReadableProtection(memoryInfo.Protect))
+            !IsReadableProtection(memoryInfo.Protect) ||
+            !IsExecutableProtection(memoryInfo.Protect))
         {
             return false;
         }

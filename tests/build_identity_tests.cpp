@@ -70,6 +70,7 @@ namespace
         WriteU32(image, section + 8, 0x20);
         WriteU32(image, section + 12, 0x200);
         WriteU32(image, section + 16, 0x20);
+        WriteU32(image, section + 36, 0x60000020);
 
         image[0x200] = 0x48;
         image[0x201] = 0x89;
@@ -140,6 +141,11 @@ int main()
     Check(section.data == imageWithSection.data() + 0x200 &&
           section.size == 0x20 && section.virtualAddress == 0x200,
         "PE text section view uses mapped virtual address and size");
+    Check(section.characteristics == 0x60000020 && section.IsExecutable(),
+        "PE section characteristics identify executable code");
+    section.characteristics = 0x40000040;
+    Check(!section.IsExecutable(),
+        "PE section without IMAGE_SCN_MEM_EXECUTE is not executable");
     Check(!FindPeSection(imageWithSection.data(), imageWithSection.size(),
         ".rdata", section),
         "missing PE section is rejected");
