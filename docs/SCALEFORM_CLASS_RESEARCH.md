@@ -9,7 +9,7 @@ Repository: https://github.com/Local9/Scaleform
 Extracted ActionScript file:
 `Found - Downloaded/minimap/Action/sprite706.as`
 
-The file defines `com.rockstargames.gtav.minimap.MINIMAP`, an ActionScript 2 class extending `MovieClip`. It exposes the original health, armor, ability, air, and satnav presentation logic.
+The file defines `com.rockstargames.gtav.minimap.MINIMAP`, an ActionScript 2 class extending `MovieClip`. It exposes the original health, armor, ability, air, satnav, and several blip-presentation methods.
 
 ## Structure observed
 
@@ -36,6 +36,26 @@ In this extracted sample:
 | Air | `SET_AIR_BAR(newAirValue)` | Updates underwater air meter and its warning/fade behavior |
 
 The health method's signature differs from a newer community guide that documents an additional `showDamage` argument. This is a concrete warning that Scaleform method signatures can differ between game builds. Never hard-code a method signature from an unrelated build.
+
+## Blip-presentation methods observed
+
+The same class exposes these methods that receive a blip `MovieClip` reference:
+
+- `TOGGLE_BLIP_LABEL(mc, str)` and `SET_BLIP_LABEL(mc, str)` attach or remove the text label.
+- `SET_BLIP_DEATH(mc, isDead)` adds/fades a death overlay.
+- `START_BLIP_FLASHING(mc, blinkSpeed)` and `STOP_BLIP_FLASHING(mc)` control flashing.
+- `REMOVE_BLIP(mc)` stops associated tweens and removes the clip.
+- `SET_BLIP_LABEL` counter-rotates the label by `-mc._rotation`, so the text remains upright when the referenced clip is rotated.
+
+This is important, but it does **not** expose a blip world-to-radar transform or a method that clamps a blip to the minimap perimeter. The class receives an already-existing clip reference for these presentation operations. The exact code that assigns the clip's radar position is not identified by this sample; it may be handled by the engine/native caller or another part of the movie/runtime.
+
+Therefore:
+- Do not confuse counter-rotation of a label with the rectangular edge behavior reported by the user.
+- Do not try to solve the perimeter problem by changing label rotation or by enumerating selected blip clips.
+- Continue looking for the position/clamp operation below or around the Scaleform method interface, using the exact target-build GFX and executable.
+- Treat this public sample as structural evidence only; do not assume the target Legacy build has identical methods or symbols.
+
+Reference for the public class/method inventory: https://tomgrobbe.com/fivem/scaleform/
 
 ## Design implications
 
