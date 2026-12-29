@@ -2,7 +2,7 @@
 
 ## Current state
 
-The current native module is a bootstrap-only x64 ASI. It does not install game hooks, read game memory, call game natives, or render anything.
+The current native module is an x64 ASI with one-shot, read-only startup diagnostics. A worker launched after DllMain reads the main executable's PE identity and bounded .text section, scans two research-only minimap anchors, and writes GTa4StyleRadar.log beside the ASI. It does not install game hooks, read gameplay state, call game natives, change Scaleform objects, or render the radar.
 
 The user has specified a runtime-only ASI design: do not modify, patch, replace, or redistribute a modified `minimap.gfx`. The original Scaleform movie and game assets remain untouched. The ASI must selectively hide only the original gameplay-HUD elements that are superseded by the new presentation, using a verified runtime mechanism. If no safe per-element runtime visibility mechanism can be proven, stop and investigate rather than silently falling back to editing the GFX.
 
@@ -75,9 +75,13 @@ See [SCALEFORM_CLASS_RESEARCH.md](SCALEFORM_CLASS_RESEARCH.md).
 
 - **RingGeometry** — pure C++ calculations for three 120-degree sectors, value/capacity normalization, and per-segment fill sweep. Covered by the `GTa4StyleRadar.RingGeometry` CTest.
 - **CircularClipGeometry** — pure C++ radial blip projection, icon-safe radius clamping, GPS segment/polyline clipping, and closed runtime-mask polygon generation with local radii compensation for non-uniform Scaleform stage scale. Covered by `GTa4StyleRadar.CircularClipGeometry` tests.
+- **BuildIdentity** — reads and validates the loaded main executable's PE fingerprint and bounded section views; covered by PE parser and live test-process checks.
+- **PatternScan** — scans the loaded main executable's `.text` section with bounded wildcard masks and reports all matches; ambiguous or missing matches are not hookable.
+- **RadarMaskPolicy** — pure policy that allows circular masks only on gameplay map/foreground/targeted 2D blip layers and excludes pause/custom/hidden states and the whole unmasked/status roots.
+- **RuntimeDiagnostics** — one-shot read-only worker that writes the PE fingerprint and research-anchor match counts to `GTa4StyleRadar.log`; it does not install hooks.
 - **Scaleform inspector** — read-only Python tool that reports the method signatures and key layout features in ActionScript exported from a target `minimap.gfx`. Covered by Python unit tests.
 
-These foundations are not yet connected to the game, do not install hooks, and do not render the radar.
+RingGeometry, CircularClipGeometry and RadarMaskPolicy remain pure helpers not connected to the game's renderer. RuntimeDiagnostics is connected only for read-only inspection; no radar clipping, HUD suppression, or ring rendering is active.
 
 ## Planned modules
 
@@ -87,6 +91,7 @@ Design boundaries for the remaining runtime integration:
 - RadarAssets: locate the external `radardisc/radardisc.png` ring texture beside the ASI; preserve the game's original mask textures and Scaleform assets without modification.
 - RadarLayout: normal/expanded map geometry, aspect ratio and safe-zone handling.
 - RingPresentation: health, armor and ability arcs.
-- BuildCompatibility: runtime version detection and build-specific integration data.
+- BuildCompatibility: runtime PE identity, executable section views and per-build signature profiles.
+- RuntimeDiagnostics: read-only startup fingerprint and radar-anchor report.
 
 The first milestone is a successful x64 build and artifact production. A successful build is not proof that the ASI loads in the game.
