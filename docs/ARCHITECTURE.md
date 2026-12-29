@@ -87,7 +87,7 @@ RingGeometry, CircularClipGeometry and RadarMaskPolicy remain pure helpers not c
 Design boundaries for the remaining runtime integration:
 
 - GameState: validated reads of player and ability state, unless the original movie already supplies the required values.
-- RadarAssets: locate the external `radardisc/radardisc.png` ring texture beside the ASI; preserve the game's original mask textures and Scaleform assets without modification.
+- RadarAssets: locate the external `radardisc/radardisc.png` ring texture beside the ASI; preserve the user-provided circular `radarmasksm` / `radarmasklg` references and the game's Scaleform assets without modification.
 - RadarLayout: normal/expanded map geometry, aspect ratio and safe-zone handling.
 - RingPresentation: health, armor and ability arcs.
 - BuildCompatibility: runtime PE identity, executable section views and per-build signature profiles.

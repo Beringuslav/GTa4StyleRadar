@@ -1,10 +1,15 @@
+import contextlib
+import hashlib
+import io
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 
-from inspect_minimap_main_map import analyze_main_map, parse_symbol_table
+from inspect_minimap_main_map import analyze_main_map, main, parse_symbol_table
 
 
 SAMPLE = r'''
@@ -76,6 +81,31 @@ class MinimapMainMapInspectorTests(unittest.TestCase):
         report = analyze_main_map(SAMPLE, '46;"blipLayer"\n')
         self.assertTrue(report["ready_for_manual_review"])
         self.assertIn("blipContainer", report["missing_expected_symbols"])
+
+    def test_cli_reports_hashes_of_exact_export_bytes(self):
+        source_bytes = b"\xef\xbb\xbf" + SAMPLE.encode("utf-8")
+        symbols_bytes = b"\xef\xbb\xbf" + QUOTED_SYMBOLS.encode("utf-8")
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            source_path = Path(temporary_directory) / "MINIMAP_MAIN_MAP.as"
+            symbols_path = Path(temporary_directory) / "symbols.csv"
+            source_path.write_bytes(source_bytes)
+            symbols_path.write_bytes(symbols_bytes)
+
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                result = main([str(source_path), str(symbols_path)])
+
+        self.assertEqual(result, 0)
+        report = json.loads(output.getvalue())
+        self.assertEqual(
+            report["source_sha256"],
+            hashlib.sha256(source_bytes).hexdigest(),
+        )
+        self.assertEqual(
+            report["symbols_sha256"],
+            hashlib.sha256(symbols_bytes).hexdigest(),
+        )
+        self.assertIn("not hashes of the original", report["hash_scope"])
 
 
 if __name__ == "__main__":

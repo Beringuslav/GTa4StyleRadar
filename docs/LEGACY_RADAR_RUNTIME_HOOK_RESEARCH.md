@@ -25,14 +25,22 @@ A generated translation or non-Windows representation of game behavior is not th
 - FiveM/Cfx documentation exposes a rounded minimap/blip clipping control for its own runtime. This demonstrates that texture masking and blip clipping are distinct concerns, but it does not establish that the same control is available to a standalone single-player ASI.
 - Script Hook V and ScriptHookVDotNet expose selected HUD/radar controls, but the public APIs examined so far do not establish a general standalone API for changing the renderer's circular clipping boundary.
 - Public Scaleform research indicates that the minimap movie participates in HUD presentation, but sample movie structures and signatures from other builds must not be assumed to match the user's installed Legacy executable.
-- The original game masks `radarmasksm` and `radarmasklg` are game-owned assets. They must not be replaced or edited by this project.
-- `radardisc.png` is a separate, transparent, ASI-owned visual ring asset. It is not a map mask and cannot by itself clip blips or GPS.
+- The user-provided `radarmasksm` and `radarmasklg` references are the starting point for the small and expanded gameplay radar. The user's description is a black square/rectangular texture canvas with a circular map region filled by map imagery. Their exact bytes, provenance and alpha semantics have not been independently inspected here; do not label them verified, unmodified Rockstar originals. Keep the supplied references read-only and do not replace or edit them as part of the ASI.
+- `radardisc.png` is a separate, transparent, ASI-owned visual ring asset. It is not the user's circular map-mask reference and cannot by itself clip map imagery, blips or GPS.
 
 References:
 - https://fivem-minimaps.com/guides/fivem-round-minimap
 - https://docs.fivem.net/natives/?_0xB8B4490C
 - https://github.com/ThirteenAG/ScriptHookV
 - https://github.com/scripthookvdotnet/scripthookvdotnet
+
+## User-provided circular mask references
+
+The user's starting references are `radarmasksm` and `radarmasklg`, previously located in `update/update.rpf/x64/textures/graphics.ytd`. The user clarified that each texture has a black square/rectangular canvas with a circular map region filled as a map would fill a rectangular viewport. The circle is the intended visible map area, not an empty hole or a decorative ring.
+
+The actual files have not been available for byte-level inspection in this development environment. Therefore, this document does not assert their exact dimensions, pixel format, alpha channel, provenance, or how the target Legacy build consumes them. Preserve the exact supplied references as read-only inputs. Do not generate substitute masks, overwrite the references, or assume that their mask alone clips blips and GPS.
+
+The game must continue to own map projection, map updates, blip lifecycle, GPS generation and contextual radar behavior. The remaining research question is how the target build applies the supplied circular mask at the correct gameplay-only rendering stage, and whether blips and GPS share that clip or use separate paths.
 
 ## Candidate technical approaches — not yet approved
 

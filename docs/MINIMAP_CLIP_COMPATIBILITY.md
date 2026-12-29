@@ -1,6 +1,6 @@
 # Standalone GTA V Legacy minimap clipping — compatibility note
 
-Research status: public-source investigation only. Not verified against the user's installed Legacy executable or assets.
+Research status: public-source investigation only. Not verified against the user's installed Legacy executable or the exact user-provided mask files.
 
 ## Finding
 
@@ -32,7 +32,7 @@ This is not the Cfx rounded-clip function. Never infer a native's identity from 
 ## Consequences for GTa4StyleRadar
 
 1. Do not call `0xB8B4490C` from the ASI unless standalone Legacy support is independently demonstrated.
-2. Do not treat replacing `radarmasksm` / `radarmasklg` as proof that blips are clipped; map pixels and blips may use separate clipping paths.
+2. Treat the user's circular `radarmasksm` / `radarmasklg` files as the starting mask references, not as proof that blips or GPS are clipped. Map pixels, blips and GPS may use separate clipping paths; do not replace or edit the supplied references.
 3. Preserve the game's native blip lifecycle, route handling, and interior/exterior radar switching.
 4. Continue investigating the build-matched `minimap.gfx`, radar textures, `frontend.xml`, and the standalone renderer's clipping state.
 5. Keep the original game map renderer. Do not replace it with a hand-drawn or separately reconstructed map.

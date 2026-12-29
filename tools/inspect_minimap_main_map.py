@@ -11,6 +11,7 @@ import argparse
 import csv
 import io
 import json
+import hashlib
 import re
 import sys
 from pathlib import Path
@@ -119,13 +120,22 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
-        source = args.source.read_text(encoding="utf-8-sig", errors="replace")
-        symbols = args.symbols.read_text(encoding="utf-8-sig", errors="replace")
+        source_bytes = args.source.read_bytes()
+        symbols_bytes = args.symbols.read_bytes()
     except OSError as error:
         print(f"Could not read input: {error}", file=sys.stderr)
         return 2
 
+    source = source_bytes.decode("utf-8-sig", errors="replace")
+    symbols = symbols_bytes.decode("utf-8-sig", errors="replace")
     report = analyze_main_map(source, symbols)
+    report["source_sha256"] = hashlib.sha256(source_bytes).hexdigest()
+    report["symbols_sha256"] = hashlib.sha256(symbols_bytes).hexdigest()
+    report["hash_scope"] = (
+        "Hashes identify the exact exported input bytes, including any BOM. "
+        "They are not hashes of the original minimap_main_map.gfx binary and "
+        "do not prove which game build the exports came from."
+    )
     print(json.dumps(report, indent=2, ensure_ascii=False))
     return 0 if report["ready_for_manual_review"] else 1
 
