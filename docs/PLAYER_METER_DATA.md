@@ -41,6 +41,34 @@ The public Scaleform method catalog lists `SET_ABILITY_BAR(newAbilityValue, wasA
 
 The preferred path is to preserve the game's own minimap Scaleform update flow for the ability bar, then change only its presentation into the yellow third of the ring. If that path does not expose enough information, the exact Legacy build's internal state must be researched before any custom read is implemented.
 
+## HUD palette colour retrieval — candidate, not yet verified
+
+The public GTA V native catalog lists the read operation:
+
+| Native | Hash | Signature | Purpose |
+|---|---|---|---|
+| `GET_HUD_COLOUR` | `0x7C9C91AB74A0360F` | `void GET_HUD_COLOUR(int hudColorIndex, int* r, int* g, int* b, int* a)` | Reads RGBA channels for a HUD palette index |
+
+Public HUD palette references identify these potentially relevant entries:
+
+| Index | Palette name | Publicly documented meaning |
+|---:|---|---|
+| 12 | `HUD_COLOUR_YELLOW` | Yellow; possible ability-bar colour candidate |
+| 25 | `HUD_COLOUR_RADAR_HEALTH` | Radar health |
+| 26 | `HUD_COLOUR_RADAR_ARMOUR` | Radar armor; public palette aliases the standard blue |
+| 27 | `HUD_COLOUR_RADAR_DAMAGE` | Radar damage / red warning candidate |
+
+These indices are research leads, not approved hard-coded runtime values. The public palette table is associated with Cfx/FiveM documentation and does not prove that every standalone Legacy build uses the same mapping or that the minimap movie reads these exact entries. The actual target `minimap.gfx` and the standalone native behavior must be checked before using any index.
+
+Potential read-only approach: call `GET_HUD_COLOUR` for the verified index and use the returned RGBA values for the ring. This may also respect palette replacements, but that behavior must be tested. For low health, verify whether the original movie switches to `HUD_COLOUR_RADAR_DAMAGE` or uses another colour path. For the ability segment, verify the exact yellow index from the target movie rather than assuming index 12.
+
+Do not call `REPLACE_HUD_COLOUR` or `REPLACE_HUD_COLOUR_WITH_RGBA` to obtain colours; those operations change the game's HUD palette and are not read operations. Do not hard-code the published RGB values into the ASI.
+
+References:
+- GTA V NativeDB / alloc8or data: https://github.com/alloc8or/gta5-nativedb-data
+- `GET_HUD_COLOUR` native signature: https://lsmp.gg/docs/natives/hud/get-hud-colour
+- Public HUD palette index table: https://docs.fivem.net/docs/game-references/hud-colors/
+
 ## Scaleform value methods
 
 Public decompiled Scaleform method catalogs list these movie methods:
