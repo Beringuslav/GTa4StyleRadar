@@ -1,0 +1,243 @@
+#include "gt4sr/meter_pixel_sampler.hpp"
+
+#include <cmath>
+#include <cstdint>
+#include <iostream>
+#include <limits>
+#include <vector>
+
+namespace
+{
+    int failures = 0;
+
+    void Check(bool condition, const char* message)
+    {
+        if (!condition)
+        {
+            std::cerr << "FAIL: " << message << '\n';
+            ++failures;
+        }
+    }
+
+    bool NearlyEqual(double left, double right)
+    {
+        return std::fabs(left - right) < 0.000001;
+    }
+
+    void SetPixel(
+        std::vector<std::uint8_t>& pixels,
+        std::size_t width,
+        std::size_t x,
+        std::size_t y,
+        gt4sr::radar::Rgba8 color)
+    {
+        const std::size_t offset = (y * width + x) * 4;
+        pixels[offset + 0] = color.r;
+        pixels[offset + 1] = color.g;
+        pixels[offset + 2] = color.b;
+        pixels[offset + 3] = color.a;
+    }
+}
+
+int main()
+{
+    using namespace gt4sr::radar;
+
+    constexpr std::size_t width = 12;
+    constexpr std::size_t height = 5;
+    const Rgba8 background{ 0, 0, 0, 255 };
+    const Rgba8 green{ 30, 210, 70, 255 };
+    const Rgba8 red{ 220, 35, 25, 255 };
+    const MeterColorCandidate candidates[]{
+        { green },
+        { red }
+    };
+
+    std::vector<std::uint8_t> pixels(width * height * 4);
+    for (std::size_t y = 0; y < height; ++y)
+    {
+        for (std::size_t x = 0; x < width; ++x)
+        {
+            SetPixel(pixels, width, x, y, background);
+        }
+    }
+
+    // Five filled columns, with three matching rows in each column.
+    for (std::size_t y = 1; y <= 3; ++y)
+    {
+        for (std::size_t x = 0; x < 5; ++x)
+        {
+            SetPixel(pixels, width, x, y, green);
+        }
+    }
+
+    const PixelBufferView image{ pixels.data(), width, height, width * 4 };
+    const MeterPixelSampleConfig config{
+        PixelRect{ 0, 1, 10, 3 },
+        10,
+        2,
+        4
+    };
+
+    MeterPixelSample sample{};
+    Check(SampleHorizontalMeter(
+        image, config, candidates, 2, sample),
+        "valid RGBA meter region is sampled");
+    Check(sample.valid && NearlyEqual(sample.normalizedValue, 0.5),
+        "half-width fill returns a normalized value of 0.5");
+    Check(sample.filledColumns == 5 && sample.matchedPixelCount == 15,
+        "contiguous fill width and matching pixel count are reported");
+    Check(sample.colorCandidateIndex == 0 &&
+          sample.observedColor.r == green.r &&
+          sample.observedColor.g == green.g &&
+          sample.observedColor.b == green.b,
+        "dominant palette candidate and observed colour are returned");
+    Check(NearlyEqual(sample.confidence, 1.0),
+        "fully matched fill rows report full confidence");
+
+    // Low-health red is identified from a caller-supplied alternate palette
+    // candidate rather than a hard-coded game RGB value.
+    for (std::size_t y = 1; y <= 3; ++y)
+    {
+        for (std::size_t x = 0; x < 4; ++x)
+        {
+            SetPixel(pixels, width, x, y, red);
+        }
+    }
+    Check(SampleHorizontalMeter(
+        image, config, candidates, 2, sample),
+        "alternate health palette colour is accepted");
+    Check(NearlyEqual(sample.normalizedValue, 0.4) &&
+          sample.colorCandidateIndex == 1 &&
+          sample.observedColor.r == red.r,
+        "red health fill is measured and classified without hard-coded colours");
+
+    // One matching pixel per column is below the requested row threshold.
+    for (std::size_t y = 0; y < height; ++y)
+    {
+        for (std::size_t x = 0; x < width; ++x)
+        {
+            SetPixel(pixels, width, x, y, background);
+        }
+    }
+    for (std::size_t x = 0; x < 8; ++x)
+    {
+        SetPixel(pixels, width, x, 2, green);
+    }
+    Check(SampleHorizontalMeter(
+        image, config, candidates, 2, sample),
+        "sparse row noise is safely processed");
+    Check(NearlyEqual(sample.normalizedValue, 0.0) &&
+          sample.matchedPixelCount == 0,
+        "isolated matching pixels do not create a false filled meter");
+
+    // Empty meter is a valid zero value when the caller has independently
+    // established that this exact meter region is active.
+    Check(sample.valid && sample.observedColor.r == green.r,
+        "empty meter retains the caller-supplied palette colour");
+
+    // A gap terminates the contiguous fill; later coloured pixels are not
+    // joined into a false longer meter.
+    for (std::size_t y = 0; y < height; ++y)
+    {
+        for (std::size_t x = 0; x < width; ++x)
+        {
+            SetPixel(pixels, width, x, y, background);
+        }
+    }
+    for (std::size_t y = 1; y <= 3; ++y)
+    {
+        for (std::size_t x = 0; x < 3; ++x)
+        {
+            SetPixel(pixels, width, x, y, green);
+        }
+        for (std::size_t x = 5; x < 9; ++x)
+        {
+            SetPixel(pixels, width, x, y, green);
+        }
+    }
+    Check(SampleHorizontalMeter(
+        image, config, candidates, 2, sample),
+        "disconnected pixel runs are processed");
+    Check(NearlyEqual(sample.normalizedValue, 0.3),
+        "only the first contiguous fill run contributes to meter value");
+
+    const MeterPixelSampleConfig fullConfig{
+        PixelRect{ 0, 1, 10, 3 },
+        10,
+        2,
+        4
+    };
+    for (std::size_t y = 1; y <= 3; ++y)
+    {
+        for (std::size_t x = 0; x < 10; ++x)
+        {
+            SetPixel(pixels, width, x, y, green);
+        }
+    }
+    Check(SampleHorizontalMeter(
+        image, fullConfig, candidates, 2, sample),
+        "full meter is sampled");
+    Check(NearlyEqual(sample.normalizedValue, 1.0),
+        "full meter clamps to normalized value one");
+
+    MeterPixelSample rejected{};
+    const PixelBufferView invalidImage{ nullptr, width, height, width * 4 };
+    Check(!SampleHorizontalMeter(
+        invalidImage, config, candidates, 2, rejected),
+        "null pixel buffer is rejected");
+    Check(!rejected.valid && NearlyEqual(rejected.normalizedValue, 0.0),
+        "rejected input resets the output sample");
+
+    const MeterPixelSampleConfig invalidBounds{
+        PixelRect{ width - 2, 0, 4, 2 },
+        4,
+        1,
+        4
+    };
+    Check(!SampleHorizontalMeter(
+        image, invalidBounds, candidates, 2, rejected),
+        "meter region extending outside the image is rejected");
+
+    const MeterPixelSampleConfig invalidStride{
+        PixelRect{ 0, 0, 4, 2 },
+        4,
+        1,
+        4
+    };
+    const PixelBufferView shortStride{
+        pixels.data(), width, height, width * 4 - 1
+    };
+    Check(!SampleHorizontalMeter(
+        shortStride, invalidStride, candidates, 2, rejected),
+        "row pitch smaller than the RGBA row size is rejected");
+
+    Check(!SampleHorizontalMeter(
+        image, config, nullptr, 2, rejected),
+        "null palette candidates are rejected");
+    Check(!SampleHorizontalMeter(
+        image, config, candidates, 0, rejected),
+        "empty palette candidate list is rejected");
+    Check(!SampleHorizontalMeter(
+        image, config, candidates, 9, rejected),
+        "palette candidate count is bounded");
+    Check(!SampleHorizontalMeter(
+        image,
+        MeterPixelSampleConfig{ PixelRect{ 0, 0, 4, 2 }, 0, 1, 4 },
+        candidates, 2, rejected),
+        "zero maximum fill width is rejected");
+    Check(!SampleHorizontalMeter(
+        image,
+        MeterPixelSampleConfig{ PixelRect{ 0, 0, 4, 2 }, 4, 0, 4 },
+        candidates, 2, rejected),
+        "zero matching-pixel threshold is rejected");
+
+    if (failures != 0)
+    {
+        std::cerr << failures << " meter pixel sampler test(s) failed.\n";
+        return 1;
+    }
+
+    std::cout << "All meter pixel sampler tests passed.\n";
+    return 0;
+}

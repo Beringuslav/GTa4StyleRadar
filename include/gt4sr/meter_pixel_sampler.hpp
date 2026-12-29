@@ -1,0 +1,66 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+
+namespace gt4sr::radar
+{
+    struct Rgba8
+    {
+        std::uint8_t r;
+        std::uint8_t g;
+        std::uint8_t b;
+        std::uint8_t a;
+    };
+
+    struct PixelBufferView
+    {
+        const std::uint8_t* pixels;
+        std::size_t width;
+        std::size_t height;
+        std::size_t rowPitchBytes;
+    };
+
+    struct PixelRect
+    {
+        std::size_t x;
+        std::size_t y;
+        std::size_t width;
+        std::size_t height;
+    };
+
+    struct MeterColorCandidate
+    {
+        Rgba8 color;
+    };
+
+    struct MeterPixelSampleConfig
+    {
+        PixelRect region;
+        std::size_t maximumFillWidth;
+        std::size_t minimumMatchingPixelsPerColumn;
+        std::uint8_t channelTolerance;
+    };
+
+    struct MeterPixelSample
+    {
+        bool valid;
+        double normalizedValue;
+        Rgba8 observedColor;
+        std::size_t filledColumns;
+        std::size_t matchedPixelCount;
+        std::size_t colorCandidateIndex;
+        double confidence;
+    };
+
+    // Samples a left-to-right contiguous colour run from a bounded RGBA8
+    // image region. Candidate colours are supplied by the caller; this
+    // helper contains no game palette constants or assumptions about
+    // meter position. A valid empty region returns a zero fill.
+    bool SampleHorizontalMeter(
+        const PixelBufferView& image,
+        const MeterPixelSampleConfig& config,
+        const MeterColorCandidate* candidates,
+        std::size_t candidateCount,
+        MeterPixelSample& sample) noexcept;
+}

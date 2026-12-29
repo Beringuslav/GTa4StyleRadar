@@ -1,0 +1,205 @@
+#include "gt4sr/meter_pixel_sampler.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <limits>
+
+namespace gt4sr::radar
+{
+    namespace
+    {
+        constexpr std::size_t kMaximumCandidates = 8;
+
+        std::uint8_t ChannelDistance(std::uint8_t left, std::uint8_t right) noexcept
+        {
+            return left > right
+                ? static_cast<std::uint8_t>(left - right)
+                : static_cast<std::uint8_t>(right - left);
+        }
+
+        bool FindMatchingCandidate(
+            const Rgba8& pixel,
+            const MeterColorCandidate* candidates,
+            std::size_t candidateCount,
+            std::uint8_t tolerance,
+            std::size_t& candidateIndex) noexcept
+        {
+            unsigned int bestDistance = std::numeric_limits<unsigned int>::max();
+            bool found = false;
+
+            for (std::size_t index = 0; index < candidateCount; ++index)
+            {
+                const Rgba8& expected = candidates[index].color;
+                const std::uint8_t dr = ChannelDistance(pixel.r, expected.r);
+                const std::uint8_t dg = ChannelDistance(pixel.g, expected.g);
+                const std::uint8_t db = ChannelDistance(pixel.b, expected.b);
+
+                if (dr > tolerance || dg > tolerance || db > tolerance)
+                {
+                    continue;
+                }
+
+                const unsigned int distance =
+                    static_cast<unsigned int>(dr) +
+                    static_cast<unsigned int>(dg) +
+                    static_cast<unsigned int>(db);
+
+                if (distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    candidateIndex = index;
+                    found = true;
+                }
+            }
+
+            return found;
+        }
+
+        bool IsValidImage(const PixelBufferView& image) noexcept
+        {
+            if (image.pixels == nullptr || image.width == 0 || image.height == 0)
+            {
+                return false;
+            }
+
+            if (image.width > std::numeric_limits<std::size_t>::max() / 4)
+            {
+                return false;
+            }
+
+            return image.rowPitchBytes >= image.width * 4;
+        }
+    }
+
+    bool SampleHorizontalMeter(
+        const PixelBufferView& image,
+        const MeterPixelSampleConfig& config,
+        const MeterColorCandidate* candidates,
+        std::size_t candidateCount,
+        MeterPixelSample& sample) noexcept
+    {
+        sample = {};
+
+        if (!IsValidImage(image) ||
+            candidates == nullptr ||
+            candidateCount == 0 ||
+            candidateCount > kMaximumCandidates ||
+            config.region.width == 0 ||
+            config.region.height == 0 ||
+            config.maximumFillWidth == 0 ||
+            config.maximumFillWidth > config.region.width ||
+            config.minimumMatchingPixelsPerColumn == 0 ||
+            config.minimumMatchingPixelsPerColumn > config.region.height ||
+            config.region.x > image.width ||
+            config.region.y > image.height ||
+            config.region.width > image.width - config.region.x ||
+            config.region.height > image.height - config.region.y)
+        {
+            return false;
+        }
+
+        std::array<std::uint64_t, kMaximumCandidates> candidateCounts{};
+        std::uint64_t sumR = 0;
+        std::uint64_t sumG = 0;
+        std::uint64_t sumB = 0;
+        std::uint64_t sumA = 0;
+        std::size_t matchedPixels = 0;
+        std::size_t filledColumns = 0;
+
+        for (std::size_t column = 0;
+            column < config.maximumFillWidth;
+            ++column)
+        {
+            std::size_t columnMatches = 0;
+
+            for (std::size_t row = 0; row < config.region.height; ++row)
+            {
+                const std::size_t pixelX = config.region.x + column;
+                const std::size_t pixelY = config.region.y + row;
+                const std::uint8_t* pixelBytes =
+                    image.pixels + pixelY * image.rowPitchBytes + pixelX * 4;
+
+                const Rgba8 pixel{
+                    pixelBytes[0],
+                    pixelBytes[1],
+                    pixelBytes[2],
+                    pixelBytes[3]
+                };
+
+                std::size_t candidateIndex = 0;
+                if (!FindMatchingCandidate(
+                    pixel,
+                    candidates,
+                    candidateCount,
+                    config.channelTolerance,
+                    candidateIndex))
+                {
+                    continue;
+                }
+
+                ++columnMatches;
+                ++matchedPixels;
+                ++candidateCounts[candidateIndex];
+                sumR += pixel.r;
+                sumG += pixel.g;
+                sumB += pixel.b;
+                sumA += pixel.a;
+            }
+
+            if (columnMatches < config.minimumMatchingPixelsPerColumn)
+            {
+                break;
+            }
+
+            ++filledColumns;
+        }
+
+        sample.valid = true;
+        sample.filledColumns = filledColumns;
+        sample.matchedPixelCount = matchedPixels;
+        sample.normalizedValue =
+            static_cast<double>(filledColumns) /
+            static_cast<double>(config.maximumFillWidth);
+
+        std::size_t dominantCandidate = 0;
+        for (std::size_t index = 1; index < candidateCount; ++index)
+        {
+            if (candidateCounts[index] > candidateCounts[dominantCandidate])
+            {
+                dominantCandidate = index;
+            }
+        }
+        sample.colorCandidateIndex = dominantCandidate;
+
+        if (matchedPixels != 0)
+        {
+            const std::uint64_t count =
+                static_cast<std::uint64_t>(matchedPixels);
+            sample.observedColor = {
+                static_cast<std::uint8_t>(sumR / count),
+                static_cast<std::uint8_t>(sumG / count),
+                static_cast<std::uint8_t>(sumB / count),
+                static_cast<std::uint8_t>(sumA / count)
+            };
+
+            const double possiblePixels =
+                static_cast<double>(filledColumns) *
+                static_cast<double>(config.region.height);
+            sample.confidence = possiblePixels > 0.0
+                ? static_cast<double>(matchedPixels) / possiblePixels
+                : 0.0;
+        }
+        else
+        {
+            sample.observedColor = candidates[dominantCandidate].color;
+            sample.confidence = 0.0;
+        }
+
+        sample.normalizedValue =
+            std::clamp(sample.normalizedValue, 0.0, 1.0);
+        sample.confidence =
+            std::clamp(sample.confidence, 0.0, 1.0);
+        return true;
+    }
+}

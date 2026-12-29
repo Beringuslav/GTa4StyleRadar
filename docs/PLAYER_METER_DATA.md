@@ -141,3 +141,35 @@ No fabricated or approximated meter values. A segment may be implemented only wh
 - Rockstar Games — GTA V Game Help / Player Stats (Lung Capacity): https://dlassets-ssl.xboxlive.com/public/content/4f0a3089-ba2c-4f3d-9e38-102a41cbd885/GameManual/bffef18e-3f19-4190-a9b1-75402359b13b/en-US/index.html
 - Public extracted Scaleform sample (structural evidence only; target build unknown): https://github.com/Local9/Scaleform/blob/8465474ee82335f4f2246782116def5d21fc20e6/Found%20-%20Downloaded/minimap/Action/sprite706.as
 - Scaleform health/armor/ability research: https://fivem-minimaps.com/guides/fivem-minimap-scaleform-health-armour
+
+
+## Read-only rendered-meter sampling candidate
+
+The public native catalogues examined so far do not expose a continuous scalar getter for the special-ability meter. The existing Scaleform method receives the value, but there is no documented standalone getter for reading that method's current arguments. The project must not substitute undocumented third-party memory offsets or guessed game globals.
+
+A separate, read-only candidate is to sample the original minimap meter pixels from the rendered frame:
+
+1. Use the Script Hook V SDK's documented Present callback, which runs immediately before the swap-chain Present call, to access the completed frame.
+2. Copy only the small screen region containing the original health, armor and third contextual meter into a D3D11 staging texture.
+3. Use an asynchronous event query to avoid mapping the staging texture before the GPU has completed the copy. Microsoft documents `CopySubresourceRegion` as asynchronous and `D3D11_QUERY_EVENT` / `GetData` as the completion mechanism.
+4. Run a CPU-side colour-run sampler over the copied pixels. Expected palette colours are supplied by the target HUD palette or inferred from the actual rendered pixels; RGB values are not hard-coded.
+5. Convert the contiguous filled width to a normalized visual fill. This reproduces the visible Scaleform meter state without reading undocumented game memory.
+6. Only after sampling, draw the ring and suppress the old bar pixels in the same frame. The sampler must never cover map tiles, blips, GPS or pause-menu content.
+
+The pure CPU sampler is now implemented and unit-tested in `meter_pixel_sampler.cpp`. It accepts a bounded RGBA image view, a caller-supplied meter region, the maximum fill width and one or more candidate HUD colours. It returns a normalized visual fill, the observed colour and a confidence measure. It is not connected to a D3D readback or runtime callback yet.
+
+### Important limitations
+
+- The exact screen rectangles for the three meters must be derived from the target Legacy movie/layout and verified for small and expanded gameplay radar, resolution, aspect ratio and safe zone.
+- The sample measures the rendered visual fill, not the underlying raw gameplay scalar. It is suitable only if matching the visible meter is the project's intended source of truth.
+- Anti-aliasing, alpha blending, post-processing, compression/format conversion and overlapping HUD elements can reduce confidence. Low-confidence samples must be rejected rather than fabricated.
+- A zero-filled bar and a missing/unrendered bar are distinguishable only when the caller has independently verified that the expected movie/layout is active.
+- If the original bar is hidden with `SETUP_HEALTH_ARMOUR(3)`, its pixels are no longer available for sampling. Do not combine that suppression method with pixel sampling unless a safe pre-suppression capture path is established.
+- The Present callback must not call game natives. Any state gating and palette queries must be sampled on the Script Hook V script thread and transferred to the renderer as a thread-safe snapshot.
+- The pause-menu map remains excluded. No overlay or pixel patch may run while the pause menu is active or the active map context is uncertain.
+
+This is a research-backed implementation candidate, not yet an enabled runtime feature. Microsoft documents the required readback primitives:
+- `CopySubresourceRegion`: https://learn.microsoft.com/en-us/windows/desktop/api/d3d11/nf-d3d11-id3d11devicecontext-copysubresourceregion
+- Staging resources: https://learn.microsoft.com/en-us/windows/desktop/api/d3d11/ne-d3d11-d3d11_usage
+- Event queries and completion: https://learn.microsoft.com/en-us/windows/win32/direct3d11/how-to--use-dynamic-resources
+- `GetData`: https://learn.microsoft.com/en-us/windows/win32/api/d3d11/nf-d3d11-id3d11devicecontext-getdata

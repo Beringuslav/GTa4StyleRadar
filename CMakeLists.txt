@@ -19,6 +19,7 @@ add_library(GTa4StyleRadar SHARED
     src/radar_mask_policy.cpp
     src/runtime_diagnostics.cpp
     src/radar_asset_paths.cpp
+    src/meter_pixel_sampler.cpp
 )
 target_include_directories(GTa4StyleRadar PRIVATE include)
 target_compile_features(GTa4StyleRadar PRIVATE cxx_std_17)
@@ -77,6 +78,14 @@ if(BUILD_TESTING)
     target_include_directories(GTa4StyleRadarRuntimeDiagnosticsTests PRIVATE include)
     target_compile_features(GTa4StyleRadarRuntimeDiagnosticsTests PRIVATE cxx_std_17)
     add_test(NAME GTa4StyleRadar.RuntimeDiagnostics COMMAND GTa4StyleRadarRuntimeDiagnosticsTests)
+
+    add_executable(GTa4StyleRadarMeterPixelSamplerTests
+        tests/meter_pixel_sampler_tests.cpp
+        src/meter_pixel_sampler.cpp
+    )
+    target_include_directories(GTa4StyleRadarMeterPixelSamplerTests PRIVATE include)
+    target_compile_features(GTa4StyleRadarMeterPixelSamplerTests PRIVATE cxx_std_17)
+    add_test(NAME GTa4StyleRadar.MeterPixelSampler COMMAND GTa4StyleRadarMeterPixelSamplerTests)
 
     add_executable(GTa4StyleRadarAssetPathTests
         tests/radar_asset_paths_tests.cpp
