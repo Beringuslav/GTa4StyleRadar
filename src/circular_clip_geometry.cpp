@@ -59,6 +59,36 @@ namespace gt4sr::radar
         return ClampBlipToCircle(point, 1.0);
     }
 
+    bool ComputeLocalRadiiForScreenCircle(
+        double screenRadius,
+        double stageScaleX,
+        double stageScaleY,
+        double& localRadiusX,
+        double& localRadiusY) noexcept
+    {
+        localRadiusX = 0.0;
+        localRadiusY = 0.0;
+
+        if (!std::isfinite(screenRadius) || screenRadius <= 0.0 ||
+            !std::isfinite(stageScaleX) || stageScaleX == 0.0 ||
+            !std::isfinite(stageScaleY) || stageScaleY == 0.0)
+        {
+            return false;
+        }
+
+        const double radiusX = screenRadius / std::fabs(stageScaleX);
+        const double radiusY = screenRadius / std::fabs(stageScaleY);
+        if (!std::isfinite(radiusX) || !std::isfinite(radiusY) ||
+            radiusX <= 0.0 || radiusY <= 0.0)
+        {
+            return false;
+        }
+
+        localRadiusX = radiusX;
+        localRadiusY = radiusY;
+        return true;
+    }
+
     bool BuildEllipseMaskPolygon(
         Point2D center,
         double radiusX,

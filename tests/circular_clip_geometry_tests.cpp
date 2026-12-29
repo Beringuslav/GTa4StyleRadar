@@ -71,6 +71,31 @@ int main()
     Check(Near(invalidRadius.x, 0.0) && Near(invalidRadius.y, 0.0),
         "invalid radius fails safely to center");
 
+    double localRadiusX = 0.0;
+    double localRadiusY = 0.0;
+    Check(ComputeLocalRadiiForScreenCircle(100.0, 2.0, 1.0,
+        localRadiusX, localRadiusY),
+        "screen circle radii convert through non-uniform stage scale");
+    Check(Near(localRadiusX, 50.0) && Near(localRadiusY, 100.0),
+        "inverse stage scale keeps the rendered screen radii equal");
+
+    Check(ComputeLocalRadiiForScreenCircle(100.0, -2.0, 0.5,
+        localRadiusX, localRadiusY),
+        "mirrored stage axes are supported");
+    Check(Near(localRadiusX, 50.0) && Near(localRadiusY, 200.0),
+        "mirrored axes use scale magnitudes");
+
+    Check(!ComputeLocalRadiiForScreenCircle(100.0, 0.0, 1.0,
+        localRadiusX, localRadiusY),
+        "zero stage scale is rejected");
+    Check(Near(localRadiusX, 0.0) && Near(localRadiusY, 0.0),
+        "failed scale conversion clears output radii");
+
+    Check(!ComputeLocalRadiiForScreenCircle(
+        std::numeric_limits<double>::infinity(), 1.0, 1.0,
+        localRadiusX, localRadiusY),
+        "non-finite screen radius is rejected");
+
     Polyline2D maskPolygon;
     Check(BuildEllipseMaskPolygon({0.0, 0.0}, 1.0, 1.0, 64, maskPolygon),
         "runtime circular mask polygon is generated");

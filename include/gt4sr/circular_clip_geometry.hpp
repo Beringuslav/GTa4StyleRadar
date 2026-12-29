@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <vector>
 
 namespace gt4sr::radar
@@ -37,6 +38,16 @@ namespace gt4sr::radar
     // viewport coordinate while preserving its direction from the center.
     // This is geometry only; it does not hook or alter the game renderer.
     Point2D ClampBlipToCircularViewport(Point2D point) noexcept;
+
+    // Converts a desired screen-space circle radius into local X/Y radii
+    // before a non-uniform Scaleform stage transform. Scale magnitudes are
+    // used so mirrored axes remain valid.
+    bool ComputeLocalRadiiForScreenCircle(
+        double screenRadius,
+        double stageScaleX,
+        double stageScaleY,
+        double& localRadiusX,
+        double& localRadiusY) noexcept;
 
     // Builds a closed polygon suitable for a runtime Scaleform mask. The
     // caller supplies radii in the target mask's local coordinate space;

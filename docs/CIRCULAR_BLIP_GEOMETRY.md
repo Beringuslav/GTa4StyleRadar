@@ -28,7 +28,9 @@ The eventual runtime adapter must preserve route slots, order, colour, alpha, wi
 
 ## Runtime Scaleform mask geometry
 
-The helper `BuildEllipseMaskPolygon` creates a closed polygon that can be used to construct a Scaleform mask at runtime. It does not edit or replace `minimap.gfx`. The radii are supplied in the mask's local coordinate space; unequal X/Y radii can compensate for a non-uniform Scaleform stage transform so the resulting viewport is circular in screen pixels.
+The helper `BuildEllipseMaskPolygon` creates a closed polygon that can be used to construct a Scaleform mask at runtime. It does not edit or replace `minimap.gfx`. The radii are supplied in the mask's local coordinate space.
+
+The helper `ComputeLocalRadiiForScreenCircle` converts a desired screen-space radius into local X/Y radii by dividing through the absolute stage scale on each axis. This compensates for non-uniform Scaleform stage transforms so the mask remains circular in screen pixels. The runtime adapter must supply the actual target-build transform values; the helper does not discover them.
 
 The runtime integration research identifies separate maskable layers for map content and foreground 3D blips/GPS. The 2D blip layer is separate from the health/status container, so it must be handled selectively rather than masking the entire unmasked root and accidentally clipping HUD elements.
 
@@ -64,4 +66,4 @@ Sources:
 - https://github.com/TheeBabyGoat/GameSource/blob/0742398c38d94cbc2c200648145519a833c4a616/source/frontend/MiniMapRenderThread.h
 - https://github.com/ThirteenAG/WidescreenFixesPack/blob/8444289954f4adccb04a575ff9a14143f31a6993/source/GTAV.FusionFix/Minimap.ixx
 
-Status: point projection, icon-safe radial clamping, segment/polyline clipping and closed runtime-mask polygon geometry are implemented and unit-tested; target-build runtime hooks remain unverified and are not claimed complete.
+Status: point projection, icon-safe radial clamping, segment/polyline clipping, local mask-radius conversion and closed runtime-mask polygon geometry are implemented and unit-tested; target-build runtime hooks remain unverified and are not claimed complete.
