@@ -150,3 +150,29 @@ This is a state-preservation building block, not a renderer or a game hook. It d
 References:
 - Microsoft `ID3D11DeviceContext1::SwapDeviceContextState`: https://learn.microsoft.com/en-us/windows/win32/api/d3d11_1/nf-d3d11_1-id3d11devicecontext1-swapdevicecontextstate
 - Microsoft `ID3D11Device1::CreateDeviceContextState`: https://learn.microsoft.com/en-us/windows/win32/api/d3d11_1/nf-d3d11_1-id3d11device1-createdevicecontextstate
+
+
+## Off-screen D3D11 ring renderer
+
+A first renderer backend now converts the existing `RingRenderPlan` into coloured D3D11 triangle geometry and draws it into a caller-supplied render-target view. It uses caller-supplied meter colours and outline colour; it contains no hardcoded game palette values. The health, armor and special-ability fill amounts come from the supplied plan, while the existing radial wave-fill geometry determines the animated terminal edge.
+
+The renderer:
+- accepts an existing immediate D3D11 device/context and a caller-selected render target;
+- derives the active viewport before entering its private context state;
+- generates meter-fill, separator and inner/outer contour triangles on the CPU;
+- uses alpha blending and an off-screen/caller-provided render target;
+- wraps pipeline changes in `D3D11ContextStateGuard` and restores the caller's context state;
+- fails initialization if D3D11.1 state isolation or the shader compiler runtime is unavailable.
+
+The HLSL shaders are compiled at renderer initialization by dynamically loading the Windows `d3dcompiler_47.dll`; this avoids making that DLL a static import required merely to load the ASI. If the compiler DLL or its compile entry point is unavailable, renderer initialization fails without enabling any game hook.
+
+A WARP test renders a 128×128 ring target using synthetic colours and verifies actual readback pixels for:
+- transparent center;
+- a full health arc;
+- a half-filled armor arc;
+- an empty special-ability segment;
+- the outer outline.
+
+This validates the off-screen D3D11 draw path and state restoration on a software device. It does not identify or access GTA V's backbuffer, prove the correct in-game viewport/position, establish Present callback order, or provide gameplay-only gating. The renderer is not registered with the game and is not active in the ASI runtime.
+
+The renderer draws only the ring presentation. It does not clip the game's original map, blips or GPS, suppress the original Scaleform meter art, sample live game values, or alter the pause-map presentation.

@@ -1,0 +1,93 @@
+#pragma once
+
+#include "gt4sr/d3d11_context_state_guard.hpp"
+#include "gt4sr/ring_geometry.hpp"
+#include "gt4sr/meter_pixel_sampler.hpp"
+
+#include <d3d11.h>
+#include <wrl/client.h>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
+namespace gt4sr::radar
+{
+    struct D3D11RingRenderStyle
+    {
+        std::array<Rgba8, 3> meterColors{};
+        Rgba8 outlineColor{};
+    };
+
+    struct D3D11RingRenderSettings
+    {
+        // Center is relative to the active viewport, in pixels.
+        double centerX = 0.0;
+        double centerY = 0.0;
+        double pixelsPerUnit = 1.0;
+        double elapsedSeconds = 0.0;
+        double phaseOffset = 0.0;
+        unsigned int subdivisionsAcrossBand = 32;
+        unsigned int subdivisionsPerFullCircle = 256;
+    };
+
+    class D3D11RingRenderer
+    {
+    public:
+        D3D11RingRenderer() = default;
+        ~D3D11RingRenderer();
+
+        D3D11RingRenderer(const D3D11RingRenderer&) = delete;
+        D3D11RingRenderer& operator=(const D3D11RingRenderer&) = delete;
+
+        bool Initialize(ID3D11Device* device, ID3D11DeviceContext* context);
+        bool Render(
+            ID3D11RenderTargetView* target,
+            const RingRenderPlan& plan,
+            const D3D11RingRenderStyle& style,
+            const D3D11RingRenderSettings& settings);
+        void Reset() noexcept;
+        bool IsInitialized() const noexcept { return initialized_; }
+
+    private:
+        struct Vertex
+        {
+            float x;
+            float y;
+            float r;
+            float g;
+            float b;
+            float a;
+        };
+
+        bool AppendMesh(
+            const std::vector<RingVertex>& mesh,
+            const Rgba8& color,
+            const D3D11_VIEWPORT& viewport,
+            const D3D11RingRenderSettings& settings);
+        bool AppendSeparator(
+            const RingSeparatorGeometry& separator,
+            const Rgba8& color,
+            const D3D11_VIEWPORT& viewport,
+            const D3D11RingRenderSettings& settings);
+        bool AppendVertex(
+            const RingVertex& point,
+            const Rgba8& color,
+            const D3D11_VIEWPORT& viewport,
+            const D3D11RingRenderSettings& settings);
+
+        Microsoft::WRL::ComPtr<ID3D11Device> device_;
+        Microsoft::WRL::ComPtr<ID3D11DeviceContext> context_;
+        Microsoft::WRL::ComPtr<ID3D11VertexShader> vertexShader_;
+        Microsoft::WRL::ComPtr<ID3D11PixelShader> pixelShader_;
+        Microsoft::WRL::ComPtr<ID3D11InputLayout> inputLayout_;
+        Microsoft::WRL::ComPtr<ID3D11Buffer> vertexBuffer_;
+        Microsoft::WRL::ComPtr<ID3D11BlendState> blendState_;
+        Microsoft::WRL::ComPtr<ID3D11RasterizerState> rasterizerState_;
+        Microsoft::WRL::ComPtr<ID3D11DepthStencilState> depthStencilState_;
+        D3D11ContextStateGuard contextStateGuard_;
+        std::vector<Vertex> vertices_;
+        bool initialized_ = false;
+    };
+}

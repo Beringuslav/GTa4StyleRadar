@@ -1,5 +1,7 @@
 #include "gt4sr/d3d11_pixel_readback.hpp"
 #include "gt4sr/d3d11_context_state_guard.hpp"
+#include "gt4sr/d3d11_ring_renderer.hpp"
+#include "gt4sr/ring_geometry.hpp"
 #include <d3d11_1.h>
 
 #include <wrl/client.h>
@@ -280,6 +282,144 @@ namespace
             "context-state guard rejects deferred contexts");
     }
 
+
+    bool TestD3D11RingRenderer(ID3D11Device* device,
+        ID3D11DeviceContext* context)
+    {
+        constexpr UINT targetWidth = 128;
+        constexpr UINT targetHeight = 128;
+
+        D3D11_TEXTURE2D_DESC desc{};
+        desc.Width = targetWidth;
+        desc.Height = targetHeight;
+        desc.MipLevels = 1;
+        desc.ArraySize = 1;
+        desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        desc.SampleDesc.Count = 1;
+        desc.Usage = D3D11_USAGE_DEFAULT;
+        desc.BindFlags = D3D11_BIND_RENDER_TARGET;
+
+        ComPtr<ID3D11Texture2D> texture;
+        if (!Check(SUCCEEDED(device->CreateTexture2D(
+            &desc, nullptr, texture.GetAddressOf())),
+            "WARP creates the ring renderer target texture"))
+        {
+            return false;
+        }
+
+        ComPtr<ID3D11RenderTargetView> target;
+        if (!Check(SUCCEEDED(device->CreateRenderTargetView(
+            texture.Get(), nullptr, target.GetAddressOf())),
+            "WARP creates the ring renderer target view"))
+        {
+            return false;
+        }
+
+        const FLOAT clearColor[4]{ 0.0f, 0.0f, 0.0f, 0.0f };
+        context->ClearRenderTargetView(target.Get(), clearColor);
+        const D3D11_VIEWPORT viewport{
+            0.0f, 0.0f, static_cast<float>(targetWidth),
+            static_cast<float>(targetHeight), 0.0f, 1.0f
+        };
+        context->RSSetViewports(1, &viewport);
+
+        RingBandGeometry band{};
+        if (!Check(BuildRingBandGeometry(30.0, 6.0, band),
+            "ring band geometry is prepared for the D3D11 renderer"))
+        {
+            return false;
+        }
+
+        RingRenderPlan plan{};
+        const std::array<double, 3> meterValues{ 100.0, 50.0, 0.0 };
+        const std::array<double, 3> meterMaxima{ 100.0, 100.0, 100.0 };
+        if (!Check(BuildRingRenderPlan(
+            band, meterValues, meterMaxima, 0.8, 0.8, plan),
+            "ring render plan is prepared for the D3D11 renderer"))
+        {
+            return false;
+        }
+
+        D3D11RingRenderStyle style{};
+        style.meterColors = {
+            Rgba8{ 220, 40, 30, 255 },
+            Rgba8{ 20, 180, 60, 255 },
+            Rgba8{ 30, 80, 220, 255 }
+        };
+        style.outlineColor = { 0, 0, 0, 255 };
+
+        D3D11RingRenderSettings settings{};
+        settings.centerX = 64.0;
+        settings.centerY = 64.0;
+        settings.pixelsPerUnit = 1.0;
+        settings.elapsedSeconds = 0.25;
+        settings.phaseOffset = 0.0;
+        settings.subdivisionsAcrossBand = 64;
+        settings.subdivisionsPerFullCircle = 128;
+
+        D3D11RingRenderer renderer;
+        if (!Check(renderer.Initialize(device, context),
+            "D3D11 ring renderer initializes on WARP"))
+        {
+            return false;
+        }
+        if (!Check(renderer.Render(target.Get(), plan, style, settings),
+            "D3D11 ring renderer draws the supplied ring plan"))
+        {
+            return false;
+        }
+
+        context->Flush();
+        D3D11PixelReadback readback;
+        const D3D11_BOX fullTarget{ 0, 0, 0, targetWidth, targetHeight, 1 };
+        if (!Check(readback.Queue(device, context, texture.Get(), fullTarget, 99),
+            "rendered ring target is queued for pixel verification"))
+        {
+            return false;
+        }
+
+        std::array<std::uint8_t, targetWidth * targetHeight * 4> pixels{};
+        D3D11ReadbackResult result{};
+        if (!Check(WaitForReadback(readback, context, pixels.data(),
+            targetWidth * 4, pixels.size(), result),
+            "rendered ring target is read back from WARP"))
+        {
+            return false;
+        }
+
+        const auto pixelAt = [&](std::size_t x, std::size_t y) -> const std::uint8_t*
+        {
+            return pixels.data() + y * result.rowPitchBytes + x * 4;
+        };
+
+        const std::uint8_t* center = pixelAt(64, 64);
+        const std::uint8_t* health = pixelAt(87, 50);
+        const std::uint8_t* armor = pixelAt(78, 87);
+        const std::uint8_t* emptyAbility = pixelAt(41, 50);
+        const std::uint8_t* outerContour = pixelAt(64, 34);
+
+        const bool centerTransparent = center[3] == 0;
+        const bool healthRed = health[0] > 200 && health[1] < 80 &&
+            health[2] < 80 && health[3] > 240;
+        const bool armorGreen = armor[1] > 150 && armor[0] < 80 &&
+            armor[2] < 100 && armor[3] > 240;
+        const bool emptyAbilityTransparent = emptyAbility[3] == 0;
+        const bool contourBlack = outerContour[0] < 10 &&
+            outerContour[1] < 10 && outerContour[2] < 10 &&
+            outerContour[3] > 240;
+
+        return Check(centerTransparent,
+            "ring renderer leaves the center transparent") &&
+            Check(healthRed,
+                "full health segment is rasterized with its supplied colour") &&
+            Check(armorGreen,
+                "half armor segment is rasterized with its supplied colour") &&
+            Check(emptyAbilityTransparent,
+                "zero special-ability value leaves its segment empty") &&
+            Check(contourBlack,
+                "outer contour is rasterized with the supplied outline colour");
+    }
+
     bool TestRgbaCropAndMeterSampling(ID3D11Device* device,
         ID3D11DeviceContext* context)
     {
@@ -526,6 +666,7 @@ int main()
     }
 
     if (!TestContextStateRestoration(device.Get(), context.Get()) ||
+        !TestD3D11RingRenderer(device.Get(), context.Get()) ||
         !TestDeferredContextRejected(device.Get()) ||
         !TestSingleThreadedContextStateGuard() ||
         !TestRgbaCropAndMeterSampling(device.Get(), context.Get()) ||
