@@ -50,3 +50,45 @@ Do not turn a hypothesis into a hard-coded implementation detail.
 The project has not yet established a verified way to replace or reshape the
 original radar while preserving its full behavior. That is the primary
 technical research task after the bootstrap build.
+
+
+## Findings from the first public-source pass (29 December 2026)
+
+### HUD and Scaleform interfaces
+
+- The Script Hook V .NET HUD API exposes operations such as showing/hiding the
+  radar, reading/writing radar zoom, and locking/unlocking radar direction or
+  position. These are useful controls, but they do not expose a documented
+  operation for changing the radar's clipping shape or replacing its renderer.
+  Reference: https://nitanmarcel.github.io/scripthookvdotnet/scripting_v3/GTA.UI.Hud.html
+- The FiveM Scaleform guide confirms that GTA V uses Scaleform GFx for GUI
+  content and documents the general movie-call workflow. It does not identify
+  the exact Legacy radar movie contract or prove that replacing that movie is
+  sufficient to preserve every native radar state.
+  Reference: https://docs.fivem.net/docs/scripting-manual/using-scaleform/
+- The Script Hook V .NET Scaleform wrapper demonstrates the general movie
+  request/render API, but it is a managed wrapper and not proof of a stable
+  native ASI hook into the original radar.
+  Reference: https://github.com/scripthookvdotnet/scripthookvdotnet/blob/main/source/scripting_v3/GTA/Scaleform.cs
+
+### Minimap assets and renderer clues
+
+- Public community documentation describes the minimap as using map tiles,
+  textures, metadata, and geometry assets. This suggests that map artwork,
+  map composition, and HUD presentation must be investigated as separate layers.
+  Reference: https://fam-tools.com/guides/fivem-map-tiles-and-radar-textures
+- A public community project describes the minimap and pause map as tiled map
+  content. This is useful background only; it is not an authoritative description
+  of all Legacy renderer internals.
+  Reference: https://github.com/alexlicuriceanu/extra-map-tiles
+- FiveM-specific Scaleform overlays and APIs cannot be assumed to be available
+  to a single-player external ASI. Treat them as architectural clues, not a
+  dependency or implementation route.
+
+### Decision
+
+Do not replace the radar with a standalone drawn map. The next research target
+is to establish whether Legacy exposes a safe way to retain the game's own map
+render target and change only its viewport/mask, while drawing the three
+status arcs as a separate overlay. The public material reviewed so far does
+not prove that such a hook is available through Script Hook V alone.
