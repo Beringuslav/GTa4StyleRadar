@@ -47,6 +47,32 @@ class com.rockstargames.gtav.minimap.MINIMAP extends MovieClip
     {
         AIR._width = newAirValue;
     }
+
+    function INITIALISE()
+    {
+        CONTENT.setMask(TIMELINE.mapMask);
+    }
+
+    function SET_MASK(maskMC)
+    {
+        MINIMAP_MASK = maskMC;
+    }
+
+    function SET_BLIP_LABEL(mc, str, labelScale)
+    {
+        mc.textLabel = str;
+    }
+
+    function SET_BLIP_DEATH(mc, isDead)
+    {
+        mc.death = isDead;
+    }
+
+    function SET_RADIUS_BLIP_COLOUR(mc, r, g, b, a)
+    {
+        mc.alpha = a;
+    }
+
 }
 '''
 
@@ -75,6 +101,16 @@ class MinimapScaleformInspectorTests(unittest.TestCase):
         self.assertTrue(report["features"]["golf_layout_branch"])
         self.assertTrue(report["features"]["satnav_reattached"])
         self.assertTrue(report["features"]["air_meter_method"])
+
+    def test_reports_blip_presentation_and_mask_methods(self):
+        report = analyze_source(SAMPLE)
+        self.assertIn("SET_BLIP_LABEL", report["blip_presentation_methods"])
+        self.assertIn("SET_BLIP_DEATH", report["blip_presentation_methods"])
+        self.assertIn("SET_RADIUS_BLIP_COLOUR", report["blip_presentation_methods"])
+        self.assertEqual(report["blip_position_method_candidates"], [])
+        self.assertEqual(report["mask_methods"], ["SET_MASK"])
+        self.assertTrue(report["features"]["map_content_mask_applied"])
+        self.assertTrue(report["features"]["mask_method_present"])
 
     def test_missing_method_is_reported(self):
         source = SAMPLE.replace(

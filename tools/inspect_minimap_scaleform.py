@@ -23,6 +23,11 @@ REQUIRED_METHODS = (
     "SET_AIR_BAR",
 )
 
+_POSITION_METHOD_RE = re.compile(
+    r"(?:BLIP.*(?:POSITION|COORD|CLAMP|LIMIT)|(?:POSITION|COORD|CLAMP|LIMIT).*BLIP)",
+    re.IGNORECASE,
+)
+
 _METHOD_RE = re.compile(
     r"\bfunction\s+(?P<name>[A-Za-z_$][\w$]*)\s*"
     r"\((?P<args>[^)]*)\)\s*\{"
@@ -126,6 +131,7 @@ def analyze_source(source: str, source_path: str = "<memory>") -> dict[str, Any]
     methods = extract_methods(source)
     class_match = _CLASS_RE.search(source)
     setup_body = methods.get("SETUP_HEALTH_ARMOUR", {}).get("body", "")
+    initialise_body = methods.get("INITIALISE", {}).get("body", "")
 
     features = {
         "small_status_layout": "HEALTH_ARMOUR_ABILITY_SMALL" in setup_body,
@@ -140,9 +146,18 @@ def analyze_source(source: str, source_path: str = "<memory>") -> dict[str, Any]
         ),
         "status_container_referenced": "HEALTH_ARMOUR_ABILITY" in setup_body,
         "air_meter_method": "SET_AIR_BAR" in methods,
+        "map_content_mask_applied": bool(
+            re.search(r"CONTENT\\s*\\.\\s*setMask\\s*\\(", initialise_body, re.IGNORECASE)
+        ),
+        "mask_method_present": "SET_MASK" in methods,
     }
 
     missing = [name for name in REQUIRED_METHODS if name not in methods]
+    blip_methods = sorted(name for name in methods if "BLIP" in name.upper())
+    blip_position_candidates = sorted(
+        name for name in methods if _POSITION_METHOD_RE.search(name)
+    )
+    mask_methods = sorted(name for name in methods if "MASK" in name.upper())
     method_report = {
         name: {
             "present": name in methods,
@@ -157,6 +172,9 @@ def analyze_source(source: str, source_path: str = "<memory>") -> dict[str, Any]
         "class": class_match.group("name") if class_match else None,
         "methods": method_report,
         "features": features,
+        "blip_presentation_methods": blip_methods,
+        "blip_position_method_candidates": blip_position_candidates,
+        "mask_methods": mask_methods,
         "missing_required_methods": missing,
         "ready_for_manual_review": not missing and class_match is not None,
         "limitations": [
