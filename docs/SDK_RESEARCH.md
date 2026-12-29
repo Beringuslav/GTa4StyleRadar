@@ -241,3 +241,32 @@ Adrian Courrèges' 2015 PC DirectX 11 frame analysis describes the minimap map t
 This is historical evidence only, not proof for current GTA V Legacy. It does not identify modern executable functions, call sites, ABI, exact draw ordering, GPS path, blip path, or whether the same scissor state is used for expanded gameplay radar. No address, signature, or hook may be derived from this article. Use it solely to formulate questions for later inspection of the exact target build.
 
 Reference: https://cgvr.cs.uni-bremen.de/teaching/vr_literatur/GTA%20V%20-%20Graphics%20Study%20-%20Adrian%20Courreges.pdf (section “UI / Mini-Map”, published 2 November 2015)
+
+
+### Script Hook V SDK texture and presentation APIs (29 December 2026)
+
+A publicly reproduced Script Hook V SDK header bearing Alexander Blade's original SDK copyright documents more than native invocation:
+
+- `createTexture(const char* texFileName)` loads a PNG and returns an internal texture ID; the header recommends a full path and says texture deletion occurs automatically when scripts reload.
+- `drawTexture(...)` draws or updates a texture instance. Its parameters include draw order, instance index, lifetime, normalized screen size/position, texture center, rotation, aspect-ratio correction and RGBA tint. The header notes up to 64 instances per texture and requires repeated calls to keep an instance visible.
+- Both texture functions are documented as callable only on the same thread as native calls.
+- `PresentCallback`, `presentCallbackRegister` and `presentCallbackUnregister` are also documented. The header identifies this as an `IDXGISwapChain::Present` callback immediately before the actual Present call; render-test calls do not trigger it. The callback parameter is shown as an `IDXGISwapChain*`. The header explicitly warns not to call natives inside the callback. Registration is specified for DLL attach and unregistration for DLL detach.
+
+This corrects an earlier overly narrow description of the Script Hook V SDK as native-call-only. The SDK does expose a supported candidate path for drawing ASI-owned textures and a separate Direct3D presentation callback. Neither is a radar-specific clipping API.
+
+**Project consequences:**
+- `radardisc.png` can potentially be drawn with `createTexture` + repeated `drawTexture` calls from a registered Script Hook V script thread.
+- The existing DllMain diagnostics worker is not that script thread and must not call these APIs.
+- The Present callback must not call natives; any required game-state snapshot must be sampled on the script thread and transferred safely.
+- These APIs cannot retroactively clip original map tiles, blips, off-screen indicators or GPS route geometry.
+- Original meter art still requires a narrow runtime suppression mechanism; a texture overlay does not solve it.
+- Do not add a callback or texture calls until the Script Hook V dependency, exact runtime exports, target-build compatibility, callback lifecycle and gameplay-only gate are integrated and validated.
+
+Sources:
+- Public Script Hook V SDK header reproduction, including original SDK copyright and API comments: https://github.com/DevBlocky/ScriptHookV_Template/blob/master/inc/main.h
+- Matching public SDK declarations: https://github.com/Give-Two/ScriptHookV/blob/master/SDK/inc/main.h
+- Official Script Hook V page and developer SDK link: https://www.dev-c.com/gtav/scripthookv/
+- Microsoft DXGI Present: https://learn.microsoft.com/en-us/windows/win32/api/dxgi/nf-dxgi-idxgiswapchain-present
+- Microsoft DXGI ResizeBuffers: https://learn.microsoft.com/en-us/windows/win32/api/dxgi/nf-dxgi-idxgiswapchain-resizebuffers
+
+Evidence status: public SDK-header contract; not yet verified against the exact ScriptHookV.dll version installed with the user's target Legacy build.

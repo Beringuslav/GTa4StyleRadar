@@ -1,73 +1,108 @@
-# Direct3D presentation overlay research
+# Script Hook V presentation and texture overlay research
 
-Status: candidate-only investigation. No Present hook is implemented, enabled, or approved. No assumption is made here about the exact rendering backend used by the target Legacy build until it is observed directly.
+Status: documented SDK capabilities are now identified, but no overlay is implemented or enabled. The project still has no verified gameplay-only radar context, no selective original-meter suppression, and no circular clipping hook for original map/blip/GPS content.
 
-## 1. What the public API establishes
+## 1. Script Hook V SDK rendering APIs
 
-The official Script Hook V page describes the library as a way to call GTA V script native functions from custom ASI plugins. It does not document a general radar-renderer callback, a circular clip API, or a way to intercept the game's map/blip/GPS submissions.
+A publicly reproduced Script Hook V SDK header (bearing Alexander Blade's original SDK copyright notice) documents these interfaces:
 
-Microsoft documents `IDXGISwapChain::Present` as presenting a rendered image to the output. This makes a Present-stage callback a plausible location for an ASI-owned overlay, but only after the actual game backend and swap chain have been identified.
+- `createTexture(const char* texFileName)` loads a PNG texture and returns an internal texture ID. The SDK comment recommends a full path. Texture deletion is automatic when the game reloads scripts.
+- `drawTexture(...)` draws/updates a texture instance. Its arguments include instance index, global draw level, lifetime in milliseconds, normalized screen-space size and position, texture-space center, rotation, aspect-ratio correction, and RGBA tint.
+- Each texture supports up to 64 simultaneous instances. The corresponding draw call must be repeated often enough to keep the instance visible; the header says its parameters are updated each time the script calls `drawTexture`.
+- Both texture functions are documented as callable only from the same thread used for Script Hook V native calls.
 
-Sources:
-- Script Hook V: https://www.dev-c.com/gtav/scripthookv/
-- DXGI Present: https://learn.microsoft.com/en-us/windows/win32/api/dxgi/nf-dxgi-idxgiswapchain-present
+This is a supported candidate for drawing the ASI-owned `radardisc/radardisc.png` and possibly other pre-rendered texture elements. It avoids introducing a separate hand-written DXGI detour for simple textured artwork.
 
-## 2. What Present cannot prove or solve
+**Important distinction:** `drawTexture` is not a map renderer, clipping API, or primitive/arc drawing API. It cannot retroactively clip the game's map tiles, blips, off-screen indicators, or GPS route. The three dynamic 120-degree meter fills still need a suitable renderer/input path; the existing `RingRenderPlan` only describes their geometry.
 
-Present is a frame-level presentation boundary. It is not a callback for the radar, Scaleform, or HUD. It does not expose a semantic list of radar pixels, blips, or GPS segments.
+The SDK header also documents a separate `PresentCallback` API:
 
-Consequences:
-- It cannot retroactively apply a true circular clip to the original map, blips, and GPS geometry after those elements have already been drawn.
-- It does not, by itself, distinguish small gameplay radar, expanded gameplay radar, pause map, frontend map, or hidden-radar states.
-- It cannot prove that the original health/armor/ability visuals can be suppressed selectively.
-- A full-frame overlay that paints over the square corners would be a cosmetic cover-up, not the required renderer-side clipping. That approach is rejected.
+- `typedef void(*PresentCallback)(void*)`
+- `presentCallbackRegister(PresentCallback)`
+- `presentCallbackUnregister(PresentCallback)`
 
-Therefore Present is not the core radar solution. At most, it may become the final drawing point for the independent ring artwork and meter arcs, after separate proof of correct timing and scope.
+The header comments identify the callback as an `IDXGISwapChain::Present` callback, called immediately before the actual `Present` method. Render-test calls do not trigger it. The opaque callback parameter is shown in the header's example signature as an `IDXGISwapChain*`. The header explicitly warns that native calls must not be made inside the callback. Registration is documented for DLL attach and unregistration for DLL detach.
 
-## 3. Preconditions before a Present-stage overlay is considered
+This callback is a candidate for custom Direct3D drawing only after the actual callback parameter, game device/context, thread, and graphics-state lifecycle have been verified. It is not required merely to call `drawTexture`, and the project must not register it until the Script Hook V runtime dependency and lifecycle are integrated safely.
 
-All of these must be established on the exact supported GTA V Legacy build:
+Source evidence:
+- Public Script Hook V SDK header reproduction, including original SDK copyright and API comments: https://github.com/DevBlocky/ScriptHookV_Template/blob/master/inc/main.h
+- Matching public SDK declarations: https://github.com/Give-Two/ScriptHookV/blob/master/SDK/inc/main.h
+- Official Script Hook V product page and developer SDK link: https://www.dev-c.com/gtav/scripthookv/
 
-1. Identify the actual graphics API and swap-chain implementation; do not infer it from a mod, a setting, or a generic GTA V assumption.
-2. Identify which swap chain belongs to the game window and whether more than one relevant chain exists.
-3. Establish callback order relative to the game's complete HUD composition.
-4. Establish the correct backbuffer, viewport, dimensions, format, aspect ratio, and safe-zone behavior.
-5. Establish a reliable gameplay-HUD state signal that excludes pause maps, other frontend screens, loading screens, and hidden radar.
-6. Save and restore every graphics state changed by the overlay.
-7. Handle resize, fullscreen transitions, device removal/reset, and resource recreation.
-8. Keep rendering work bounded and avoid allocations, file I/O, logging storms, or blocking waits inside the presentation callback.
-9. Verify that missing textures or unsupported devices disable the overlay safely without affecting the game's own Present call.
+The public header copies are supporting evidence for the SDK contract, not a substitute for checking the exact SDK/runtime version installed with the target game. Do not copy third-party mod implementation code into this project.
 
-Microsoft documents device-removed/device-reset handling and swap-chain buffer resizing as required lifecycle concerns:
-- https://learn.microsoft.com/en-us/windows/desktop/api/dxgi/nf-dxgi-idxgiswapchain-resizebuffers
-- https://learn.microsoft.com/en-us/windows/uwp/gaming/handling-device-lost-scenarios
+## 2. Threading and lifecycle rules
 
-## 4. Separate the ring from the clipping problem
+The public SDK header establishes the following separation:
 
-The project has three independent visual/data tasks:
-
-| Task | Potential location | Current status |
+| Operation | Documented execution context | Project rule |
 |---|---|---|
-| Clip original map imagery | Original radar render pass or shared renderer clip | Unknown; no hook |
-| Clip original blips and off-screen indicators | Shared clip or original blip submission path | Unknown; no hook |
-| Clip original GPS route | Shared clip or GPS route submission path | Unknown; no hook |
-| Draw `radardisc.png` | Potentially a validated late overlay stage | Candidate only |
-| Draw three meter arcs | Potentially the same late overlay stage, driven by verified live values | Candidate only |
-| Hide original meter art | Narrow, verified Scaleform/HUD path | Unknown; no hook |
+| `createTexture` | Same thread as native calls | Load the external ring texture from the registered script thread, not from DllMain or Present |
+| `drawTexture` | Same thread as native calls | Update texture instances from the registered script thread |
+| Native calls | Script Hook V script/native context | Never call from the Present callback |
+| Present callback | Immediately before swap-chain Present | Use only for graphics work that has been independently validated |
+| Callback registration | DLL attach | Register only after the runtime dependency/lifecycle is explicitly integrated |
+| Callback unregistration | DLL detach | Unregister before plugin teardown |
 
-A late overlay can draw new artwork but cannot replace the original renderer's responsibility for the map, blips, or route. Do not let progress on the overlay be presented as progress on clipping.
+The existing project starts a read-only worker from DllMain. That worker is not the Script Hook V script thread and must not call `createTexture`, `drawTexture`, or game natives. The current bootstrap remains inert until the Script Hook V SDK interface is added and validated.
 
-## 5. Next controlled investigation
+Any state needed by a Present callback must be sampled on the script thread and transferred through a small, race-safe snapshot. The callback must not invoke natives or wait for the script thread.
 
-When the target game can be inspected, begin with a read-only graphics observation pass. Record:
-- executable PE identity and game build;
-- active graphics API;
-- swap-chain count, dimensions, format, and window association;
-- presentation callback timing relative to visible HUD composition;
-- radar bounds in small and expanded gameplay states;
-- behavior while the pause map is open;
-- whether the radar is hidden or replaced by contextual HUD modes.
+## 3. What the SDK overlay APIs can and cannot do
 
-Do not change graphics state, draw test geometry, suppress UI, or patch render calls during this first observation pass. The purpose is to collect enough evidence to decide whether a Present-stage ring overlay is viable.
+| Task | SDK path | Status |
+|---|---|---|
+| Draw ASI-owned `radardisc.png` | `createTexture` + repeated `drawTexture` calls | Documented candidate; not implemented |
+| Draw a static pre-rendered segment texture | `drawTexture` with RGBA tint | Documented candidate; variable fill semantics and asset strategy still unresolved |
+| Draw arbitrary dynamic ring geometry | Custom graphics work from Present callback, or another verified renderer | Possible in principle; not yet implemented or validated |
+| Clip original map tiles to a circle | Not provided by these APIs | Unsolved |
+| Clip original blips/off-screen markers | Not provided by these APIs | Unsolved |
+| Clip original GPS route | Not provided by these APIs | Unsolved |
+| Hide only original health/armor/ability art | Not provided by these APIs | Unsolved |
 
-The renderer-side clipping investigation remains separate and requires earlier game-owned map/blip/GPS draw-stage evidence. No game-specific function address, signature, offset, or internal symbol is proposed by this document.
+A late presentation overlay cannot change pixels or geometry already submitted by the original radar renderer. Never cover the square radar corners with an opaque patch as a substitute for correct circular clipping.
+
+## 4. Gameplay-only visibility gate
+
+The SDK does not provide a semantic "gameplay radar is visible" callback. A script can query public natives such as `IS_MINIMAP_RENDERING`, `IS_RADAR_HIDDEN`, and `IS_PAUSE_MENU_ACTIVE`, but these do not yet form a complete classifier for small radar, expanded gameplay radar, pause-map page, custom maps, interiors, loading screens, and other frontend states.
+
+The conservative policy is:
+
+- Do not draw the ring when the pause menu is active.
+- Do not draw when the minimap is not rendering or the radar is hidden.
+- Do not assume these checks alone distinguish every frontend/custom-map state.
+- Keep the overlay disabled for any state whose gameplay-only status is not established.
+- The expanded gameplay radar remains a separate unresolved state because a read-only standalone big-map state query has not been verified.
+
+The pause-menu map is explicitly out of scope and must remain unchanged.
+
+## 5. Graphics callback constraints
+
+Microsoft defines `IDXGISwapChain::Present` as presentation of a rendered image. It is a frame-level boundary, not a radar-specific event. The Script Hook V SDK callback occurs before the actual Present call, but that timing alone does not establish whether the game has completed every HUD layer for every target build.
+
+If custom Direct3D work is eventually required, validate:
+- the actual swap-chain/device/context supplied by the callback;
+- callback order relative to the complete HUD;
+- backbuffer format, dimensions, viewport and aspect ratio;
+- graphics-state preservation;
+- resize/fullscreen/device-reset and resource recreation;
+- callback reentrancy, thread constraints and teardown;
+- gameplay-only gating and pause-map exclusion.
+
+Microsoft documents that `ResizeBuffers` changes the swap-chain backbuffer size/format/count and that device removal/reset must be handled. Any custom renderer must recreate resources safely.
+
+References:
+- DXGI Present: https://learn.microsoft.com/en-us/windows/win32/api/dxgi/nf-dxgi-idxgiswapchain-present
+- DXGI ResizeBuffers: https://learn.microsoft.com/en-us/windows/win32/api/dxgi/nf-dxgi-idxgiswapchain-resizebuffers
+- Device lost handling: https://learn.microsoft.com/en-us/windows/uwp/gaming/handling-device-lost-scenarios
+
+## 6. Next implementation research
+
+1. Integrate the Script Hook V SDK dependency without vendoring proprietary runtime binaries or copying unrelated mod code.
+2. Confirm the exact runtime exports and supported Legacy build compatibility.
+3. Build a script-thread-only, read-only state sampler; do not activate any overlay until its visibility policy is safe.
+4. Add a non-invasive texture API adapter for `createTexture` / `drawTexture`, initially behind a disabled feature gate.
+5. Separately solve original map/blip/GPS clipping and original meter-art suppression. Neither may be approximated by a late overlay.
+
+No game-specific address, signature, offset, or internal renderer symbol is proposed here.

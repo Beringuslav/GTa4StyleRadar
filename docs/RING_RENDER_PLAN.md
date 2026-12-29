@@ -21,6 +21,6 @@ A non-finite meter value, non-finite or non-positive maximum, invalid or interna
 
 ## Renderer boundary
 
-The plan is data only. It does not rasterize arcs, choose black outline colors, load `radardisc.png`, upload textures, access a Direct3D device, hook Present, or change the game's radar. The eventual renderer must separately prove its target, draw order, state restoration, resize/device-reset handling, and gameplay-only gating.
+The plan is data only. It does not rasterize arcs, choose black outline colors, load `radardisc.png`, upload textures, access a Direct3D device, register a Present callback, or change the game's radar. The public Script Hook V SDK documents `createTexture` / `drawTexture` for script-thread texture overlays and a separate Present callback for custom graphics work. These are candidate backends only; neither has been integrated. The eventual renderer must separately prove its target, draw order, state restoration, resize/device-reset handling, threading contract, and gameplay-only gating. See [D3D_PRESENT_OVERLAY_RESEARCH.md](D3D_PRESENT_OVERLAY_RESEARCH.md).
 
 The original `radarmasksm` and `radarmasklg` assets, `minimap.gfx`, and pause-map presentation remain outside this feature's modification scope.
