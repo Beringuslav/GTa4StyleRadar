@@ -552,4 +552,19 @@ The project’s visual specification remains authoritative: the health, armour, 
 - `textfieldAutoScroll` scrolls overflowing text horizontally and has no project-relevant radar behavior.
 - `Debug` exposes Scaleform diagnostic calls, but does not provide a runtime radar control mechanism.
 
+## Additional HUD movie registration and inverted-blip symbol mappings
 
+The supplied `hud.gfx` root-frame action constructs `com.rockstargames.gtav.hud.NEW_HUD`, assigns it to the root `HUD` variable, and calls `HUD.INITIALISE(this)`. This confirms the root movie's initialization entry point for the ordinary HUD manager. It does not show that the gameplay minimap is owned by `NEW_HUD`; the previously documented `HUD_TYPE` / `MINIMAP_TYPE` distinction remains important.
+
+The supplied symbol-registration actions map the following additional inverted radar symbols to the shared class `com.rockstargames.gtav.minimap.InvertedBlip`:
+
+| Registered symbol | ActionScript class |
+|---|---|
+| `radar_hanger_inverted` | `com.rockstargames.gtav.minimap.InvertedBlip` |
+| `radar_helipad_inverted` | `com.rockstargames.gtav.minimap.InvertedBlip` |
+
+Together with the previously reviewed business, dock, garage, and safehouse registrations, this confirms that multiple location-symbol variants share the same RGB-inversion styling class. The mapping establishes class registration only; it does not establish when the symbols are instantiated, their selection conditions, or their positioning/rendering behavior.
+
+The other supplied `Object.registerClass` actions register ordinary HUD components (including wanted stars, help text, subtitles, weapon UI, inventory, and radio wheel) or text-scrolling helpers. They add no demonstrated gameplay-radar rendering or control path and are not expanded here.
+
+The supplied sprite-frame actions containing only `stop();` merely stop their respective timelines at the current frame. They provide no additional radar behavior and are not treated as implementation evidence.
