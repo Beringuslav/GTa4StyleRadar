@@ -107,6 +107,7 @@ if(BUILD_TESTING)
         src/d3d11_pixel_readback.cpp
         src/d3d11_context_state_guard.cpp
         src/d3d11_ring_renderer.cpp
+        src/ring_geometry.cpp
         src/meter_pixel_sampler.cpp
     )
     target_include_directories(GTa4StyleRadarD3D11ReadbackTests PRIVATE include)
