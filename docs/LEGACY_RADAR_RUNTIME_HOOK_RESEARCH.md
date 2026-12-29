@@ -94,6 +94,22 @@ The inspected FusionFix file does not establish a GPS `RenderNavPath` hook. The 
 Source:
 - https://github.com/ThirteenAG/WidescreenFixesPack/blob/8444289954f4adccb04a575ff9a14143f31a6993/source/GTAV.FusionFix/Minimap.ixx
 
+## Independent WebAssembly-port cross-check
+
+The public `caruno-git/playgta5-to-rust` project contains a generated Rust translation of a GTA V WebAssembly build. Its generated function catalog identifies:
+
+- `CMiniMap_RenderThread::SetMaskOnLayer(bool, int)` as function index 35261;
+- `CMiniMap_RenderThread::RenderNavPath(...)` as function index 35417.
+
+The translated call graph shows `SetMaskOnLayer` being called from minimap container setup, minimap property setup, pause-menu setup and container removal. It also shows the GPS control path calling `RenderNavPath`. This is an independent behavioral cross-check for the function roles and their separation.
+
+This repository is a translation of a browser/WebAssembly game build, not the Windows GTA V Legacy executable. Its function indexes, linear-memory addresses, ABI and generated Rust are **not** usable as PC hook signatures, offsets or calling conventions. Use it only to corroborate behavior and call relationships.
+
+Sources:
+- https://github.com/caruno-git/playgta5-to-rust/blob/6cdaf150d02f51dd467f0df550293d158906bf0a/linked/generated/gen008/src/f_035261_cminimap_renderthread_setmaskonlayer_bool_int.rs
+- https://github.com/caruno-git/playgta5-to-rust/blob/6cdaf150d02f51dd467f0df550293d158906bf0a/linked/generated/gen008/src/f_035417_cminimap_renderthread_rendernavpath_int_int_rage_vector3_ptr_rag.rs
+- https://github.com/caruno-git/playgta5-to-rust
+
 ## A separate Legacy ASI hook example — and why it is not our solution
 
 The public `WorldTravelTeam/ASI` source contains minimap hooks for:
