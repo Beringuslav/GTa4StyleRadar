@@ -515,4 +515,41 @@ The supplied `GTAVUIUtils.getAdjustedSegmentPct(pct, segmentW, gapW, numSegments
 
 This is a potentially relevant mathematical reference for segmented meter fills. It is not a radial renderer and does not establish that the original GTA V radar uses this helper. GTa4StyleRadar's three equal 120-degree ring segments remain project-owned geometry and should use independently implemented, tested calculations.
 
+## HUD colour palette and Scaleform colour application
+
+### `com.rockstargames.ui.utils.HudColour` and `HudColourLite`
+
+The supplied `HudColour` class extends `HudColourLite` and exposes the HUD palette identifiers. The constructor initializes its returned colour fields to white (RGB 255, 255, 255) with alpha 100; this is only the object's default state, not the actual value of every palette entry.
+
+The following identifiers are directly relevant to the gameplay radar and navigation presentation:
+
+| Palette identifier | ID | Supplied meaning |
+|---|---:|---|
+| `HUD_COLOUR_RADAR_HEALTH` | 25 | Radar health |
+| `HUD_COLOUR_RADAR_ARMOUR` | 26 | Radar armour |
+| `HUD_COLOUR_RADAR_DAMAGE` | 27 | Radar damage |
+| `HUD_COLOUR_WAYPOINT` | 142 | Waypoint |
+| `HUD_COLOUR_WAYPOINTLIGHT` | 150 | Light waypoint variant |
+| `HUD_COLOUR_WAYPOINTDARK` | 151 | Dark waypoint variant |
+| `HUD_COLOUR_OBJECTIVE_ROUTE` | 156 | Objective route |
+
+The class also defines general palette entries such as red (6), blue (9), light blue (10), yellow (12), and green (18). The supplied source establishes the identifiers and labels, but does not provide the actual runtime RGB values for those entries.
+
+### `com.rockstargames.ui.utils.Colour`
+
+The supplied `Colour.setHudColour()` calls `GET_HUD_COLOUR` through `GameInterface.GENERIC_TYPE`, passing the requested palette ID and a colour object for the game to populate.
+
+`ApplyHudColour()` obtains that colour and applies it to a MovieClip using a `flash.geom.ColorTransform`; `ApplyHudColourToTF()` converts the returned RGB values to a hexadecimal number and assigns the result to a text field's `textColor`. `Colourise()` applies RGB offsets and sets the MovieClip alpha separately.
+
+**Project relevance:** GTA V exposes a named HUD palette through its Scaleform-to-game interface. This is a useful reference for matching the game's runtime colours rather than guessing fixed RGB values. The pasted ActionScript does not establish a direct native ASI call for `GET_HUD_COLOUR`; GTa4StyleRadar must independently establish a supported native route or use a documented, validated fallback.
+
+The project’s visual specification remains authoritative: the health, armour, and special-ability ring segments are green, blue, and yellow respectively. The existence of radar palette IDs 25–27 does not by itself prove that their runtime RGB values match those exact design choices, nor does it establish a special-ability palette entry.
+
+### Other utility classes reviewed in the same package
+
+- `HudColourLite` provides a reduced set of palette constants; it adds no radar-specific behavior beyond the shared colour identifiers.
+- `Text` and `Localisation` expose generic formatted-text, inline-icon, and translation calls. These are not radar/blip rendering APIs.
+- `textfieldAutoScroll` scrolls overflowing text horizontally and has no project-relevant radar behavior.
+- `Debug` exposes Scaleform diagnostic calls, but does not provide a runtime radar control mechanism.
+
 
