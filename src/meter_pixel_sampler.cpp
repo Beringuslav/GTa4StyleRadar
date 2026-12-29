@@ -79,7 +79,8 @@ namespace gt4sr::radar
                 return false;
             }
 
-            if (image.rowPitchBytes < image.width * 4 ||
+            if ((image.channelOrder != PixelChannelOrder::Rgba && image.channelOrder != PixelChannelOrder::Bgra) ||
+                image.rowPitchBytes < image.width * 4 ||
                 image.rowPitchBytes == 0 ||
                 image.height > std::numeric_limits<std::size_t>::max() / image.rowPitchBytes)
             {
@@ -146,12 +147,9 @@ namespace gt4sr::radar
                 const std::uint8_t* pixelBytes =
                     image.pixels + pixelY * image.rowPitchBytes + pixelX * 4;
 
-                const Rgba8 pixel{
-                    pixelBytes[0],
-                    pixelBytes[1],
-                    pixelBytes[2],
-                    pixelBytes[3]
-                };
+                const Rgba8 pixel = image.channelOrder == PixelChannelOrder::Bgra
+                    ? Rgba8{ pixelBytes[2], pixelBytes[1], pixelBytes[0], pixelBytes[3] }
+                    : Rgba8{ pixelBytes[0], pixelBytes[1], pixelBytes[2], pixelBytes[3] };
 
                 std::size_t candidateIndex = 0;
                 if (!FindMatchingCandidate(

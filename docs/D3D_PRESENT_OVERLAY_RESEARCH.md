@@ -106,3 +106,14 @@ References:
 5. Separately solve original map/blip/GPS clipping and original meter-art suppression. Neither may be approximated by a late overlay.
 
 No game-specific address, signature, offset, or internal renderer symbol is proposed here.
+
+
+## D3D11 cropped pixel-readback component
+
+A reusable `D3D11PixelReadback` component is now part of the project. It accepts a caller-supplied D3D11 source texture and crop box, queues the crop into a three-slot staging-texture ring, ends a `D3D11_QUERY_EVENT` after each copy, and polls it with `GetData(D3D11_ASYNC_GETDATA_DONOTFLUSH)`. It maps only completed staging textures, copies rows into a caller-preallocated CPU buffer, and unmaps before returning. It handles single-sample sources directly and resolves multisampled sources to a single-sample intermediate texture before cropping.
+
+Only 8-bit `R8G8B8A8` and `B8G8R8A8` UNORM/SRGB formats are accepted. The channel order is reported so the CPU sampler can normalize RGBA/BGRA consistently. Unsupported formats fail closed.
+
+All methods must be called on the same render thread and immediate context. No native calls, file I/O, heap allocation, or waits occur inside this helper. The caller must handle unsupported formats, device changes, swap-chain resize, crop-coordinate selection, callback lifecycle, and gameplay-only gating.
+
+The CPU sampler has unit tests for synthetic RGBA/BGRA images. The D3D11 component is compile-checked by CI but requires a real D3D11 device to validate its runtime behavior. It is not registered or enabled in the game yet.

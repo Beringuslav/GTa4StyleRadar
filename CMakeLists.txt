@@ -20,9 +20,11 @@ add_library(GTa4StyleRadar SHARED
     src/runtime_diagnostics.cpp
     src/radar_asset_paths.cpp
     src/meter_pixel_sampler.cpp
+    src/d3d11_pixel_readback.cpp
 )
 target_include_directories(GTa4StyleRadar PRIVATE include)
 target_compile_features(GTa4StyleRadar PRIVATE cxx_std_17)
+target_link_libraries(GTa4StyleRadar PRIVATE d3d11 dxgi)
 
 include(CTest)
 if(BUILD_TESTING)

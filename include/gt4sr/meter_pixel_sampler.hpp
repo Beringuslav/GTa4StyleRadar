@@ -13,12 +13,15 @@ namespace gt4sr::radar
         std::uint8_t a;
     };
 
+    enum class PixelChannelOrder { Rgba, Bgra };
+
     struct PixelBufferView
     {
         const std::uint8_t* pixels;
         std::size_t width;
         std::size_t height;
         std::size_t rowPitchBytes;
+        PixelChannelOrder channelOrder = PixelChannelOrder::Rgba;
     };
 
     struct PixelRect
@@ -55,7 +58,7 @@ namespace gt4sr::radar
     };
 
     // Samples the longest contiguous horizontal colour run anywhere in a
-    // bounded RGBA8 image region. This supports left-, right-, and center-
+    // bounded 8-bit RGBA/BGRA image region. This supports left-, right-, and center-
     // anchored fills without assuming the Flash symbol registration point.
     // Candidate colours are supplied by the caller; this
     // helper contains no game palette constants or assumptions about

@@ -71,7 +71,7 @@ int main()
         }
     }
 
-    const PixelBufferView image{ pixels.data(), width, height, width * 4 };
+    const PixelBufferView image{ pixels.data(), width, height, width * 4, PixelChannelOrder::Rgba };
     const MeterPixelSampleConfig config{
         PixelRect{ 0, 1, 10, 3 },
         10,
@@ -236,8 +236,41 @@ int main()
     Check(NearlyEqual(sample.normalizedValue, 1.0),
         "full meter clamps to normalized value one");
 
+
+    std::vector<std::uint8_t> bgraPixels(width * height * 4);
+    for (std::size_t y = 0; y < height; ++y)
+    {
+        for (std::size_t x = 0; x < width; ++x)
+        {
+            const std::size_t offset = (y * width + x) * 4;
+            bgraPixels[offset + 0] = background.b;
+            bgraPixels[offset + 1] = background.g;
+            bgraPixels[offset + 2] = background.r;
+            bgraPixels[offset + 3] = background.a;
+        }
+    }
+    for (std::size_t y = 1; y <= 3; ++y)
+    {
+        for (std::size_t x = 0; x < 5; ++x)
+        {
+            const std::size_t offset = (y * width + x) * 4;
+            bgraPixels[offset + 0] = green.b;
+            bgraPixels[offset + 1] = green.g;
+            bgraPixels[offset + 2] = green.r;
+            bgraPixels[offset + 3] = green.a;
+        }
+    }
+    const PixelBufferView bgraImage{ bgraPixels.data(), width, height, width * 4, PixelChannelOrder::Bgra };
+    Check(SampleHorizontalMeter(bgraImage, config, candidates, 2, sample),
+        "BGRA8 meter region is sampled");
+    Check(NearlyEqual(sample.normalizedValue, 0.5) &&
+          sample.observedColor.r == green.r &&
+          sample.observedColor.g == green.g &&
+          sample.observedColor.b == green.b,
+        "BGRA8 channels normalize to the expected RGBA meter sample");
+
     MeterPixelSample rejected{};
-    const PixelBufferView invalidImage{ nullptr, width, height, width * 4 };
+    const PixelBufferView invalidImage{ nullptr, width, height, width * 4, PixelChannelOrder::Rgba };
     Check(!SampleHorizontalMeter(
         invalidImage, config, candidates, 2, rejected),
         "null pixel buffer is rejected");
@@ -261,7 +294,7 @@ int main()
         4
     };
     const PixelBufferView shortStride{
-        pixels.data(), width, height, width * 4 - 1
+        pixels.data(), width, height, width * 4 - 1, PixelChannelOrder::Rgba
     };
     Check(!SampleHorizontalMeter(
         shortStride, invalidStride, candidates, 2, rejected),
