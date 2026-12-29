@@ -72,8 +72,6 @@ Some community mask variants reportedly encode the mask through color/luminance 
 
 See [RADAR_MASK_TEXTURES.md](RADAR_MASK_TEXTURES.md) for the exact inspection procedure and caveats.
 
-
-
 Community research and existing circle-minimap mods identify radar mask textures named radarmasksm and radarmasklg in the graphics texture dictionary. The small and expanded map use different mask dimensions/layouts. The visible map shape is therefore not necessarily controlled by drawing a circular border over the rectangular radar.
 
 Cfx/FiveM also exposes a framework-specific rounded clip selection and texture replacement workflow. Those APIs are not automatically available to a single-player external ASI. We must verify whether the target Legacy build offers an equivalent native path, or whether the asset override route is the viable solution.
@@ -101,6 +99,43 @@ References:
 - https://lsmp.gg/docs/natives/hud
 - https://nativedb.scheenen.dev/secure
 
+## 3A. Blip perimeter behavior on a circular radar
+
+The user clarified the remaining visual defect: after replacing `radarmasksm` and `radarmasklg`, map pixels become circular, but location blips (shops, missions, waypoint-related markers) still behave as if their visible perimeter/clamping region were the original rectangular radar. This is not a request to rotate each icon glyph around its own center.
+
+The distinction is important:
+
+- The mask changes which map pixels are visible.
+- Blips are rendered by the radar engine as a separate layer.
+- The blip layer needs its own rounded clipping/perimeter rule. Moving or rotating individual blip handles is not a general fix and would break world-position accuracy, waypoint behavior, or directional icons.
+
+FiveM/Cfx documents `SET_MINIMAP_CLIP_TYPE(int type)` as a CFX-specific native: type 0 selects rectangular blip clipping and type 1 rounded clipping. Its presence in Cfx documentation is not proof that the standalone GTA V Legacy executable exposes the same native. Do not call Cfx hash `0xB8B4490C` from this ASI unless a matching standalone executable implementation and ABI are independently verified.
+
+### Build-labelled script-facing evidence
+
+A public reverse-engineering project documents GTA V build `1.0.3725.0` using its extracted `frontend.xml`, `hudcolor.dat`, game scripts, and Scaleform archives. Its inventory records 106 HUD blip natives and extensive use of the original engine blip API: creation for coordinates/entities, sprite and color selection, scale/alpha, routes, priorities, short-range filtering, existence checks, and removal. It also records `SET_RADAR_AS_INTERIOR_THIS_FRAME` / `SET_RADAR_AS_EXTERIOR_THIS_FRAME` for switching radar context, and 283 interior map movies in `scaleform_minimap`.
+
+This is useful evidence that the script-facing system is broad and engine-managed, not a short list of shop or mission icons that our mod can safely enumerate. It is **not** evidence of the internal native renderer's exact projection/clamping algorithm, and build 1.0.3725.0 must not be assumed identical to the user's installed Legacy executable.
+
+The implementation must therefore preserve the original blip API and interior/exterior transitions. The missing research target is still below the script-facing API: identify the build-matched native/render submission point where the engine applies the rectangular blip perimeter, or establish a safe render-layer clip that affects only radar blips.
+
+Source: https://github.com/Goodvibes74/gta5-under-the-hood/blob/main/docs/ui/hud-colours-blips.md
+
+Current implementation direction for standalone Legacy:
+
+1. Identify the exact engine-side blip clipping/perimeter state or render path used by the target executable.
+2. Determine whether it can be selected or safely adapted through an existing standalone native or a build-verified hook.
+3. If the engine path cannot be adapted safely, investigate a bounded render-state/scissor/stencil solution that clips only the radar's blip layer, without replacing the map renderer or redrawing all game blips.
+4. Treat the GPS route as a separate validation case; community reports indicate it may use a separate vector path and can still escape a circular mask/clip.
+5. Preserve off-screen blip edge behavior, player heading arrow, north marker, vertical indicators, interior maps, expanded radar, and all original waypoint/GPS semantics.
+
+A script that enumerates known blips and changes their coordinates or rotations is explicitly not an acceptable general solution: most built-in mission/world blips are engine-managed, and per-blip rewriting would be incomplete and fragile.
+
+Evidence:
+- FiveM guide distinguishes mask pixels from separately clipped blips and documents the Cfx-only rounded clip selector: https://fivem-minimaps.com/guides/fivem-round-minimap
+- Cfx native declaration identifies the API namespace as CFX: https://github.com/citizenfx/fivem/blob/master/ext/native-decls/SetMinimapClipType.md
+- Community discussion reports GPS route leakage as a separate clipping issue: https://www.reddit.com/r/ModdingLab/comments/1wlxjtv
+
 ## 4. Layout and aspect ratio
 
 Community examples also identify minimap layout data in frontend.xml, including separate entries for minimap, minimap_mask, and minimap_blur.
@@ -118,7 +153,7 @@ The current evidence favors a layered approach:
 1. Preserve the game's native radar/map renderer and all its state.
 2. Establish the correct circular mask and clipping behavior for both normal and expanded radar.
 3. Adapt the existing minimap Scaleform movie so its live health, armor, and ability values are drawn as three equal 120-degree arcs around the ring.
-4. Keep satnav, interior indicators, underwater air meter, aircraft indicators, and other original radar UI behavior intact.
+4. Keep satnav, interior indicators, underwater air meter, aircraft indicators, and other original radar states intact.
 5. Use the native ASI only for functions that require runtime integration and have a verified single-player interface. Do not add a speculative hook just to justify an ASI-only architecture.
 
 This may result in an ASI plus build-matched asset package. That is preferable to a fragile ASI-only implementation that discards original functionality.
@@ -145,31 +180,3 @@ Before implementation, obtain and inspect the target build's own minimap.gfx, as
 - Michael, Franklin and Trevor retain their original special-ability mechanics.
 - Satnav, interior maps, underwater air meter, aircraft indicators and other radar states continue to work.
 - No other HUD component or game mechanic is changed.
-
-
-## 3A. Blip perimeter behavior on a circular radar
-
-The user clarified the remaining visual defect: after replacing `radarmasksm` and `radarmasklg`, map pixels become circular, but location blips (shops, missions, waypoint-related markers) still behave as if their visible perimeter/clamping region were the original rectangular radar. This is not a request to rotate each icon glyph around its own center.
-
-The distinction is important:
-
-- The mask changes which map pixels are visible.
-- Blips are rendered by the radar engine as a separate layer.
-- The blip layer needs its own rounded clipping/perimeter rule. Moving or rotating individual blip handles is not a general fix and would break world-position accuracy, waypoint behavior, or directional icons.
-
-FiveM/Cfx documents `SET_MINIMAP_CLIP_TYPE(int type)` as a CFX-specific native: type 0 selects rectangular blip clipping and type 1 rounded clipping. Its presence in Cfx documentation is not proof that the standalone GTA V Legacy executable exposes the same native. Do not call Cfx hash `0xB8B4490C` from this ASI unless a matching standalone executable implementation and ABI are independently verified.
-
-Current implementation direction for standalone Legacy:
-
-1. Identify the exact engine-side blip clipping/perimeter state or render path used by the target executable.
-2. Determine whether it can be selected or safely adapted through an existing standalone native or a build-verified hook.
-3. If the engine path cannot be adapted safely, investigate a bounded render-state/scissor/stencil solution that clips only the radar's blip layer, without replacing the map renderer or redrawing all game blips.
-4. Treat the GPS route as a separate validation case; community reports indicate it may use a separate vector path and can still escape a circular mask/clip.
-5. Preserve off-screen blip edge behavior, player heading arrow, north marker, vertical indicators, interior maps, expanded radar, and all original waypoint/GPS semantics.
-
-A script that enumerates known blips and changes their coordinates or rotations is explicitly not an acceptable general solution: most built-in mission/world blips are engine-managed, and per-blip rewriting would be incomplete and fragile.
-
-Evidence:
-- FiveM guide distinguishes mask pixels from separately clipped blips and documents the Cfx-only rounded clip selector: https://fivem-minimaps.com/guides/fivem-round-minimap
-- Cfx native declaration identifies the API namespace as CFX: https://github.com/citizenfx/fivem/blob/master/ext/native-decls/SetMinimapClipType.md
-- Community discussion reports GPS route leakage as a separate clipping issue: https://www.reddit.com/r/ModdingLab/comments/1wlxjtv
