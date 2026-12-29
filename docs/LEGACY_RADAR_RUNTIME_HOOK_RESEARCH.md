@@ -31,6 +31,20 @@ The layer setup in the mirror indicates:
 - The runtime mask routine creates an empty Scaleform movie clip, draws a filled polygon using `beginFill`, `moveTo`, `lineTo` and `endFill`, then assigns it with `setMask`.
 - The mask setup applies masks to the map/background and foreground masked roots. The pause-map path additionally enables a mask on the unmasked root in a specific pause-map state.
 
+### Source-level declarations and state guard
+
+The mirrored header declares `SetMaskOnLayer(bool bSet, s32 iLayer)` as a private static method and `SetMask(bool bSet)` as a public static method. It also exposes an inline `IsInPauseMap()` accessor that returns `ms_MiniMapRenderState.m_bIsInPauseMap`. The render-state structure separately records `m_bIsInBigMap`, `m_bIsInPauseMap`, `m_bIsInCustomMap`, `m_bShouldRenderMiniMap` and other contextual flags.
+
+The source-level GPS declaration is:
+
+`RenderNavPath(s32 routeNum, s32 pointCount, Vector3* points, Color32 colour, float offsetX, float offsetY, bool clipFirstLine, float clipX, float clipY, float roadWidthMiniMap, float roadWidthPauseMap)`
+
+The blip update declaration is:
+
+`UpdateIndividualBlip(CBlipComplex* blip, s32 mapRotation, bool rangeCheckOnly)`
+
+These declarations help define what must be recovered from the target binary, but they are not target-build ABI evidence. The target's exact calling convention, register/stack layout, static state location, enum values and structure offsets must be independently verified. In particular, never infer a pause-map guard from a guessed structure offset.
+
 This suggests a better primary approach than manually moving known blips: hook the target-build runtime mask-creation path and replace the rectangular mask polygon with a circular polygon for gameplay HUD states. Apply the same screen-space boundary to the background map root and the foreground 3D blip/GPS root. This can potentially clip built-in icons and GPS together while preserving their original positions and metadata.
 
 The 2D blip layer requires separate treatment: it shares the unmasked root with the health/status container. Do **not** simply mask the entire unmasked root during gameplay, because that could clip health bars or unrelated HUD elements. First identify which 2D elements need circular clipping; if required, apply a separate mask directly to the 2D blip layer while leaving the health/status container alone.
