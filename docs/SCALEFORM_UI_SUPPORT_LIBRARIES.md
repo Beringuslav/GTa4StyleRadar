@@ -248,7 +248,6 @@ Do not silently substitute `HUD_COLOUR_RADAR_HEALTH` (25) or `HUD_COLOUR_RADAR_A
 5. The supplied `ColouriseB` body does not use its alpha parameter; do not rely on it for alpha handling without an explicit separate alpha assignment.
 
 
-
 ## ActionScript delegate utility
 
 ### `mx.utils.Delegate`
@@ -454,3 +453,66 @@ The reviewed `HudComponentConstants` table assigns IDs to ordinary HUD component
 **Project relevance:** this is evidence for a distinct lifecycle and visibility manager for ordinary HUD components, including external notifications for activation and release. It does not establish that `SHOW()`, `HIDE()`, or `REMOVE_HUD_ITEM()` controls the gameplay minimap. GTa4StyleRadar must continue to investigate the minimap through its separate Scaleform/native path and must not hide the entire HUD as a shortcut.
 
 **Evidence limits:** the supplied ActionScript does not reveal the native implementation or ABI of `SET_ACTIVE_STATE` and `SET_HUD_COMPONENT_AS_NO_LONGER_NEEDED`, nor does it prove that these external calls are available as supported direct ASI interfaces. The class's component ordering and visibility state are Scaleform-side behavior; do not infer native radar control from them.
+
+## Additional HUD support classes supplied from the `hud.gfx` export
+
+The following findings are based on ActionScript 2.0 source text pasted for review. They describe the visible Scaleform implementation only; they do not prove native call sites, supported direct ASI interfaces, or build-independent behavior.
+
+### `com.rockstargames.ui.hud.BaseComponentInfo`
+
+This class is a per-component metadata/state holder. Its visible fields include the component colour, display-list index and priority, enum ID, cached functions, GFX flag, intended visibility, listener, MovieClip reference, position, size, and lifecycle status.
+
+The constructor initializes a new MovieClip reference and default component state. `sanitise()` resets the MovieClip and clears the component metadata, cached callbacks, layout values, and status.
+
+**Project relevance:** this describes the data record used by the ordinary HUD component framework. It is not a radar renderer and does not establish that the gameplay minimap is represented by one of these records.
+
+### `com.rockstargames.ui.hud.BaseContainer`
+
+The supplied class is a general MovieClip container for ordinary HUD components. Its visible behavior includes:
+
+- Maintaining component records and lifecycle states, including not-loaded, loading, loaded, on-screen, hidden, and deactivated states.
+- Buffering method calls while a component is streaming or loading, then dispatching them when its state permits.
+- Activating components through `GameInterface.HUD_TYPE`.
+- Receiving display configuration such as screen dimensions, safe-zone values, widescreen, and HiDef flags, then repositioning components after configuration changes.
+- Applying component size, colour, depth, display-list, position, and GFX state through `SET_COMPONENT_VALUES()`.
+- Computing component placement from normalized dimensions and alignment/safe-zone settings in `SET_COMPONENT_POSITION()`.
+- Supporting relative ordering, front/back depth changes, pixel-position overrides, visibility changes, and component removal.
+- Loading component GFX resources through `MovieClipLoader` and notifying the HUD when loading completes.
+
+The supplied defaults include a 1280 × 720 coordinate basis and safe-zone margins. These are Scaleform-side defaults, not proof that the target game always renders at that resolution; the class also receives display configuration from the game.
+
+**Project relevance:** the class is a useful reference for HUD layout, safe-zone-aware placement, component lifecycle, and display ordering. It does not show that the gameplay minimap is managed by this container. In particular, do not assume that `BaseContainer.HIDE()`, `SHOW()`, or `REMOVE_HUD_ITEM()` can hide or replace the radar. The separate `MINIMAP_TYPE` interface identifier and the minimap movie's own controller remain distinct evidence.
+
+### `com.rockstargames.ui.hud.HUD_COMPONENT`
+
+This base component creates `CONTENT` and `BOUNDING_BOX` MovieClips during `INITIALISE()`, hides the bounding box, stores its component enum in `READY(id)`, and retains a reference to the parent HUD through `SET_HUD(hud)`. Its `destroy()` method clears that HUD reference.
+
+The default top and bottom component offsets are zero. The class also defines default pause, fade, on-screen-duration, first-run, and multiplayer-state fields.
+
+**Project relevance:** this confirms a small base lifecycle contract for ordinary HUD MovieClips. It adds no minimap-specific rendering, positioning, or visibility API.
+
+### HUD and minimap interface boundary
+
+The supplied `GameInterface` defines `HUD_TYPE = 2` and `MINIMAP_TYPE = 3`. Combined with the reviewed `NEW_HUD` and `BaseContainer` code, this supports treating ordinary HUD component management and the gameplay minimap as separate Scaleform-facing paths.
+
+This is a boundary in the supplied ActionScript, not proof of the native implementation behind either type. Do not use ordinary HUD component IDs or lifecycle methods as a substitute for locating the minimap's own runtime control path.
+
+## Additional minimap blip styling class
+
+### `com.rockstargames.gtav.minimap.InvertedBlip`
+
+The supplied class constructs a `flash.geom.Transform` for its MovieClip and assigns a `ColorTransform` with RGB multipliers of -1, RGB offsets of 255, and an alpha multiplier of 1 with zero alpha offset.
+
+**What this establishes:** this symbol class applies an RGB inversion effect to the MovieClip while leaving its alpha transformation unchanged. The supplied `Object.registerClass` actions map several inverted location symbols (business, dock, garage, and safehouse variants) to this shared class.
+
+**What it does not establish:** blip positioning, map projection, clipping, perimeter clamping, or the conditions under which these symbols are selected. Do not generalize this behavior to every radar blip.
+
+**Project relevance:** it is a confirmed example of programmatic blip appearance styling inside Scaleform. It is not a replacement for the game's blip system and does not justify enumerating or rewriting individual blips in GTa4StyleRadar.
+
+## Additional utility observation: segmented-fill mathematics
+
+The supplied `GTAVUIUtils.getAdjustedSegmentPct(pct, segmentW, gapW, numSegments)` helper calculates a normalized fill percentage while accounting for gaps between repeated segments.
+
+This is a potentially relevant mathematical reference for segmented meter fills. It is not a radial renderer and does not establish that the original GTA V radar uses this helper. GTa4StyleRadar's three equal 120-degree ring segments remain project-owned geometry and should use independently implemented, tested calculations.
+
+
