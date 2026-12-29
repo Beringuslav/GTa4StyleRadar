@@ -13,6 +13,7 @@ endif()
 add_library(GTa4StyleRadar SHARED
     src/dllmain.cpp
     src/ring_geometry.cpp
+    src/circular_clip_geometry.cpp
 )
 target_include_directories(GTa4StyleRadar PRIVATE include)
 target_compile_features(GTa4StyleRadar PRIVATE cxx_std_17)
@@ -22,10 +23,19 @@ if(BUILD_TESTING)
     add_executable(GTa4StyleRadarTests
         tests/ring_geometry_tests.cpp
         src/ring_geometry.cpp
+        src/circular_clip_geometry.cpp
     )
     target_include_directories(GTa4StyleRadarTests PRIVATE include)
     target_compile_features(GTa4StyleRadarTests PRIVATE cxx_std_17)
     add_test(NAME GTa4StyleRadar.RingGeometry COMMAND GTa4StyleRadarTests)
+
+    add_executable(GTa4StyleRadarCircularClipTests
+        tests/circular_clip_geometry_tests.cpp
+        src/circular_clip_geometry.cpp
+    )
+    target_include_directories(GTa4StyleRadarCircularClipTests PRIVATE include)
+    target_compile_features(GTa4StyleRadarCircularClipTests PRIVATE cxx_std_17)
+    add_test(NAME GTa4StyleRadar.CircularClipGeometry COMMAND GTa4StyleRadarCircularClipTests)
 endif()
 target_compile_definitions(GTa4StyleRadar PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
 
