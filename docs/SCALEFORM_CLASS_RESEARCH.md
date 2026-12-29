@@ -57,6 +57,23 @@ Therefore:
 
 Reference for the public class/method inventory: https://tomgrobbe.com/fivem/scaleform/
 
+## Cross-check against a newer decompile (game build 3889)
+
+A second public decompile, identified by its publisher as GTA V game build `3889`, contains the same `com.rockstargames.gtav.minimap.MINIMAP` class. This provides a newer comparison point than the older Local9 sample, though it still does not replace the target installation's own files.
+
+The newer class retains:
+- `INITIALISE()` attaching `CONTENT` and applying `TIMELINE.mapMask` to it;
+- `SET_MASK(maskMC)`, which stores a mask MovieClip reference;
+- `MOVE_MAPMASKSQUARE(isVisible)`, present but empty in this decompile;
+- `SET_COLOUR` and `SET_RADIUS_BLIP_COLOUR` for styling supplied MovieClips;
+- blip presentation methods for labels, death overlays, flashing, and removal.
+
+Its `SET_BLIP_LABEL(mc, str, labelScale)` additionally adjusts label scale and counter-rotates the label against `mc._rotation`. The class still exposes no method that accepts world coordinates, computes radar coordinates, or clamps a blip to a circular perimeter. This strengthens the current conclusion: the Scaleform class is responsible for important clip presentation, but the actual position/perimeter operation has not been located in its public ActionScript interface.
+
+Do not infer from the empty `MOVE_MAPMASKSQUARE` method that the game has no minimap-square behavior; it only means this method body is empty in this particular decompile. The game may control map/blip positions through native code, timeline objects, or another runtime path.
+
+Source: https://github.com/floppystudiodev/GTAV-Scaleforms-Decompiled/blob/main/minimap.gfx/scripts/__Packages/com/rockstargames/gtav/minimap/MINIMAP.as
+
 ## Design implications
 
 1. Preserve the existing Scaleform movie and adapt the visual clips updated by the original methods.
