@@ -209,22 +209,22 @@ namespace gt4sr::runtime
         switch (scriptHookStatus)
         {
         case ModuleProbeStatus::NotLoaded:
-            log << "scripthookv_module=not_loaded_at_probe\\r\\n";
+            log << "scripthookv_module=not_loaded_at_probe\r\n";
             break;
         case ModuleProbeStatus::VersionUnavailable:
-            log << "scripthookv_module=loaded\\r\\n";
-            log << "scripthookv_file_version=unavailable\\r\\n";
+            log << "scripthookv_module=loaded\r\n";
+            log << "scripthookv_file_version=unavailable\r\n";
             break;
         case ModuleProbeStatus::VersionAvailable:
-            log << "scripthookv_module=loaded\\r\\n";
+            log << "scripthookv_module=loaded\r\n";
             log << "scripthookv_file_version="
                 << scriptHookVersion.major << '.'
                 << scriptHookVersion.minor << '.'
                 << scriptHookVersion.build << '.'
-                << scriptHookVersion.revision << "\\r\\n";
+                << scriptHookVersion.revision << "\r\n";
             break;
         case ModuleProbeStatus::InvalidArgument:
-            log << "scripthookv_module_probe=invalid_argument\\r\\n";
+            log << "scripthookv_module_probe=invalid_argument\r\n";
             break;
         }
 

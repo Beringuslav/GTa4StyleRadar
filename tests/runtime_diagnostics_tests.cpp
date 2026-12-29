@@ -121,7 +121,7 @@ int main()
                     Check(contents.find("[GTa4StyleRadar] runtime diagnostics start") !=
                         std::string::npos,
                         "runtime diagnostics startup marker is written");
-                    Check(contents.find("\\\\r\\\\n") == std::string::npos,
+                    Check(contents.find("\\r\\n") == std::string::npos,
                         "diagnostics uses real line endings instead of escaped text");
                     Check(contents.find("scripthookv_module=") != std::string::npos,
                         "diagnostics records the point-in-time Script Hook V module probe");

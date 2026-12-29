@@ -12,7 +12,7 @@ namespace gt4sr::runtime
         FileVersion& version) noexcept
     {
         version = {};
-        if (moduleName == nullptr || moduleName[0] == L'\\0')
+        if (moduleName == nullptr || moduleName[0] == L'\0')
         {
             return ModuleProbeStatus::InvalidArgument;
         }
