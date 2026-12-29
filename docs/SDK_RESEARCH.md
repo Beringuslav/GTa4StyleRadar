@@ -35,7 +35,7 @@
 
 Public minimap research identifies a split between the game-rendered map layer and the minimap Scaleform movie. The game layer draws map tiles, roads, water, player arrow, blips, GPS line and interior floor plans. The Scaleform movie draws UI elements such as health/armor/ability bars, satnav, air meter and aircraft indicators.
 
-This separation is a major architectural finding: keep the original map renderer and modify only its mask/layout plus the existing Scaleform UI layer. Do not create a replacement map.
+This separation is a useful research hypothesis, not a standalone-build proof. Keep the original map renderer and do not edit or replace the original masks, layout assets, or Scaleform movie. Any runtime-only change must be tied to a target-build-verified gameplay-HUD path. Do not create a replacement map.
 
 Reference: https://fivem-minimaps.com/guides/fivem-minimap-scaleform-health-armour
 
@@ -147,3 +147,41 @@ Do not turn a hypothesis into a hard-coded implementation detail.
 Inspect the target Legacy build's own minimap.gfx, mask textures and frontend.xml. We need the actual ActionScript functions, symbol names, texture names and layout values before modifying any game asset. The user cannot currently provide game files, so continue with public-source research and keep all game-build-specific findings explicitly marked as unverified.
 
 See also: docs/RADAR_RENDERING_MODEL.md.
+
+
+## Standalone API boundary and presentation-hook findings
+
+The official Script Hook V page describes Script Hook V as a library for calling GTA V script native functions from custom ASI plugins. Its page does not document a general radar-renderer hook, a circular clipping API, or a supported interface for changing the game's map/blip/GPS submission pipeline. Therefore, Script Hook V is a candidate for supported native/game-state access, not a demonstrated solution to renderer clipping.
+
+Official page: https://www.dev-c.com/gtav/scripthookv/
+
+The page currently lists version v3889.0 / 1158.13 and supported patches 1.0.3889.0 / 1.0.1158.13 (checked 29 December 2026). This is a compatibility statement for that Script Hook V release, not proof that GTa4StyleRadar's internal hooks would work on those builds.
+
+### Direct3D presentation callback: overlay only, not radar clipping
+
+Microsoft documents `IDXGISwapChain::Present` as presenting a rendered image to the output. A callback at this stage is a plausible place to draw an ASI-owned overlay after the game has composed the frame, if the actual GTA V rendering backend and swap chain are independently identified.
+
+However, `Present` is frame-level, not a gameplay-radar-specific callback. It does not identify which pixels belong to the minimap, and it cannot retroactively clip the original map, blips, or GPS route that have already been drawn. It also does not by itself distinguish gameplay HUD from pause-menu or frontend states. Therefore:
+
+- Treat a Present hook only as a candidate for drawing the custom ring after proving the correct backbuffer, ordering, state restoration, resize handling, and gameplay-only gating.
+- Do not use it as the map/blip/GPS circular-clipping implementation.
+- Do not cover the square radar corners with an opaque patch as a substitute for real clipping.
+- Do not hide original HUD elements with broad rectangles or masks.
+- Do not add a Present hook until the actual swap-chain API, ownership, render thread, and state lifecycle are confirmed on the target build.
+
+Microsoft also documents that a swap-chain presentation may report device-removed or device-reset errors and that size changes require swap-chain buffer resizing. Any future overlay must therefore handle device/resource recreation and resizing rather than caching graphics resources indefinitely.
+
+References:
+- https://learn.microsoft.com/en-us/windows/win32/api/dxgi/nf-dxgi-idxgiswapchain-present
+- https://learn.microsoft.com/en-us/windows/desktop/api/dxgi/nf-dxgi-idxgiswapchain-resizebuffers
+- https://learn.microsoft.com/en-us/windows/uwp/gaming/handling-device-lost-scenarios
+
+### Meter data boundary
+
+Public native references document integer-returning health and armor queries, but those values alone do not reproduce the original HUD's exact visual behavior in every state. The public native database notes that `GET_ENTITY_HEALTH` casts the underlying health value to an integer. The original HUD's live update path remains a stronger candidate for exact parity, subject to target-build verification.
+
+No normalized special-ability charge getter has been established by the research recorded here. Boolean queries such as "meter full" are not percentages. Never call a charge/fill/deplete operation to obtain a reading. The ability meter must remain unimplemented until a read-only source for its actual value and capacity is independently proven.
+
+References:
+- https://alloc8or.re/gta5/nativedb/?n=0xEEF059FAD016D209
+- https://lsmp.gg/docs/natives/entity/get-entity-health

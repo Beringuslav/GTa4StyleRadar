@@ -20,7 +20,7 @@ The read-only inventory tool `tools/inspect_frontend_minimap.py` reports these e
 
 ## 1. Separate map rendering and HUD presentation
 
-Public minimap documentation describes the game-rendered map content and the Scaleform HUD presentation as distinct responsibilities.
+Public minimap documentation describes the game-rendered map content and the Scaleform HUD presentation as distinct responsibilities. This is a working model assembled from public research; its exact division of work has not yet been verified against the user's standalone GTA V Legacy executable. Do not treat FiveM/Cfx documentation as proof of a standalone runtime interface.
 
 ### Game-rendered map content
 
@@ -114,3 +114,15 @@ The frontend layout contains distinct entries for the small gameplay radar, expa
 The small HUD radar is the primary target. The expanded gameplay radar is a separate state that must be preserved and tested; whether it receives a circular mask or remains rectangular must follow the agreed gameplay design and not be inferred from the pause map.
 
 The pause-menu map is explicitly excluded from this project. Its map, mask, layout and menu behavior must remain unchanged.
+
+
+## 5. Direct3D presentation is not a clipping solution
+
+The Microsoft DXGI contract defines `IDXGISwapChain::Present` as presentation of a rendered image. It is not a radar-specific event. A Present-stage overlay may eventually draw the ASI-owned ring, but it cannot by itself clip already-submitted map pixels, blip sprites, or GPS geometry, and it cannot establish whether the current frame contains a gameplay radar or a pause-menu map.
+
+A Present hook is therefore not approved as the radar implementation. Before even considering it for the ring overlay, the target build must prove the active swap-chain API, render-thread timing, backbuffer dimensions/format, correct ordering relative to HUD composition, safe graphics-state restoration, resize/device-reset handling, and a reliable gameplay-only visibility gate.
+
+References:
+- https://learn.microsoft.com/en-us/windows/win32/api/dxgi/nf-dxgi-idxgiswapchain-present
+- https://learn.microsoft.com/en-us/windows/desktop/api/dxgi/nf-dxgi-idxgiswapchain-resizebuffers
+- See [D3D_PRESENT_OVERLAY_RESEARCH.md](D3D_PRESENT_OVERLAY_RESEARCH.md).
