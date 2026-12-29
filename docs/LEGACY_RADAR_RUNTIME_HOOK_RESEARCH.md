@@ -53,20 +53,11 @@ This suggests a better primary approach than manually moving known blips: hook t
 
 The 2D blip layer requires separate treatment: it shares the unmasked root with the health/status container. Do **not** simply mask the entire unmasked root during gameplay, because that could clip health bars or unrelated HUD elements. First identify which 2D elements need circular clipping; if required, apply a separate mask directly to the 2D blip layer while leaving the health/status container alone.
 
-### Exact circular edge behavior in the public source mirror
+### Unverified third-party source reference withdrawn
 
-The inspected `UpdateIndividualBlip` implementation provides more detail about the existing circular edge path:
+A previously consulted public GitHub repository (`TheeBabyGoat/GameSource`) had unclear provenance. Its public visibility is not evidence that the contents are authorized or non-leaked. The project will not rely on that repository, its code, its symbols, its compile flags or its inferred behavior. The earlier notes about `PARAM_minimapRound`, `bMiniMapSquare` and the purported retail/development distinction are withdrawn and must not be used to guide implementation.
 
-- The source mirror initializes `bMiniMapSquare` to `true`.
-- Its non-final initialization path sets `bMiniMapSquare = false` when the development parameter `PARAM_minimapRound` is enabled. That parameter is inside `#if !__FINAL` and is not evidence of a retail runtime switch.
-- In the edge-position branch, circular mode uses a radial distance limit named `MAX_2D_RADAR_DISTANCE_RADIUS_CIRCLE`; square mode uses a separate rectangular limit and X/Y clamp.
-- When a normal blip exceeds the circular limit, the code scales its X/Y vector toward the radar center, preserving direction. In circular mode it marks the blip as edge-of-radar; short-range non-flashing blips may instead be hidden.
-- The source excludes radius blips and area blips from this ordinary point-clamp branch. Area blips use `IsAreaBlipOutsideMapBounds` checks, so they need separate full-shape clipping verification.
-- When a blip is marked on the radar edge, the code disables its 3D-map presentation path and uses the 2D edge presentation path. This matters because the 2D blip child is not necessarily covered by the same root mask as the map and 3D foreground layer.
-
-The source's example constants (including its circular and square edge distances) are build/source-specific research values only. They are **not** accepted project constants and must not be copied into the ASI as fixed values. The target Legacy executable must supply or verify its own radius, icon inset, zoom behavior and context branches.
-
-This strengthens the preferred approach for ordinary off-screen blips: preserve the game's own per-blip filtering and radial edge-position logic if a corresponding retail code path can be located. Do not enumerate or recreate individual blips. The remaining work is to identify the retail flag/branch in each supported executable build and activate it only for gameplay HUD states, leaving pause/custom map behavior unchanged. The mask still has to cover the map and any 3D blips/GPS that remain in masked layers; the 2D edge icons must be verified independently.
+No GTA V executable, game build or Rockstar game asset was downloaded from that repository. The source reference is excluded from further research until its provenance can be independently established.
 
 ### Existing circular edge-mode flag
 
