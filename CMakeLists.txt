@@ -1,0 +1,99 @@
+cmake_minimum_required(VERSION 3.24)
+
+project(GTa4StyleRadar VERSION 0.1.0 LANGUAGES CXX)
+
+if(NOT WIN32)
+    message(FATAL_ERROR "GTa4StyleRadar currently targets Windows only.")
+endif()
+
+if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
+    message(FATAL_ERROR "GTa4StyleRadar must be built for 64-bit Windows (x64).")
+endif()
+
+add_library(GTa4StyleRadar SHARED
+    src/dllmain.cpp
+    src/ring_geometry.cpp
+    src/circular_clip_geometry.cpp
+    src/build_identity.cpp
+    src/pattern_scan.cpp
+    src/radar_mask_policy.cpp
+    src/runtime_diagnostics.cpp
+    src/radar_asset_paths.cpp
+)
+target_include_directories(GTa4StyleRadar PRIVATE include)
+target_compile_features(GTa4StyleRadar PRIVATE cxx_std_17)
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(GTa4StyleRadarTests
+        tests/ring_geometry_tests.cpp
+        src/ring_geometry.cpp
+        src/circular_clip_geometry.cpp
+    )
+    target_include_directories(GTa4StyleRadarTests PRIVATE include)
+    target_compile_features(GTa4StyleRadarTests PRIVATE cxx_std_17)
+    add_test(NAME GTa4StyleRadar.RingGeometry COMMAND GTa4StyleRadarTests)
+
+    add_executable(GTa4StyleRadarCircularClipTests
+        tests/circular_clip_geometry_tests.cpp
+        src/circular_clip_geometry.cpp
+    )
+    target_include_directories(GTa4StyleRadarCircularClipTests PRIVATE include)
+    target_compile_features(GTa4StyleRadarCircularClipTests PRIVATE cxx_std_17)
+    add_test(NAME GTa4StyleRadar.CircularClipGeometry COMMAND GTa4StyleRadarCircularClipTests)
+
+    add_executable(GTa4StyleRadarBuildIdentityTests
+        tests/build_identity_tests.cpp
+        src/build_identity.cpp
+    )
+    target_include_directories(GTa4StyleRadarBuildIdentityTests PRIVATE include)
+    target_compile_features(GTa4StyleRadarBuildIdentityTests PRIVATE cxx_std_17)
+    add_test(NAME GTa4StyleRadar.BuildIdentity COMMAND GTa4StyleRadarBuildIdentityTests)
+
+    add_executable(GTa4StyleRadarPatternScanTests
+        tests/pattern_scan_tests.cpp
+        src/pattern_scan.cpp
+        src/build_identity.cpp
+    )
+    target_include_directories(GTa4StyleRadarPatternScanTests PRIVATE include)
+    target_compile_features(GTa4StyleRadarPatternScanTests PRIVATE cxx_std_17)
+    add_test(NAME GTa4StyleRadar.PatternScan COMMAND GTa4StyleRadarPatternScanTests)
+
+    add_executable(GTa4StyleRadarMaskPolicyTests
+        tests/radar_mask_policy_tests.cpp
+        src/radar_mask_policy.cpp
+    )
+    target_include_directories(GTa4StyleRadarMaskPolicyTests PRIVATE include)
+    target_compile_features(GTa4StyleRadarMaskPolicyTests PRIVATE cxx_std_17)
+    add_test(NAME GTa4StyleRadar.MaskPolicy COMMAND GTa4StyleRadarMaskPolicyTests)
+
+    add_executable(GTa4StyleRadarRuntimeDiagnosticsTests
+        tests/runtime_diagnostics_tests.cpp
+        src/runtime_diagnostics.cpp
+        src/build_identity.cpp
+        src/pattern_scan.cpp
+        src/radar_asset_paths.cpp
+    )
+    target_include_directories(GTa4StyleRadarRuntimeDiagnosticsTests PRIVATE include)
+    target_compile_features(GTa4StyleRadarRuntimeDiagnosticsTests PRIVATE cxx_std_17)
+    add_test(NAME GTa4StyleRadar.RuntimeDiagnostics COMMAND GTa4StyleRadarRuntimeDiagnosticsTests)
+
+    add_executable(GTa4StyleRadarAssetPathTests
+        tests/radar_asset_paths_tests.cpp
+        src/radar_asset_paths.cpp
+    )
+    target_include_directories(GTa4StyleRadarAssetPathTests PRIVATE include)
+    target_compile_features(GTa4StyleRadarAssetPathTests PRIVATE cxx_std_17)
+    add_test(NAME GTa4StyleRadar.AssetPaths COMMAND GTa4StyleRadarAssetPathTests)
+endif()
+target_compile_definitions(GTa4StyleRadar PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
+
+set_target_properties(GTa4StyleRadar PROPERTIES
+    OUTPUT_NAME "GTa4StyleRadar"
+    PREFIX ""
+    SUFFIX ".asi"
+)
+
+if(MSVC)
+    target_compile_options(GTa4StyleRadar PRIVATE /W4 /permissive- /EHsc)
+endif()

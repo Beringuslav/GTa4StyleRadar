@@ -1,0 +1,143 @@
+# Player meter data sources
+
+Research status: public native references and community Scaleform research. Not yet verified against the user's installed GTA V Legacy build.
+
+## Health
+
+| Native | Hash | Return type | Use |
+|---|---|---|---|
+| `GET_ENTITY_HEALTH(entity)` | `0xEEF059FAD016D209` | int | Current ped/entity health |
+| `GET_ENTITY_MAX_HEALTH(entity)` | `0x15D757606D170C3C` | int | Maximum ped/entity health |
+
+The documented current-health native returns an integer. Public documentation notes that health is internally floating point and that the native casts it to int. If the ring must match the original HUD exactly, the existing minimap Scaleform's own live value-update path should be preferred over a competing polling path unless testing proves otherwise.
+
+## Armor
+
+| Native | Hash | Return type | Use |
+|---|---|---|---|
+| `GET_PED_ARMOUR(ped)` | `0x9483AF821605B1D8` | int | Current armor |
+| `GET_PLAYER_MAX_ARMOUR(player)` | `0x92659B4CE1863CB3` | int | Maximum player armor |
+
+The maximum should be read rather than hard-coded, because the ring's normalization must follow the actual configured player maximum.
+
+## Special ability
+
+The public native references examined identify these state checks:
+
+| Native | Hash | Return type |
+|---|---|---|
+| `IS_SPECIAL_ABILITY_ACTIVE(player, p1)` | `0x3E5F7FC85D854E15` | BOOL |
+| `IS_SPECIAL_ABILITY_ENABLED(player, p1)` | `0xB1D200FE26AEF3CB` | BOOL |
+| `IS_SPECIAL_ABILITY_METER_FULL(player, p1)` | `0x05A1FE504B7F2587` | BOOL |
+| `IS_SPECIAL_ABILITY_UNLOCKED(playerModel)` | `0xC6017F6A6CDFA694` | BOOL |
+
+These functions expose state, not the current meter percentage. In particular:
+
+- A full/not-full boolean cannot represent a continuous charge level.
+- `SPECIAL_ABILITY_CHARGE_NORMALIZED` (`0xA0696A65F009EE18`) changes the charge meter; it is not a getter.
+- Fill, deplete, and charge natives must not be used to try to read the meter.
+
+The public Scaleform method catalog lists `SET_ABILITY_BAR(newAbilityValue, wasAdded, capacity)`. This is a promising in-movie value-update entry point, distinct from the gameplay mutator native. The exact call path must be checked in the target Legacy `minimap.gfx` to confirm that the single-player game supplies the live value through it.
+
+The preferred path is to preserve the game's own minimap Scaleform update flow for the ability bar, then change only its presentation into the yellow third of the ring. If that path does not expose enough information, the exact Legacy build's internal state must be researched before any custom read is implemented.
+
+## Underwater context: air meter versus Lung Capacity
+
+These are separate pieces of game state and must not be conflated:
+
+- **Lung Capacity** is a persistent, developable character skill. Rockstar's manual says that a higher Lung Capacity lets the character remain underwater longer and that the stat increases with underwater time.
+- **Air remaining** is the current, depleting underwater resource. It is the value that should drive the third ring segment while the character is underwater.
+- **Special Ability** remains the third segment's value while the character is not underwater.
+
+The intended presentation is therefore contextual, not four meters: Health + Armor + Special Ability on the surface; Health + Armor + Air underwater; then Special Ability returns after surfacing.
+
+### Publicly documented native candidates
+
+| Native | Hash | Return type | What it provides |
+|---|---|---|---|
+| `IS_PED_SWIMMING_UNDER_WATER(ped)` | `0xC024869A53992F34` | BOOL | Whether the ped is swimming underwater; a possible context signal |
+| `GET_PLAYER_UNDERWATER_TIME_REMAINING(player)` | `0xA1FCF8E6AF40B731` | float | Remaining underwater time in seconds |
+
+Important limitations:
+
+- `GET_PLAYER_UNDERWATER_TIME_REMAINING` returns **seconds**, not a normalized 0–100 meter percentage. It must not be treated as a percentage.
+- Lung Capacity changes how long the character can stay submerged. A fixed divisor or hard-coded maximum would therefore misrepresent characters with different Lung Capacity values.
+- The setter `SET_PLAYER_UNDERWATER_BREATH_PERCENT_REMAINING` changes the breath resource; it is not a read operation and must not be used to obtain the current value.
+- The underwater-swimming native can identify a swimming-underwater state, but it does not itself provide the air percentage or prove that it reproduces every transition used by the original HUD.
+
+### Original minimap Scaleform evidence
+
+A publicly available extracted ActionScript sample of Rockstar's `com.rockstargames.gtav.minimap.MINIMAP` class contains both `SET_AIR_BAR(newAirValue)` and `SET_ABILITY_BAR(newAbilityValue, wasAdded, capacity)`. In that sample:
+
+- `SET_AIR_BAR` accepts values from 0 to 100, updates the air fill, makes the air clip visible, and hides the ability clip.
+- A zero air value starts the sample's fade-out path; an out-of-range value calls `HIDE_AIR_BAR`.
+- `HIDE_AIR_BAR` hides the air clip and runs the bar-rescaling logic. In the sample's single-player path, the ability clip becomes visible again when the air clip is hidden.
+- `SET_ABILITY_BAR` hides the air clip first if it is still visible, then updates the ability fill.
+
+This is strong structural evidence for the original game's contextual third meter and, importantly, shows an already-normalized air value entering the original Scaleform presentation. It is **not** proof that the user's installed Legacy build has identical ActionScript, method signatures, or transition timing: the sample's exact game build is not established.
+
+Accordingly, the extracted ActionScript is read-only research evidence only. Do not copy it into the project, ship Rockstar assets, or assume its exact implementation is present in the target build. The target Legacy `minimap.gfx` must be checked before using these method details as runtime contracts.
+
+### Implementation decision
+
+Prefer the original game's own air-meter value and visibility/update flow if the target Legacy movie confirms the same interface. That preserves the game's Lung Capacity scaling, scuba/mission overrides, depletion timing, and zero-air behavior without inventing a maximum-time formula.
+
+Do not implement the third segment by dividing `GET_PLAYER_UNDERWATER_TIME_REMAINING` by a guessed constant. Until the target Scaleform path or an equally reliable Legacy data source is verified, keep the oxygen input as an unresolved integration requirement. The CPU ring-wave geometry can accept a normalized value, but it must not fabricate that value or decide the underwater transition itself.
+
+## HUD palette colour retrieval — candidate, not yet verified
+
+The public GTA V native catalog lists the read operation:
+
+| Native | Hash | Signature | Purpose |
+|---|---|---|---|
+| `GET_HUD_COLOUR` | `0x7C9C91AB74A0360F` | `void GET_HUD_COLOUR(int hudColorIndex, int* r, int* g, int* b, int* a)` | Reads RGBA channels for a HUD palette index |
+
+Public HUD palette references identify these potentially relevant entries:
+
+| Index | Palette name | Publicly documented meaning |
+|---:|---|---|
+| 12 | `HUD_COLOUR_YELLOW` | Yellow; possible ability-bar colour candidate |
+| 25 | `HUD_COLOUR_RADAR_HEALTH` | Radar health |
+| 26 | `HUD_COLOUR_RADAR_ARMOUR` | Radar armor; public palette aliases the standard blue |
+| 27 | `HUD_COLOUR_RADAR_DAMAGE` | Radar damage / red warning candidate |
+
+These indices are research leads, not approved hard-coded runtime values. The public palette table is associated with Cfx/FiveM documentation and does not prove that every standalone Legacy build uses the same mapping or that the minimap movie reads these exact entries. The actual target `minimap.gfx` and the standalone native behavior must be checked before using any index.
+
+Potential read-only approach: call `GET_HUD_COLOUR` for the verified index and use the returned RGBA values for the ring. This may also respect palette replacements, but that behavior must be tested. For low health, verify whether the original movie switches to `HUD_COLOUR_RADAR_DAMAGE` or uses another colour path. For the ability segment, verify the exact yellow index from the target movie rather than assuming index 12.
+
+Do not call `REPLACE_HUD_COLOUR` or `REPLACE_HUD_COLOUR_WITH_RGBA` to obtain colours; those operations change the game's HUD palette and are not read operations. Do not hard-code the published RGB values into the ASI.
+
+## Scaleform value methods
+
+Public decompiled Scaleform method catalogs list these movie methods:
+
+- `SET_PLAYER_HEALTH(newHealthValue, wasAdded, capacity, showDamage)`
+- `SET_PLAYER_ARMOUR(newArmourValue, wasAdded, capacity)`
+- `SET_ABILITY_BAR(newAbilityValue, wasAdded, capacity)`
+- `SET_AIR_BAR(newAirValue)`
+- `HIDE_AIR_BAR()`
+
+A recent minimap Scaleform guide reports that the game pushes health and armor values into the movie from the live ped state. The ability and air methods are listed in public method catalogs; their exact single-player invocation path remains to be verified against the target Legacy movie.
+
+These are Scaleform movie methods, not gameplay natives. A public extracted ActionScript sample confirms that the ability method updates the ability fill and glow from its value/capacity inputs, while health and armor update their respective fills. The same sample shows original green/blue/yellow HUD colors and a separate air-meter path.
+
+The sample's health signature has three parameters, while a newer community guide documents a fourth `showDamage` parameter. Therefore, signatures are build-specific and must be read from the target `minimap.gfx`. Preserve the exact input parameters and existing game-driven updates while adapting the clips that display the bars. Do not overwrite the gameplay meter using `SPECIAL_ABILITY_CHARGE_NORMALIZED`.
+
+See [SCALEFORM_CLASS_RESEARCH.md](SCALEFORM_CLASS_RESEARCH.md) for the observed clip structure and target-build verification checklist.
+
+## Project rule
+
+No fabricated or approximated meter values. A segment may be implemented only when its input is a verified live game value. For the special ability, the current evidence favors adapting the original Scaleform path rather than polling a nonexistent documented scalar native. For underwater air, do not derive a percentage from seconds until the target build's true maximum-time behavior is known.
+
+## References
+
+- Official Script Hook V: https://www.dev-c.com/gtav/scripthookv/
+- GTA V NativeDB — `GET_ENTITY_HEALTH`: https://alloc8or.re/gta5/nativedb/?n=0xEEF059FAD016D209
+- LS:MP — `GET_ENTITY_MAX_HEALTH`: https://lsmp.gg/docs/natives/entity/get-entity-max-health
+- LS:MP — `GET_PLAYER_MAX_ARMOUR`: https://lsmp.gg/docs/natives/player/get-player-max-armour
+- LS:MP — `IS_SPECIAL_ABILITY_METER_FULL`: https://lsmp.gg/docs/natives/player/is-special-ability-meter-full
+- LS:MP — `IS_PED_SWIMMING_UNDER_WATER`: https://lsmp.gg/docs/natives/ped/is-ped-swimming-under-water
+- LS:MP — `GET_PLAYER_UNDERWATER_TIME_REMAINING`: https://lsmp.gg/docs/natives/player/get-player-underwater-time-remaining
+- Rockstar Games — GTA V Game Help / Player Stats (Lung Capacity): https://dlassets-ssl.xboxlive.com/public/content/4f0a3089-ba2c-4f3d-9e38-102a41cbd885/GameManual/bffef18e-3f19-4190-a9b1-75402359b13b/en-US/index.html
+- Public extracted Scaleform sample (structural evidence only; target build unknown): https://github.com/Local9/Scaleform/blob/8465474ee82335f4f2246782116def5d21fc20e6/Found%20-%20Downloaded/minimap/Action/sprite706.as
+- Scaleform health/armor/ability research: https://fivem-minimaps.com/guides/fivem-minimap-scaleform-health-armour
