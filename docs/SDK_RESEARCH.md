@@ -185,3 +185,27 @@ No normalized special-ability charge getter has been established by the research
 References:
 - https://alloc8or.re/gta5/nativedb/?n=0xEEF059FAD016D209
 - https://lsmp.gg/docs/natives/entity/get-entity-health
+
+### Standalone radar visibility and minimap-layout API boundary (29 December 2026)
+
+The public GTA V HUD native catalogue documents:
+
+- `DISPLAY_RADAR(BOOL toggle)`, hash `0xA0EBB943C300E693`, to show or hide the radar/minimap.
+- `IS_RADAR_HIDDEN()`, hash `0x157F93B036700462`, to query whether the radar is hidden.
+
+The ScriptHookVDotNet HUD wrapper independently maps its radar-visibility property to these two natives: its getter negates `IS_RADAR_HIDDEN`, and its setter calls `DISPLAY_RADAR`. This corroborates the public native descriptions and demonstrates that Script Hook V's native-call ecosystem can control whole-radar visibility.
+
+**Project limitation:** `DISPLAY_RADAR(false)` hides the radar as a whole. It does not expose a documented operation for hiding only the original health/armor/ability graphics, changing the map clip to a circle, or preserving map/blip/GPS rendering while replacing only the radar presentation. It is therefore not the solution for GTa4StyleRadar's replacement-rendering goal. It may be useful for diagnostics or a controlled visibility test only, and must not be used as a broad substitute for a verified renderer integration.
+
+The public native catalogue also documents `SET_MINIMAP_COMPONENT(int componentID, BOOL toggle, int hudColor)`. Its documented purpose is to toggle/colorize selected map components (examples include marked areas/structures); the published component-ID list is explicitly incomplete. This is not a general radar viewport positioning or clipping API.
+
+Do not confuse the above original-game native with Cfx/FiveM's `SET_MINIMAP_COMPONENT_POSITION`. Cfx documents that function in the CFX client namespace and describes it as overriding named minimap component layout data from `frontend.xml`. Its existence in FiveM does not make it callable by a standalone GTA V Legacy ASI. No use of that CFX native is permitted in the standalone plugin without separate proof of an equivalent original-game API.
+
+References:
+- Script Hook V official page: https://www.dev-c.com/gtav/scripthookv/
+- Public GTA V HUD native reference for `DISPLAY_RADAR`: https://lsmp.gg/docs/natives/hud/display-radar
+- Public GTA V HUD native catalogue, including `IS_RADAR_HIDDEN` and `SET_MINIMAP_COMPONENT`: https://docs.fivem.net/natives/
+- ScriptHookVDotNet HUD wrapper source: https://github.com/scripthookvdotnet/scripthookvdotnet/blob/main/source/scripting_v3/GTA.UI/Hud.cs
+- Cfx-only `SET_MINIMAP_COMPONENT_POSITION` declaration: https://github.com/citizenfx/fivem/blob/master/ext/native-decls/SetMinimapComponentPosition.md
+
+Evidence status: documented public native/API behavior; not a target-build renderer-hook verification. The exact target Legacy build must still be checked for Script Hook V compatibility before runtime use.
