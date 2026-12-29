@@ -96,7 +96,15 @@ int main()
         "fully matched fill rows report full confidence");
 
     // Low-health red is identified from a caller-supplied alternate palette
-    // candidate rather than a hard-coded game RGB value.
+    // candidate rather than a hard-coded game RGB value. Clear the previous
+    // green sample first so the two candidates cannot form one contiguous run.
+    for (std::size_t y = 0; y < height; ++y)
+    {
+        for (std::size_t x = 0; x < width; ++x)
+        {
+            SetPixel(pixels, width, x, y, background);
+        }
+    }
     for (std::size_t y = 1; y <= 3; ++y)
     {
         for (std::size_t x = 0; x < 4; ++x)
@@ -113,6 +121,7 @@ int main()
         "red health fill is measured and classified without hard-coded colours");
 
     // One matching pixel per column is below the requested row threshold.
+    // Clear the entire previous red run before adding sparse noise.
     for (std::size_t y = 0; y < height; ++y)
     {
         for (std::size_t x = 0; x < width; ++x)
