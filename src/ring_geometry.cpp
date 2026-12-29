@@ -1,6 +1,8 @@
 #include "gt4sr/ring_geometry.hpp"
 
-#include <cmath>\n#include <cstddef>\n#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <algorithm>
 
 namespace gt4sr::radar
 {
