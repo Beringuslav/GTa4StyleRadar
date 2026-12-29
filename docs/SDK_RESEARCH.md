@@ -70,6 +70,37 @@ Community research identifies separate minimap, minimap_mask, and minimap_blur e
 
 Reference: https://forum.cfx.re/t/get-and-or-configure-minimap-data/2650210
 
+### Live meter acquisition: native API limits
+
+Public GTA V native references identify the following read operations:
+
+| Value | Native | Hash | Return |
+|---|---|---|---|
+| Current entity health | `GET_ENTITY_HEALTH` | `0xEEF059FAD016D209` | int |
+| Maximum entity health | `GET_ENTITY_MAX_HEALTH` | `0x15D757606D170C3C` | int |
+| Current ped armor | `GET_PED_ARMOUR` | `0x9483AF821605B1D8` | int |
+| Maximum player armor | `GET_PLAYER_MAX_ARMOUR` | `0x92659B4CE1863CB3` | int |
+
+The documented `GET_ENTITY_HEALTH` result is an integer cast even though the underlying health value is described as floating point. Therefore, the original minimap Scaleform's existing live update path may be preferable when exact parity with the game's own bar is required.
+
+For special ability, the public native catalog exposes state checks such as:
+
+- `IS_SPECIAL_ABILITY_ACTIVE` — `0x3E5F7FC85D854E15` (BOOL)
+- `IS_SPECIAL_ABILITY_ENABLED` — `0xB1D200FE26AEF3CB` (BOOL)
+- `IS_SPECIAL_ABILITY_METER_FULL` — `0x05A1FE504B7F2587` (BOOL)
+- `IS_SPECIAL_ABILITY_UNLOCKED` — `0xC6017F6A6CDFA694` (BOOL)
+
+The similarly named `SPECIAL_ABILITY_CHARGE_NORMALIZED` (`0xA0696A65F009EE18`) is a meter-changing operation, not a read accessor. The public references examined here did not identify a native that returns the current normalized ability charge.
+
+Implementation rule: do not infer a percentage from the boolean "meter full" state, and never call a charge/deplete/fill native to obtain a reading. Prefer preserving the original minimap Scaleform's game-fed ability value path; if that is insufficient, investigate the exact Legacy build's internal state before implementing a read.
+
+References:
+- https://alloc8or.re/gta5/nativedb/?n=0xEEF059FAD016D209
+- https://lsmp.gg/docs/natives/entity/get-entity-max-health
+- https://lsmp.gg/docs/natives/player/get-player-max-armour
+- https://lsmp.gg/docs/natives/player/is-special-ability-meter-full
+- https://lsmp.gg/docs/natives/player
+
 ## Evidence standard
 
 For every proposed integration point, record:

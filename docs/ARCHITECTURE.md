@@ -14,6 +14,13 @@ The radar research indicates that the eventual mod may need both build-matched g
 4. **Asset compatibility** — keep modified masks, Scaleform files and layout data isolated by verified game build.
 5. **Native runtime helper** — add only runtime features that require a verified single-player ASI interface.
 
+## Meter acquisition constraints
+
+- Health and armor have documented read natives, but health's public native returns an integer even though its underlying value is described as floating point.
+- The public native set examined so far exposes boolean special-ability state checks, not a current normalized charge getter.
+- `SPECIAL_ABILITY_CHARGE_NORMALIZED` changes the meter; it is not a read operation and must never be used as one.
+- Preserve the original minimap Scaleform's live meter updates wherever possible. Do not synthesize the ability percentage from a full/not-full boolean.
+
 ## Non-negotiable behavior
 
 - Change only the radar/minimap presentation.
