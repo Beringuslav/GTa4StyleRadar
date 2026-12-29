@@ -103,6 +103,13 @@ int main()
     Check(!ParsePeImageIdentity(nullptr, 0, identity),
         "null image pointer is rejected");
 
+    Check(gt4sr::runtime::ReadMainModuleIdentity(identity),
+        "current test process main module headers are readable");
+    Check(identity.IsX64(),
+        "current test process is identified as x64");
+    Check(identity.sizeOfImage != 0,
+        "current test process image size is available");
+
     if (failures != 0)
     {
         std::cerr << failures << " build identity test(s) failed.\n";

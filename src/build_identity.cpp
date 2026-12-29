@@ -42,7 +42,18 @@ namespace
         }
 
         const DWORD baseProtection = protection & 0xFF;
-        return baseProtection != PAGE_NOACCESS;
+        switch (baseProtection)
+        {
+        case PAGE_READONLY:
+        case PAGE_READWRITE:
+        case PAGE_WRITECOPY:
+        case PAGE_EXECUTE_READ:
+        case PAGE_EXECUTE_READWRITE:
+        case PAGE_EXECUTE_WRITECOPY:
+            return true;
+        default:
+            return false;
+        }
     }
 }
 
