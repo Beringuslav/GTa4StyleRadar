@@ -16,6 +16,7 @@ The ASI resolves the texture relative to its own module path, never relative to 
 - PNG with a transparent background.
 - Preserve the alpha channel when loading and rendering.
 - The texture is a high-resolution visual ring overlay only.
+- The ring's three status segments use a fixed clockwise-from-top arrangement: health on the upper-right, armor across the lower half, and special ability on the upper-left. All three are equal 120-degree arcs meeting at 12, 4, and 8 o'clock.
 - It does not replace the original map mask textures and does not provide circular clipping of map tiles, blips or GPS.
 - The texture resolution may exceed Rockstar's original mask dimensions; no matching-resolution restriction is imposed.
 

@@ -32,9 +32,11 @@ namespace gt4sr::radar
     inline constexpr double kDegreesPerSegment = 120.0;
     inline constexpr double kFullCircleDegrees = 360.0;
 
-    // Segment angles are expressed in a neutral local coordinate system.
-    // Screen orientation and clockwise/counter-clockwise mapping belong to
-    // the eventual renderer and are intentionally not fixed here.
+    // Ring-local angle convention: 0 degrees is 12 o'clock and angles
+    // increase clockwise. The three equal segments meet at 12, 4, and 8
+    // o'clock: health occupies the upper-right, armor the lower half, and
+    // special ability the upper-left. The renderer maps this local ring to
+    // the gameplay radar's final screen-space center and radius.
     ArcRange GetSegmentArc(RingSegment segment) noexcept;
 
     // Converts a live game value to [0, 1]. Invalid maxima and non-finite

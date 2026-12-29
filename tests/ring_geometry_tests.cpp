@@ -52,16 +52,22 @@ int main()
     const ArcRange armor = GetSegmentArc(RingSegment::Armor);
     const ArcRange ability = GetSegmentArc(RingSegment::SpecialAbility);
 
-    Check(NearlyEqual(health.startDegrees, 0.0), "health starts at 0 degrees");
-    Check(NearlyEqual(armor.startDegrees, 120.0), "armor starts at 120 degrees");
-    Check(NearlyEqual(ability.startDegrees, 240.0), "ability starts at 240 degrees");
+    Check(NearlyEqual(health.startDegrees, 0.0), "health starts at the 12 o'clock boundary");
+    Check(NearlyEqual(armor.startDegrees, 120.0), "armor starts at the lower-right 4 o'clock boundary");
+    Check(NearlyEqual(ability.startDegrees, 240.0), "special ability starts at the lower-left 8 o'clock boundary");
     Check(NearlyEqual(health.sweepDegrees, 120.0), "health spans 120 degrees");
     Check(NearlyEqual(armor.sweepDegrees, 120.0), "armor spans 120 degrees");
     Check(NearlyEqual(ability.sweepDegrees, 120.0), "ability spans 120 degrees");
+    Check(NearlyEqual(health.startDegrees + health.sweepDegrees,
+        armor.startDegrees), "health touches armor at the lower-right boundary");
+    Check(NearlyEqual(armor.startDegrees + armor.sweepDegrees,
+        ability.startDegrees), "armor touches special ability at the lower-left boundary");
+    Check(NearlyEqual(ability.startDegrees + ability.sweepDegrees,
+        kFullCircleDegrees), "special ability closes the ring at 12 o'clock");
     Check(NearlyEqual(
         health.sweepDegrees + armor.sweepDegrees + ability.sweepDegrees,
         kFullCircleDegrees),
-        "three segments cover exactly 360 degrees");
+        "three contiguous segments cover exactly 360 degrees");
 
     Check(NearlyEqual(NormalizeMeterValue(50.0, 100.0), 0.5),
         "normalizes half-full meter");

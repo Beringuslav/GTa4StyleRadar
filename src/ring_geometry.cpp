@@ -28,6 +28,8 @@ namespace gt4sr::radar
     {
         switch (segment)
         {
+        // 0 degrees is the top of the ring; positive angles run clockwise.
+        // Boundaries are shared at 12 o'clock, 4 o'clock, and 8 o'clock.
         case RingSegment::Health:
             return { 0.0, kDegreesPerSegment };
         case RingSegment::Armor:

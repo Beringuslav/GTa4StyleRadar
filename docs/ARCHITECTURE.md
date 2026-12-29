@@ -72,7 +72,7 @@ See [SCALEFORM_CLASS_RESEARCH.md](SCALEFORM_CLASS_RESEARCH.md).
 
 ## Implemented foundation
 
-- **RingGeometry** — pure C++ calculations for three 120-degree sectors, value/capacity normalization, and per-segment fill sweep. Covered by the `GTa4StyleRadar.RingGeometry` CTest.
+- **RingGeometry** — pure C++ calculations for three 120-degree sectors, value/capacity normalization, and per-segment fill sweep. The fixed orientation is health upper-right, armor lower half, and special ability upper-left, with shared boundaries at 12, 4, and 8 o'clock. Covered by the `GTa4StyleRadar.RingGeometry` CTest.
 - **CircularClipGeometry** — pure C++ GPS segment/polyline clipping, local mask-radius conversion, and closed ellipse-polygon generation. It contains no per-blip repositioning helper. Covered by `GTa4StyleRadar.CircularClipGeometry` tests.
 - **BuildIdentity** — reads and validates the loaded main executable's PE fingerprint and bounded section views; covered by PE parser and live test-process checks.
 - **PatternScan** — generic bounded wildcard scanner with tests. It is not connected to runtime diagnostics or any game hook.
