@@ -51,7 +51,11 @@ Public decompiled Scaleform method catalogs list these movie methods:
 
 A recent minimap Scaleform guide reports that the game pushes health and armor values into the movie from the live ped state. The ability method is listed in the public method catalog; its exact single-player invocation path remains to be verified against the target Legacy movie.
 
-These are Scaleform movie methods, not gameplay natives. Preserve their input parameters and existing game-driven updates while adapting the clips that display the bars. Do not overwrite the gameplay meter using `SPECIAL_ABILITY_CHARGE_NORMALIZED`.
+These are Scaleform movie methods, not gameplay natives. A public extracted ActionScript sample confirms that the ability method updates the ability fill and glow from its value/capacity inputs, while health and armor update their respective fills. The same sample shows original green/blue/yellow HUD colors and a separate air-meter path.
+
+The sample's health signature has three parameters, while a newer community guide documents a fourth `showDamage` parameter. Therefore, signatures are build-specific and must be read from the target `minimap.gfx`. Preserve the exact input parameters and existing game-driven updates while adapting the clips that display the bars. Do not overwrite the gameplay meter using `SPECIAL_ABILITY_CHARGE_NORMALIZED`.
+
+See [SCALEFORM_CLASS_RESEARCH.md](SCALEFORM_CLASS_RESEARCH.md) for the observed clip structure and target-build verification checklist.
 
 References:
 - https://fivem-minimaps.com/guides/fivem-minimap-scaleform-health-armour

@@ -14,6 +14,14 @@ The radar research indicates that the eventual mod may need both build-matched g
 4. **Asset compatibility** — keep modified masks, Scaleform files and layout data isolated by verified game build.
 5. **Native runtime helper** — add only runtime features that require a verified single-player ASI interface.
 
+## Scaleform preservation constraints
+
+The public extracted GTA V minimap class shows that the normal status layout contains health, armor, ability, air, and satnav clips. Its setup routine applies the game's green/blue/yellow status colors and reattaches satnav. It also contains special behavior for low health, health damage flashes, ability glow, underwater air, and layout restarts.
+
+A target-build patch must preserve the original game-fed method inputs and these behaviors, changing only the status presentation into the ring. Do not replace the normal setup with the golf layout, and do not assume public sample method signatures are valid for the target build.
+
+See [SCALEFORM_CLASS_RESEARCH.md](SCALEFORM_CLASS_RESEARCH.md).
+
 ## Meter acquisition constraints
 
 - Health and armor have documented read natives, but health's public native returns an integer even though its underlying value is described as floating point.

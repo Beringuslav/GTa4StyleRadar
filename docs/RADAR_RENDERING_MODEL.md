@@ -38,6 +38,12 @@ References:
 - https://blog.jgscripts.com/hiding-health-armour-bars-minimap-gfx
 - https://forum.cfx.re/t/how-to-remove-the-health-and-armour-bars-from-the-minimap-both-gfx-and-lua-code-methods/5226665
 
+### Extracted Scaleform class structure
+
+A public GTA V Scaleform extraction contains the ActionScript 2 class `com.rockstargames.gtav.minimap.MINIMAP` and confirms the existence of the health, armor, ability, air, and satnav presentation path. In that sample, `SETUP_HEALTH_ARMOUR` selects small/big/golf clips, resolves the health/armor/ability/air child clips, applies green/blue/yellow colors, and reattaches satnav. The golf layout (type 3) removes the normal bars and is not a solution for this project.
+
+The sample's normal setup and update methods are documented in [SCALEFORM_CLASS_RESEARCH.md](SCALEFORM_CLASS_RESEARCH.md). Its exact game build is unknown, so it is structural evidence only.
+
 ### Live meter methods in the minimap movie
 
 Public Scaleform method catalogs identify these methods in the `minimap` movie:
