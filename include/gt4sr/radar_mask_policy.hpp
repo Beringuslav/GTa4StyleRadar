@@ -11,13 +11,11 @@ namespace gt4sr::radar
         CustomMap
     };
 
-    enum class RadarLayer
+    enum class RadarContent
     {
-        MapBackground,
-        Foreground3D,
-        Blip2D,
-        UnmaskedRoot,
-        HealthStatus,
+        MapContent,
+        BlipContent,
+        StatusContent,
         Other
     };
 
@@ -30,15 +28,10 @@ namespace gt4sr::radar
         bool isPauseMap,
         bool isCustomMap) noexcept;
 
-    // Only the map, foreground 3D blip/GPS layer and targeted 2D blip child
-    // receive the gameplay circular mask. Never mask the whole unmasked root
-    // or the health/status container.
+    // This policy is intentionally abstract: it does not assume that map,
+    // blips, and GPS share a renderer layer. The runtime adapter must prove
+    // ownership and clipping coverage before acting on these categories.
     bool ShouldApplyCircularMask(
         RadarContext context,
-        RadarLayer layer) noexcept;
-
-    // Enables the game's existing radial edge-positioning branch only for
-    // gameplay HUD contexts. This does not install a hook or alter game state.
-    bool ShouldEnableNativeCircularBlipEdgeMode(
-        RadarContext context) noexcept;
+        RadarContent content) noexcept;
 }

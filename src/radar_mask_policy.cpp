@@ -28,16 +28,9 @@ namespace gt4sr::radar
             : RadarContext::GameplaySmall;
     }
 
-    bool ShouldEnableNativeCircularBlipEdgeMode(
-        RadarContext context) noexcept
-    {
-        return context == RadarContext::GameplaySmall ||
-            context == RadarContext::GameplayExpanded;
-    }
-
     bool ShouldApplyCircularMask(
         RadarContext context,
-        RadarLayer layer) noexcept
+        RadarContent content) noexcept
     {
         if (context != RadarContext::GameplaySmall &&
             context != RadarContext::GameplayExpanded)
@@ -45,17 +38,7 @@ namespace gt4sr::radar
             return false;
         }
 
-        switch (layer)
-        {
-        case RadarLayer::MapBackground:
-        case RadarLayer::Foreground3D:
-        case RadarLayer::Blip2D:
-            return true;
-        case RadarLayer::UnmaskedRoot:
-        case RadarLayer::HealthStatus:
-        case RadarLayer::Other:
-        default:
-            return false;
-        }
+        return content == RadarContent::MapContent ||
+            content == RadarContent::BlipContent;
     }
 }

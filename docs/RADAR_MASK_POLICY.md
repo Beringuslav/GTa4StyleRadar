@@ -1,23 +1,27 @@
-# Radar mask and native blip-edge policy
+# Gameplay radar clipping policy
 
-The runtime policy has two separate decisions:
+This file defines a conservative policy model only. It does not describe an existing GTA V engine switch, renderer hierarchy, or runtime hook.
 
-1. `ShouldApplyCircularMask` selects which gameplay-HUD render layers may receive the circular Scaleform mask.
-2. `ShouldEnableNativeCircularBlipEdgeMode` selects when a verified adapter may activate the game's existing radial edge-positioning behavior for ordinary blips.
+The runtime adapter must classify context using target-build-verified state. Circular clipping is permitted only for the small gameplay HUD radar and expanded gameplay-HUD radar. Pause-map, custom-map, hidden, and unknown contexts must preserve the game's original behavior.
 
-Both decisions are limited to `GameplaySmall` and `GameplayExpanded`. Hidden, pause-map and custom-map contexts must retain the original game behavior.
+## Context precedence
 
-The public source mirror shows an existing `bMiniMapSquare` switch that selects radial rather than rectangular edge positioning inside `UpdateIndividualBlip`. The development parameter that enables it is compiled only in non-final builds. This policy helper does not read or write that global and does not install a hook; it only centralizes the required context decision for a future target-build-verified adapter.
+1. If the radar is not being rendered, classify it as `Hidden`.
+2. Pause-map state takes precedence over an expanded-map flag.
+3. Custom-map state takes precedence over an expanded-map flag.
+4. Otherwise, classify the visible gameplay radar as small or expanded.
 
-## Layer policy
+These are policy inputs, not claims about the target executable's internal state fields.
 
-- `MapBackground`: circular mask allowed in gameplay.
-- `Foreground3D`: circular mask allowed in gameplay; verify that GPS route layers are actually children of this masked layer in the target build.
-- `Blip2D`: a targeted child mask is allowed in gameplay, but never mask the whole unmasked root.
-- `UnmaskedRoot`, `HealthStatus`, `Other`: never apply the gameplay circle.
+## Content policy
 
-Pause-map, custom-map and hidden contexts never receive the gameplay circle or native circular edge mode.
+- `MapContent`: may receive gameplay circular clipping only after the target adapter proves the clip affects the intended map pixels and no out-of-scope map.
+- `BlipContent`: may receive gameplay circular clipping only after the target adapter proves that all required game-managed blips and edge indicators are covered.
+- `StatusContent`: do not clip; the ring and status visuals are handled separately.
+- `Other`: preserve original behavior.
+
+The model intentionally does not assume that map, blips, and GPS share a single render layer. GPS must be verified independently.
 
 ## Runtime safety
 
-The adapter must classify context from target-build-verified render state. Do not infer the context from an unverified offset, a generic pause-menu-active flag, or a WebAssembly function index. If state is unknown, preserve the original game behavior.
+If context or content ownership is unknown, do not apply the gameplay circle. Never infer pause-map state from an unverified offset, a generic pause-menu-active flag, a third-party source mirror, or a generated WebAssembly function index.
