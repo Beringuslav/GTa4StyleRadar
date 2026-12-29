@@ -22,6 +22,7 @@ add_library(GTa4StyleRadar SHARED
     src/radar_asset_paths.cpp
     src/meter_pixel_sampler.cpp
     src/d3d11_pixel_readback.cpp
+    src/d3d11_context_state_guard.cpp
 )
 target_include_directories(GTa4StyleRadar PRIVATE include)
 target_compile_features(GTa4StyleRadar PRIVATE cxx_std_17)
@@ -103,6 +104,7 @@ if(BUILD_TESTING)
     add_executable(GTa4StyleRadarD3D11ReadbackTests
         tests/d3d11_pixel_readback_tests.cpp
         src/d3d11_pixel_readback.cpp
+        src/d3d11_context_state_guard.cpp
         src/meter_pixel_sampler.cpp
     )
     target_include_directories(GTa4StyleRadarD3D11ReadbackTests PRIVATE include)

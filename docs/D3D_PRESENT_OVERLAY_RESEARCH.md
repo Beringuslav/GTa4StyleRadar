@@ -122,3 +122,30 @@ The CPU sampler has unit tests for synthetic RGBA/BGRA images. A Windows CI test
 Microsoft API contracts used by the WARP test:
 - [ID3D11Device::CheckMultisampleQualityLevels](https://learn.microsoft.com/en-us/windows/win32/api/d3d11/nf-d3d11-id3d11device-checkmultisamplequalitylevels) reports supported multisample quality levels for a format/sample-count pair.
 - [ID3D11DeviceContext::ResolveSubresource](https://learn.microsoft.com/en-us/windows/win32/api/d3d11/nf-d3d11-id3d11devicecontext-resolvesubresource) resolves a multisampled resource into a single-sample resource.
+
+
+## D3D11.1 context-state preservation candidate
+
+Microsoft documents `ID3D11Device1::CreateDeviceContextState` and `ID3D11DeviceContext1::SwapDeviceContextState` as a mechanism for saving and restoring Direct3D device-context state. The API documentation explicitly describes this as useful for plug-in architectures sharing a Direct3D device. A swap returns the previously active state object, which can later be swapped back to restore the caller's state.
+
+GTa4StyleRadar now contains a small `D3D11ContextStateGuard` helper. It:
+- requires both `ID3D11Device1` and `ID3D11DeviceContext1`;
+- rejects deferred contexts because Microsoft documents `SwapDeviceContextState` as unsupported on them;
+- creates a context-state object using the device's current feature level and the `ID3D11Device1` emulated interface;
+- swaps to the private state before caller drawing and restores the previously active state afterward;
+- fails initialization if the required D3D11.1 interfaces or state object cannot be obtained.
+
+A D3D11 WARP test changes rasterizer state, blend state and factors, render-target binding, viewport, scissor rectangle and primitive topology inside the guard, then verifies that the prior values are restored. This is software-device validation only. It does not prove that GTA V Legacy exposes D3D11.1 interfaces, identify the game's active swap chain, establish callback order, or validate rendering on the game's render thread.
+
+Important constraints from Microsoft's contract:
+- `SwapDeviceContextState` is not supported on deferred contexts.
+- It is single-threaded with respect to immediate-context methods; the guard must be entered and exited on the owning render thread.
+- It changes the active D3D device behavior according to the emulated interface. The helper uses the D3D11.1 interface and must not mix in D3D10 interfaces while active.
+- It does not preserve state set through `ID3D11VideoContext` and does not affect asynchronous objects.
+- If the required interfaces are unavailable, no overlay draw should proceed through this path; do not silently fall back to incomplete state capture.
+
+This is a state-preservation building block, not a renderer or a game hook. It does not solve target backbuffer selection, overlay draw order, gameplay-only gating, resize/device-loss handling, radar clipping, or original meter suppression.
+
+References:
+- Microsoft `ID3D11DeviceContext1::SwapDeviceContextState`: https://learn.microsoft.com/en-us/windows/win32/api/d3d11_1/nf-d3d11_1-id3d11devicecontext1-swapdevicecontextstate
+- Microsoft `ID3D11Device1::CreateDeviceContextState`: https://learn.microsoft.com/en-us/windows/win32/api/d3d11_1/nf-d3d11_1-id3d11device1-createdevicecontextstate

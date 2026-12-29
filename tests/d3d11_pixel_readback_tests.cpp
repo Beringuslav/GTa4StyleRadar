@@ -1,4 +1,6 @@
 #include "gt4sr/d3d11_pixel_readback.hpp"
+#include "gt4sr/d3d11_context_state_guard.hpp"
+#include <d3d11_1.h>
 
 #include <wrl/client.h>
 
@@ -52,6 +54,182 @@ namespace
             std::cerr << "FAIL: " << message << '\n';
         }
         return condition;
+    }
+
+
+    bool TestContextStateRestoration(ID3D11Device* device,
+        ID3D11DeviceContext* context)
+    {
+        D3D11ContextStateGuard guard;
+        if (!Check(guard.Initialize(device, context),
+            "WARP exposes D3D11.1 context-state support"))
+        {
+            return false;
+        }
+
+        D3D11_RASTERIZER_DESC rasterDesc{};
+        rasterDesc.FillMode = D3D11_FILL_SOLID;
+        rasterDesc.CullMode = D3D11_CULL_FRONT;
+        rasterDesc.ScissorEnable = TRUE;
+        rasterDesc.DepthClipEnable = TRUE;
+
+        ComPtr<ID3D11RasterizerState> originalRaster;
+        if (!Check(SUCCEEDED(device->CreateRasterizerState(
+            &rasterDesc, originalRaster.GetAddressOf())),
+            "WARP creates the original rasterizer state"))
+        {
+            return false;
+        }
+
+        D3D11_BLEND_DESC blendDesc{};
+        D3D11_RENDER_TARGET_BLEND_DESC& blend = blendDesc.RenderTarget[0];
+        blend.BlendEnable = TRUE;
+        blend.SrcBlend = D3D11_BLEND_SRC_ALPHA;
+        blend.DestBlend = D3D11_BLEND_INV_SRC_ALPHA;
+        blend.BlendOp = D3D11_BLEND_OP_ADD;
+        blend.SrcBlendAlpha = D3D11_BLEND_ONE;
+        blend.DestBlendAlpha = D3D11_BLEND_ZERO;
+        blend.BlendOpAlpha = D3D11_BLEND_OP_ADD;
+        blend.RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
+
+        ComPtr<ID3D11BlendState> originalBlend;
+        if (!Check(SUCCEEDED(device->CreateBlendState(
+            &blendDesc, originalBlend.GetAddressOf())),
+            "WARP creates the original blend state"))
+        {
+            return false;
+        }
+
+        D3D11_TEXTURE2D_DESC textureDesc{};
+        textureDesc.Width = 8;
+        textureDesc.Height = 8;
+        textureDesc.MipLevels = 1;
+        textureDesc.ArraySize = 1;
+        textureDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        textureDesc.SampleDesc.Count = 1;
+        textureDesc.Usage = D3D11_USAGE_DEFAULT;
+        textureDesc.BindFlags = D3D11_BIND_RENDER_TARGET;
+
+        ComPtr<ID3D11Texture2D> targetTexture;
+        if (!Check(SUCCEEDED(device->CreateTexture2D(
+            &textureDesc, nullptr, targetTexture.GetAddressOf())),
+            "WARP creates a context-state test target"))
+        {
+            return false;
+        }
+
+        ComPtr<ID3D11RenderTargetView> originalTarget;
+        if (!Check(SUCCEEDED(device->CreateRenderTargetView(
+            targetTexture.Get(), nullptr, originalTarget.GetAddressOf())),
+            "WARP creates a context-state test RTV"))
+        {
+            return false;
+        }
+
+        const FLOAT originalBlendFactors[4]{ 0.1f, 0.2f, 0.3f, 0.4f };
+        constexpr UINT originalSampleMask = 0x12345678;
+        const D3D11_VIEWPORT originalViewport{ 3.0f, 5.0f, 17.0f, 19.0f, 0.1f, 0.9f };
+        const D3D11_RECT originalScissor{ 1, 2, 13, 14 };
+
+        context->RSSetState(originalRaster.Get());
+        context->OMSetBlendState(originalBlend.Get(), originalBlendFactors,
+            originalSampleMask);
+        context->OMSetRenderTargets(1, originalTarget.GetAddressOf(), nullptr);
+        context->RSSetViewports(1, &originalViewport);
+        context->RSSetScissorRects(1, &originalScissor);
+        context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+
+        ComPtr<ID3D11RasterizerState> capturedRaster;
+        context->RSGetState(capturedRaster.GetAddressOf());
+        ComPtr<ID3D11BlendState> capturedBlend;
+        FLOAT capturedBlendFactors[4]{};
+        UINT capturedSampleMask = 0;
+        context->OMGetBlendState(capturedBlend.GetAddressOf(),
+            capturedBlendFactors, &capturedSampleMask);
+        ComPtr<ID3D11RenderTargetView> capturedTarget;
+        context->OMGetRenderTargets(1, capturedTarget.GetAddressOf(), nullptr);
+        UINT viewportCount = 1;
+        D3D11_VIEWPORT capturedViewport{};
+        context->RSGetViewports(&viewportCount, &capturedViewport);
+        UINT scissorCount = 1;
+        D3D11_RECT capturedScissor{};
+        context->RSGetScissorRects(&scissorCount, &capturedScissor);
+        D3D11_PRIMITIVE_TOPOLOGY capturedTopology{};
+        context->IAGetPrimitiveTopology(&capturedTopology);
+
+        if (!Check(guard.Begin(), "context-state guard activates its private state") ||
+            !Check(!guard.Begin(), "nested context-state guard activation is rejected"))
+        {
+            return false;
+        }
+
+        context->RSSetState(nullptr);
+        const FLOAT alteredBlendFactors[4]{ 0.9f, 0.8f, 0.7f, 0.6f };
+        context->OMSetBlendState(nullptr, alteredBlendFactors, 0xFFFFFFFF);
+        context->OMSetRenderTargets(0, nullptr, nullptr);
+        const D3D11_VIEWPORT alteredViewport{ 0.0f, 0.0f, 2.0f, 2.0f, 0.0f, 1.0f };
+        const D3D11_RECT alteredScissor{ 0, 0, 2, 2 };
+        context->RSSetViewports(1, &alteredViewport);
+        context->RSSetScissorRects(1, &alteredScissor);
+        context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_LINELIST);
+
+        if (!Check(guard.End(), "context-state guard restores the previous state"))
+        {
+            return false;
+        }
+
+        ComPtr<ID3D11RasterizerState> restoredRaster;
+        context->RSGetState(restoredRaster.GetAddressOf());
+        ComPtr<ID3D11BlendState> restoredBlend;
+        FLOAT restoredBlendFactors[4]{};
+        UINT restoredSampleMask = 0;
+        context->OMGetBlendState(restoredBlend.GetAddressOf(),
+            restoredBlendFactors, &restoredSampleMask);
+        ComPtr<ID3D11RenderTargetView> restoredTarget;
+        context->OMGetRenderTargets(1, restoredTarget.GetAddressOf(), nullptr);
+        UINT restoredViewportCount = 1;
+        D3D11_VIEWPORT restoredViewport{};
+        context->RSGetViewports(&restoredViewportCount, &restoredViewport);
+        UINT restoredScissorCount = 1;
+        D3D11_RECT restoredScissor{};
+        context->RSGetScissorRects(&restoredScissorCount, &restoredScissor);
+        D3D11_PRIMITIVE_TOPOLOGY restoredTopology{};
+        context->IAGetPrimitiveTopology(&restoredTopology);
+
+        const bool viewportMatches =
+            restoredViewportCount == viewportCount &&
+            restoredViewport.TopLeftX == capturedViewport.TopLeftX &&
+            restoredViewport.TopLeftY == capturedViewport.TopLeftY &&
+            restoredViewport.Width == capturedViewport.Width &&
+            restoredViewport.Height == capturedViewport.Height &&
+            restoredViewport.MinDepth == capturedViewport.MinDepth &&
+            restoredViewport.MaxDepth == capturedViewport.MaxDepth;
+        const bool scissorMatches =
+            restoredScissorCount == scissorCount &&
+            restoredScissor.left == capturedScissor.left &&
+            restoredScissor.top == capturedScissor.top &&
+            restoredScissor.right == capturedScissor.right &&
+            restoredScissor.bottom == capturedScissor.bottom;
+        bool blendFactorsMatch = true;
+        for (std::size_t i = 0; i < 4; ++i)
+        {
+            blendFactorsMatch = blendFactorsMatch &&
+                restoredBlendFactors[i] == capturedBlendFactors[i];
+        }
+
+        const bool statesRestored =
+            restoredRaster.Get() == capturedRaster.Get() &&
+            restoredBlend.Get() == capturedBlend.Get() &&
+            restoredTarget.Get() == capturedTarget.Get() &&
+            restoredSampleMask == capturedSampleMask &&
+            blendFactorsMatch &&
+            viewportMatches &&
+            scissorMatches &&
+            restoredTopology == capturedTopology;
+
+        context->ClearState();
+        return Check(statesRestored,
+            "rasterizer, blend, render target, viewport, scissor and topology are restored");
     }
 
     bool TestRgbaCropAndMeterSampling(ID3D11Device* device,
@@ -299,7 +477,8 @@ int main()
         return 1;
     }
 
-    if (!TestRgbaCropAndMeterSampling(device.Get(), context.Get()) ||
+    if (!TestContextStateRestoration(device.Get(), context.Get()) ||
+        !TestRgbaCropAndMeterSampling(device.Get(), context.Get()) ||
         !TestBgraChannelOrder(device.Get(), context.Get()) ||
         !TestMultisampleResolve(device.Get(), context.Get()))
     {
