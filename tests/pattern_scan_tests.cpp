@@ -90,7 +90,7 @@ int main()
     if (textSection.data != nullptr && textSection.size != 0)
     {
         const std::uint8_t firstByte[] = { textSection.data[0] };
-        const auto mainTextScan = ScanMainModuleText({ firstByte, "x", 1 });
+        const auto mainTextScan = ScanMainModuleSection(".text", { firstByte, "x", 1 });
         Check(mainTextScan.valid && mainTextScan.matchCount >= 1,
             "main executable .text section is scanned");
     }

@@ -32,7 +32,11 @@ namespace gt4sr::runtime
         std::size_t dataSize,
         BytePatternView pattern) noexcept;
 
-    // Scans only a readable section of the loaded main executable. This
-    // function accepts ".text" only so data sections cannot be hooked as code.
+    // Scans only the executable .text section of the loaded main module.
+    // Other sections are rejected so data cannot be treated as hookable code.
+    PatternScanResult ScanMainModuleSection(
+        std::string_view sectionName,
+        BytePatternView pattern) noexcept;
+
     PatternScanResult ScanMainModuleText(BytePatternView pattern) noexcept;
 }

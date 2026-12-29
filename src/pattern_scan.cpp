@@ -62,14 +62,26 @@ namespace gt4sr::runtime
         return result;
     }
 
-    PatternScanResult ScanMainModuleText(BytePatternView pattern) noexcept
+    PatternScanResult ScanMainModuleSection(
+        std::string_view sectionName,
+        BytePatternView pattern) noexcept
     {
-        PeSectionView textSection{};
-        if (!ReadMainModuleSection(".text", textSection))
+        if (sectionName != ".text")
         {
             return {};
         }
 
-        return ScanPattern(textSection.data, textSection.size, pattern);
+        PeSectionView section{};
+        if (!ReadMainModuleSection(sectionName, section))
+        {
+            return {};
+        }
+
+        return ScanPattern(section.data, section.size, pattern);
+    }
+
+    PatternScanResult ScanMainModuleText(BytePatternView pattern) noexcept
+    {
+        return ScanMainModuleSection(".text", pattern);
     }
 }
