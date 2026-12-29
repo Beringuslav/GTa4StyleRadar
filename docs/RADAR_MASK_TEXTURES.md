@@ -13,6 +13,8 @@ The previously identified archive location is:
 
 The user's visual description is specific: each reference has a black square/rectangular texture canvas, with a circular map region occupying the place where a square or rectangular map region would otherwise be. The circle is filled with map imagery; it is not an empty hole or merely a decorative ring.
 
+**Preview colour clarification:** The user inverted the colours in the preview images solely to make the mask regions easier to see. The white background visible in those previews is not the original texture background; the original background is black. Do not infer the original texture's alpha or sampling semantics from the colour-inverted previews.
+
 **Do not describe these files as verified, unmodified Rockstar originals.** Their exact binary contents, provenance, pixel format and alpha-channel semantics have not been independently inspected in this development environment. The project must use the exact user-provided/target-build files as read-only reference inputs and verify the corresponding installed assets before making build-specific claims.
 
 ## Separate responsibilities
