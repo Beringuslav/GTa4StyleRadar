@@ -50,6 +50,7 @@ The first reference installation is **GTA V Legacy file version 1.0.3725.0**, as
 | Build/version | Role | Executable fingerprint captured | Scaleform/HUD contract verified | Runtime hooks approved |
 |---|---|---:|---:|---:|
 | 1.0.3725.0 | First reference target | No | No | No |
+| 1.0.3889.0 | User-confirmed ASI mod environment; additional validation target | No | No | No |
 | Other GTA V Legacy versions | Multi-version compatibility targets | No | No | No |
 
 For the reference installation, capture the runtime PE identity and compare the logged file version with the user's reported value when the ASI is eventually run in-game. Then inspect the exact installed `minimap.gfx` and independently validate each required HUD/Scaleform behavior. The version string alone must never select a hook profile.
@@ -57,3 +58,6 @@ For the reference installation, capture the runtime PE identity and compare the 
 Newer and older Legacy releases remain in scope. Each additional executable must be independently fingerprinted and validated; a result from 1.0.3725.0 must not be silently generalized to another build. Until a row has evidence for its executable fingerprint, Scaleform/HUD contract, and required runtime behavior, its profile remains unverified and runtime hooks stay disabled.
 
 The PE identity reader and section scanner are groundwork for building and validating this multi-build profile matrix; they do not themselves provide cross-build runtime compatibility.
+
+
+The user reports that their ASI mods work on GTA V Legacy **1.0.3889.0** (the build listed by the current Script Hook V v3889.0 / 1158.13 release). This is sufficient to add the build to the environment-validation matrix, but no PE fingerprint has been captured by this project and no GTa4StyleRadar Scaleform contract or runtime hook has been verified on it. Keep all three verification columns marked **No** until the project performs those checks.
