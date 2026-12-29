@@ -1,10 +1,15 @@
+import contextlib
+import hashlib
+import io
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 
-from inspect_minimap_scaleform import analyze_source, extract_methods
+from inspect_minimap_scaleform import analyze_source, extract_methods, main
 
 
 SAMPLE = r'''
@@ -120,6 +125,21 @@ class MinimapScaleformInspectorTests(unittest.TestCase):
         report = analyze_source(source)
         self.assertFalse(report["ready_for_manual_review"])
         self.assertIn("SET_ABILITY_BAR", report["missing_required_methods"])
+
+    def test_cli_reports_sha256_of_exact_source_bytes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source_path = Path(directory) / "MINIMAP.as"
+            source_bytes = SAMPLE.encode("utf-8")
+            source_path.write_bytes(source_bytes)
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                exit_code = main([str(source_path)])
+            report = json.loads(output.getvalue())
+            self.assertEqual(exit_code, 0)
+            self.assertEqual(
+                report["source_sha256"],
+                hashlib.sha256(source_bytes).hexdigest(),
+            )
 
     def test_brace_scanner_ignores_nested_strings_and_comments(self):
         methods = extract_methods(SAMPLE)
