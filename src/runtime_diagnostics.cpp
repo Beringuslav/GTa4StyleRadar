@@ -71,7 +71,7 @@ namespace
             return {};
         }
 
-        const std::size_t separator = path.find_last_of(L"\/");
+        const std::size_t separator = path.find_last_of(L"\\/");
         if (separator == std::wstring::npos)
         {
             return {};
