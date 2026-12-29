@@ -1,86 +1,106 @@
 # Standalone GTA V Legacy radar runtime-hook research
 
-Status: research only. No hook described here is approved for installation. The current GTa4StyleRadar ASI remains bootstrap-only.
+Status: research and target-build identification only. No hook described here is approved for installation. The current GTa4StyleRadar ASI remains bootstrap-only.
 
 ## Required result
 
 The ASI must make the gameplay HUD radar circular in behavior, not merely place a circular texture over a rectangular radar. Original game-managed blips, off-screen indicators, waypoint markers and GPS route geometry must stay inside the circular gameplay-HUD viewport. This must not change the pause-menu map.
 
-The implementation must preserve the game's own blip registry, filtering, priority, sprite, color, alpha/fade, scale, mission semantics, world-coordinate projection, GPS destination and route generation. Do not enumerate a hand-picked set of blips and reposition them from script.
+Preserve the game's own blip registry, filtering, priority, sprite, color, alpha/fade, scale, mission semantics, world-coordinate projection, GPS destination and route generation. Do not enumerate a hand-picked set of blips and reposition them from script.
 
 ## Rendering ownership
 
 Public GTA V Legacy research separates the live radar into at least two responsibilities:
 
-- The game renderer produces map content and the world-dependent radar elements, including blips and GPS route geometry.
-- The `minimap` Scaleform movie presents HUD controls and meters around the radar.
+- The game-side minimap system calculates blip positions and sends blip display updates to the minimap movie.
+- The GPS path is assembled from route points and sent to a Scaleform GPS layer.
+- Scaleform presents those elements together with the map and HUD controls.
 
-A Scaleform method or a texture mask cannot be assumed to clip engine-rendered blips or route lines. The current `CircularClipGeometry` module is only a tested mathematical helper; it is not connected to the game.
+A texture mask alone is not proof of circular clipping for every display element. A final ring overlay cannot erase content already drawn outside the circle. The current `CircularClipGeometry` module is only a tested mathematical helper; it is not connected to the game.
 
-References:
-- https://fivem-minimaps.com/guides/fivem-minimap-scaleform-health-armour
-- https://github.com/Goodvibes74/gta5-under-the-hood/blob/main/docs/ui/hud-colours-blips.md
+## Concrete integration leads from a public source mirror
 
-## A useful Legacy ASI hook example — and why it is not our solution
+A publicly indexed source mirror named `TheeBabyGoat/GameSource` contains a GTA V-style minimap render-thread implementation. Its provenance and correspondence to the user's installed GTA V Legacy executable are not established. Treat it as a research lead only: do not copy its implementation, offsets, binary material or assume its interfaces match the target build.
 
-The public `Splatcrafter/worldTravelASI` source contains a `Minimap_Hooks()` implementation for GTA V Legacy. It scans for and hooks:
+The source exposes three particularly relevant conceptual paths:
+
+### Blip update path
+
+`CMiniMap_RenderThread::UpdateIndividualBlip(CBlipComplex*, s32, bool)`
+
+The mirrored implementation performs per-blip eligibility/flag checks, starts from the blip's world position, calculates a radar-space position, applies edge behavior, and updates the Scaleform display object. It also distinguishes display modes and contextual map states. This makes the function family a much stronger candidate for the built-in blip problem than hooks that only suppress map bitmap rendering.
+
+For GTa4StyleRadar, a target-build hook would need to preserve the original function's complete filtering and metadata behavior, then apply a radial boundary operation only to the gameplay HUD case. It must not alter pause-map behavior. The exact point at which the original transform and edge rules have completed must be established from the target executable before choosing whether to adjust the projected point or the final display-object coordinates.
+
+The mirrored source contains both circular and square edge-distance handling, with special branches for pause map, big map, custom map and other contexts. This is a warning not to replace the entire original routine with a simplified clamp. Preserve the game's own short-range disappearance, flashing, area/radius blip, height indicator, edge-arrow, rotation and scaling rules.
+
+### GPS route path
+
+`CMiniMap_RenderThread::RenderNavPath(s32 routeNum, s32 pointCount, Vector3* points, Color32 colour, ...)`
+
+The mirrored implementation receives an ordered route-point array and sends a series of `moveTo` / `lineTo` operations to a Scaleform GPS layer. It also has separate pause-map/custom-map handling and different route-width behavior.
+
+This indicates a separate, concrete GPS integration point: a target-build hook can potentially process each consecutive route segment after the game's existing coordinate offsets have been applied and before the route is submitted to Scaleform. The ASI's segment-circle clipping helper is intended for this geometry stage. The hook must preserve route order, colour, alpha, width, route slot, special player-trail points and all original pause-map behavior. Do not assume every point is an ordinary route vertex.
+
+### Mask and render-state path
+
+The mirrored source has a mask setup path that creates a Scaleform mask and applies it to selected movie layers. It also has explicit pause-map state branching. This supports the architectural distinction between map/mask setup and per-blip/GPS updates, but does not authorize us to edit `minimap.gfx` or to reuse the source's mask implementation.
+
+The project rule remains: no modification, replacement or patching of `minimap.gfx`, no modification of `graphics.ytd`, and no effect on pause-menu maps.
+
+Research source:
+- https://github.com/TheeBabyGoat/GameSource/blob/0742398c38d94cbc2c200648145519a833c4a616/source/frontend/MiniMapRenderThread.h
+- https://github.com/TheeBabyGoat/GameSource/blob/0742398c38d94cbc2c200648145519a833c4a616/source/frontend/MiniMapRenderThread.cpp
+
+## A separate Legacy ASI hook example — and why it is not our solution
+
+The public `WorldTravelTeam/ASI` source contains minimap hooks for:
 
 - `CMiniMap_RenderThread::RenderBitmaps`
 - `CSupertiles::Render`
 
-The source uses MinHook and logs the number of pattern matches before installing either hook. Its stated purpose is suppressing selected map bitmap/supertile rendering while changing world/level context.
-
-This is useful evidence that a standalone Legacy ASI can use build-sensitive pattern scanning and MinHook to intercept minimap-related engine functions. It does **not** establish a hook for blip projection, off-screen blip clamping, GPS route submission, or the complete live radar draw pass. The source also discusses effects on both the live HUD minimap and pause map, so these hooks cannot be adopted for GTa4StyleRadar under the strict pause-map exclusion.
-
-Do not copy its signatures, addresses, callbacks or suppression behavior into this project. They are specific to another mod, another purpose and a particular Legacy build line.
+It demonstrates build-sensitive pattern scanning and MinHook use in a standalone Legacy ASI, but those hooks suppress map bitmap/supertile rendering. They do not establish the blip update or GPS route submission hooks needed here. They are not approved for this project, especially because their effects may include map contexts outside the gameplay HUD.
 
 Source:
-- https://github.com/Splatcrafter/worldTravelASI/blob/main/WorldTravel/src/Minimap.cpp
-- https://github.com/Splatcrafter/worldTravelASI
+- https://github.com/WorldTravelTeam/ASI/blob/4a0bd0d6359cf455a02ac237b6e815d441064cb2/WorldTravel/src/Minimap.cpp
 
-## Required engine paths to identify
+## Required target-build verification
 
-The next reverse-engineering task is to identify, in the exact target Legacy executable, the functions or render submissions that perform these operations:
+The public source names are leads, not usable hook signatures. For the exact target GTA V Legacy executable, the next task is to identify and verify:
 
-1. World-coordinate to radar-coordinate projection, including player-relative origin, heading rotation, zoom and contextual radar state.
-2. Blip perimeter handling and sprite submission, including built-in mission/world blips and off-screen direction indicators.
-3. GPS route polyline generation/submission. Treat this as a separate path until the executable proves it shares the blip projection or a common radar draw pass.
-4. The boundary of the small gameplay-HUD radar render pass, and the separate expanded-gameplay-HUD state.
-5. The call/state boundary that distinguishes gameplay HUD rendering from pause-menu map rendering.
+1. The target-build function corresponding to the blip update/projection path.
+2. The target-build function corresponding to GPS route point submission.
+3. Whether either function is called for pause-map rendering, and the exact reliable state guard separating gameplay HUD from pause map.
+4. Whether small and expanded gameplay HUD radars share the same functions or require separate handling.
+5. The calling convention, argument layout, pointer validity, thread affinity, lifetime and re-entrancy behavior.
+6. Unique signature match count and surrounding disassembly for each supported executable build.
 
-The preferred point-level approach is to apply the already-tested radial projection to engine-produced blip screen/radar coordinates after the original world transform, and to clip the engine-produced GPS line segments to the same circle. This must happen before the original draw submission and must retain the original sprite/line metadata. The existing helper functions are candidates for this integration, not proof that the hook exists.
+For every hook, record the executable product/build version and PE timestamp, signature, match count, disassembly, ABI, thread constraints, state guard, failure behavior and teardown behavior. If a signature is missing or ambiguous, do not install the hook.
 
-A render-pass mask/stencil approach may be evaluated only if disassembly proves that all in-scope radar content is rendered within a uniquely identifiable gameplay-HUD pass and that the pause map is outside it. A rectangular scissor rectangle is not a circular clip. A final overlay drawn over the radar is not sufficient because it cannot remove pixels already drawn outside the circle without a verified mask/compositing stage.
+## Geometry integration contract
+
+- Blips: apply radial clamping to the game's already-projected radar-space position, preserving bearing and original blip metadata. Account for the rendered icon extent so the glyph itself does not cross the circular boundary. Do not move world coordinates.
+- GPS: clip each already-projected route segment against the same circle before the original Scaleform submission. Preserve line style, route slot, order, colour, alpha, width and any special route points.
+- Area/radius blips: do not treat them as point icons; they need a separate shape-clipping strategy or a proven engine-level circular clip.
+- Edge arrows and player/heading indicators: preserve original semantics and test their artwork bounds separately.
+- Small and expanded gameplay HUD: handle only the in-game HUD radar states.
+- Pause map: never change its blip positions, route, mask, viewport or rendering.
+
+A render-pass stencil/mask approach may be evaluated only if disassembly proves that all in-scope gameplay radar content is rendered within a uniquely identifiable pass and the pause map is outside it. A rectangular scissor is not a circular clip.
 
 ## Mask and asset boundaries
 
-The user's confirmed original game textures are `radarmasksm` and `radarmasklg`, located in `update/update.rpf/x64/textures/graphics.ytd`. They remain untouched. They are not replaced by `radardisc.png`.
+The user's confirmed original game textures are `radarmasksm` and `radarmasklg`, located in `update/update.rpf/x64/textures/graphics.ytd`. They remain untouched and are not replaced by `radardisc.png`.
 
 The external `radardisc.png` is a separate, ASI-owned visual ring asset. It may use a higher resolution than Rockstar's original textures; its resolution is not constrained to match the original mask dimensions. It does not replace the game's map mask and cannot solve blip/GPS clipping by itself.
-
-## Evidence required before a runtime hook is accepted
-
-For every candidate hook, record:
-
-- exact executable product/build version and PE timestamp;
-- unique signature match count for that build, plus surrounding disassembly;
-- function purpose established from callers/callees and runtime observation;
-- calling convention, argument/return types, register and stack assumptions;
-- proof that it is reached for the live gameplay HUD radar;
-- proof that it does not affect the pause-menu map;
-- separate proof for blips, edge indicators and GPS route geometry;
-- behavior through radar restart, zoom, map rotation, interiors, vehicles, aircraft, swimming, expanded HUD radar and resolution/safe-zone changes;
-- safe hook installation, failure handling, logging and teardown.
-
-If a signature is missing, ambiguous or from another build, skip the hook and log the reason. Never call a Cfx/FiveM-only native as if it were a standalone GTA V Legacy native.
 
 ## Current implementation status
 
 - Radial blip point projection: pure geometry helper implemented and unit-tested; no runtime connection.
 - GPS segment-to-circle clipping: pure geometry helper implemented and unit-tested; no runtime connection.
-- Standalone Legacy blip-projection hook: not yet identified.
-- Standalone Legacy GPS-route hook: not yet identified.
-- Gameplay-HUD-only render-pass boundary: not yet identified.
-- Pause-map non-interference: a mandatory acceptance condition, not yet runtime-verified.
+- Target-build blip update hook: candidate function family identified from a public source mirror; exact target signature/ABI/state guard not yet verified.
+- Target-build GPS route hook: candidate function family identified from a public source mirror; exact target signature/ABI/state guard not yet verified.
+- Gameplay-HUD-only boundary: not yet proven in the target executable.
+- Pause-map non-interference: mandatory acceptance condition; not runtime-verified.
 
-No in-game test can be claimed until these engine paths are identified and the hooks are exercised in the target game.
+No in-game test or runtime clipping implementation can be claimed until the target executable paths are identified, hooked safely and exercised in the game.
