@@ -4,6 +4,16 @@
 #include <cmath>
 #include <utility>
 
+namespace
+{
+    constexpr double kPolylineJoinTolerance = 1e-10;
+
+    bool SamePoint(gt4sr::radar::Point2D a, gt4sr::radar::Point2D b) noexcept
+    {
+        return std::hypot(a.x - b.x, a.y - b.y) <= kPolylineJoinTolerance;
+    }
+}
+
 namespace gt4sr::radar
 {
     Point2D ClampBlipToCircle(Point2D point, double radius) noexcept
@@ -118,13 +128,7 @@ namespace gt4sr::radar
             return false;
         }
 
-        constexpr double joinTolerance = 1e-10;
         Polyline2D current;
-
-        const auto samePoint = [](Point2D a, Point2D b) noexcept
-        {
-            return std::hypot(a.x - b.x, a.y - b.y) <= joinTolerance;
-        };
 
         const auto flush = [&]()
         {
@@ -145,10 +149,19 @@ namespace gt4sr::radar
                 continue;
             }
 
-            // A tangent is a single contact point, not a drawable route run.
-            if (samePoint(segment.start, segment.end))
+            // Preserve a tangent or duplicate inside point as a possible
+            // join to the next segment. A lone point is discarded by flush.
+            if (SamePoint(segment.start, segment.end))
             {
-                flush();
+                if (current.empty())
+                {
+                    current.push_back(segment.start);
+                }
+                else if (!SamePoint(current.back(), segment.start))
+                {
+                    flush();
+                    current.push_back(segment.start);
+                }
                 continue;
             }
 
@@ -159,13 +172,13 @@ namespace gt4sr::radar
                 continue;
             }
 
-            if (!samePoint(current.back(), segment.start))
+            if (!SamePoint(current.back(), segment.start))
             {
                 flush();
                 current.push_back(segment.start);
             }
 
-            if (!samePoint(current.back(), segment.end))
+            if (!SamePoint(current.back(), segment.end))
             {
                 current.push_back(segment.end);
             }

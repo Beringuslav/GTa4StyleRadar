@@ -129,6 +129,24 @@ int main()
     Check(clippedRuns.size() == 2,
         "outside gap becomes two independent moveTo runs");
 
+    Check(ClipPolylineToCircle(
+        {{-2.0, 1.0}, {0.0, 1.0}, {0.0, 0.0}}, 1.0, clippedRuns),
+        "tangent route point can join the next visible segment");
+    Check(clippedRuns.size() == 1 && clippedRuns[0].size() == 2 &&
+          Near(clippedRuns[0][0].x, 0.0) && Near(clippedRuns[0][0].y, 1.0) &&
+          Near(clippedRuns[0][1].x, 0.0) && Near(clippedRuns[0][1].y, 0.0),
+        "tangent contact is retained only when it connects to a visible run");
+
+    Check(!ClipPolylineToCircle(
+        {{-2.0, 1.0}, {0.0, 1.0}}, 1.0, clippedRuns),
+        "tangent-only polyline has no drawable line run");
+
+    Check(ClipPolylineToCircle(
+        {{-0.5, 0.0}, {-0.5, 0.0}, {0.5, 0.0}}, 1.0, clippedRuns),
+        "duplicate route vertices do not break a continuous line");
+    Check(clippedRuns.size() == 1 && clippedRuns[0].size() == 2,
+        "duplicate vertex is collapsed without splitting the route");
+
     Check(!ClipPolylineToCircle(
         {{2.0, 2.0}, {3.0, 3.0}, {4.0, 4.0}}, 1.0, clippedRuns),
         "polyline fully outside circle is rejected");
