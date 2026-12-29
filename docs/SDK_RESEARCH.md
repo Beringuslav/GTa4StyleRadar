@@ -271,6 +271,20 @@ Sources:
 
 Evidence status: public SDK-header contract; not yet verified against the exact ScriptHookV.dll version installed with the user's target Legacy build.
 
+### Current official Script Hook V release and SDK acquisition gate (30 December 2026)
+
+The official Script Hook V product page currently reports version **v3889.0 / 1158.13**, released 15 July 2026, and lists supported patches **1.0.3889.0 / 1.0.1158.13**. The project's initial reference executable, **1.0.3725.0**, is not listed on that page. This does not prove that no older Script Hook V release can support 1.0.3725.0; it means the current release page does not establish that compatibility.
+
+Implementation rule: Script Hook V must not become an assumed hard dependency for the multi-build Legacy target. Before enabling any Script Hook V-dependent feature, verify the installed runtime version against the exact game build. If the required runtime is absent or does not support that build, the adapter must remain disabled and the ASI must fail safely rather than assume native access, texture drawing, or Present callbacks are available.
+
+The official page's **For developers / Download SDK** link was inspected. Its target URL names `ScriptHookV_SDK_1.0.617.1a.zip`; the link inspection redirected to the developer site's main page, and a direct retrieval attempt did not provide the archive. Therefore, no current official SDK package or headers have been obtained and verified in this research step. Do not vendor the old-named archive or copy declarations from public mirrors into the project as if they were the current official SDK. The public header reproductions cited above remain corroborating research only until an accessible official SDK package can be checked.
+
+References:
+- Official Script Hook V product page and current supported-patch statement: https://www.dev-c.com/gtav/scripthookv/
+- SDK download target exposed by the official page: https://www.dev-c.com/files/ScriptHookV_SDK_1.0.617.1a.zip
+
+Evidence status: official product-page version/support statement; SDK archive availability not verified. The exact runtime compatibility with build 1.0.3725.0 remains unresolved.
+
 
 ### Existing minimap Scaleform suppression candidate
 
