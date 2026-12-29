@@ -67,7 +67,7 @@ namespace
         desc.Usage = D3D11_USAGE_DEFAULT;
 
         ComPtr<ID3D11Texture2D> source;
-        if (!Check(SUCCEEDED(device->CreateTexture2D(&desc, nullptr, &source)),
+        if (!Check(SUCCEEDED(device->CreateTexture2D(&desc, nullptr, source.GetAddressOf())),
             "WARP creates an RGBA source texture"))
         {
             return false;
@@ -157,7 +157,7 @@ namespace
         desc.Usage = D3D11_USAGE_DEFAULT;
 
         ComPtr<ID3D11Texture2D> source;
-        if (!Check(SUCCEEDED(device->CreateTexture2D(&desc, nullptr, &source)),
+        if (!Check(SUCCEEDED(device->CreateTexture2D(&desc, nullptr, source.GetAddressOf())),
             "WARP creates a BGRA source texture"))
         {
             return false;
@@ -210,11 +210,11 @@ int main()
         nullptr,
         0,
         D3D11_SDK_VERSION,
-        &device,
+        device.GetAddressOf(),
         &featureLevel,
-        &context);
+        context.GetAddressOf());
 
-    if (!Check(SUCCEEDED(createResult) && device && context,
+    if (!Check(SUCCEEDED(createResult) && device.Get() != nullptr && context.Get() != nullptr,
         "D3D11 WARP device is available"))
     {
         return 1;
