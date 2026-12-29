@@ -137,7 +137,8 @@ int main()
         image, config, candidates, 2, sample),
         "sparse row noise is safely processed");
     Check(NearlyEqual(sample.normalizedValue, 0.0) &&
-          sample.matchedPixelCount == 0,
+          sample.filledColumns == 0 &&
+          NearlyEqual(sample.confidence, 0.0),
         "isolated matching pixels do not create a false filled meter");
 
     // Empty meter is a valid zero value when the caller has independently
