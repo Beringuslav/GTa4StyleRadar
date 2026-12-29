@@ -5,22 +5,21 @@
 On process attach, the ASI starts a one-shot worker and immediately returns from DllMain. The worker runs after the loader lock is released. It performs read-only diagnostics only:
 
 - reads the loaded main executable's PE fingerprint;
-- reads the bounded .text section;
-- scans two research-only radar code anchors;
-- checks the optional ASI-relative radardisc/radardisc.png path and appends the results to GTa4StyleRadar.log beside the ASI.
+- checks the optional ASI-relative `radardisc/radardisc.png` path;
+- appends the results to `GTa4StyleRadar.log` beside the ASI.
 
-No game memory is patched. No Scaleform objects are changed. No hooks are installed. Failure to create the worker, read the PE headers, read the .text section or write the log must not terminate the game.
+No game memory is patched. No Scaleform objects are changed. No hooks are installed. No third-party byte signatures are scanned. Failure to create the worker, read the PE headers, resolve the optional asset, or write the log must not terminate the game.
 
-## Diagnostic anchors
+## Evidence policy
 
-The two byte patterns are research anchors derived from a separately maintained public GTA V modding project. They are used only to report match counts and offsets. They are not function-entry signatures, not approved hook signatures, and not assumed to match every GTA V Legacy build.
+The previous diagnostic byte patterns were attributed to FusionFix research. FusionFix targets GTA IV, not GTA V. Those patterns are therefore not accepted as GTA V Legacy evidence and have been removed from runtime diagnostics. They must not be used to identify, select, or hook GTA V code.
 
-Even a unique match is not permission to hook it. A match must be independently understood against the exact target executable, including surrounding disassembly, call sites, ABI, thread constraints and pause-map isolation.
+Future GTA V Legacy signatures must be derived independently from appropriately licensed, verifiable material and validated against the exact target executable. A signature is not approved merely because it matches: its function purpose, call sites, ABI, thread constraints, lifetime, and gameplay-HUD-only effect must all be established first.
 
 ## Multi-build use
 
-The log's PE timestamp, image size and anchor match counts can help identify which executable build profile is needed. The user's target remains GTA V Legacy across the supported builds they require. Each supported build still needs its own validated signatures and in-game verification.
+The PE machine, timestamp, and image size are diagnostic identity fields only. They do not prove compatibility. Each supported GTA V Legacy build requires independent runtime validation and in-game verification.
 
 ## Current status
 
-This is the first runtime code path in the ASI beyond the bootstrap. It is diagnostics only. Circular clipping, mask integration, blip/GPS hooks and HUD overlay rendering are still not installed.
+Diagnostics remain read-only. Circular clipping, map/blip/GPS integration, original Scaleform element suppression, live meter acquisition, and ring rendering are not installed.

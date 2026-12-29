@@ -16,7 +16,7 @@ The research must be based on independently verifiable, appropriately licensed m
 
 Do not use source mirrors, generated translations, binaries, symbols, signatures, offsets, or behavioral claims whose provenance or authorization is unclear. Public availability alone is not proof of permission or trustworthy provenance. Excluded material must not be used indirectly through copied notes or inferred implementation details.
 
-The project previously consulted an unverified third-party source mirror. All implementation conclusions attributed to that material have been withdrawn. No function names, global variables, compile flags, layer layouts, signatures, or inferred retail/development behavior from it are valid evidence for this project.
+The previously used diagnostic byte patterns were described as FusionFix research anchors. FusionFix is a GTA IV project, not a GTA V project. Those patterns are withdrawn as GTA V evidence and have been removed from runtime diagnostics. They must not be repurposed as GTA V Legacy signatures.
 
 A separate generated WebAssembly translation was also considered as a behavioral cross-check. It is not the Windows GTA V Legacy executable and is not an acceptable source of PC offsets, ABI, signatures, or implementation code. Its unverified game-build provenance means it is excluded from implementation evidence as well.
 

@@ -1,10 +1,8 @@
 #include "gt4sr/runtime_diagnostics.hpp"
 
 #include "gt4sr/build_identity.hpp"
-#include "gt4sr/pattern_scan.hpp"
 #include "gt4sr/radar_asset_paths.hpp"
 
-#include <array>
 #include <cstdint>
 #include <iomanip>
 #include <sstream>
@@ -13,22 +11,6 @@
 
 namespace
 {
-    constexpr std::array<std::uint8_t, 15> kBlipUpdateAnchor{
-        0xF7, 0xD8, 0x48, 0x8D, 0x4C, 0x24, 0x50, 0x48,
-        0x8B, 0xD7, 0x89, 0x44, 0x24, 0x5C, 0xE8
-    };
-    constexpr char kBlipUpdateMask[] = "xxxxxxxxxxxxxxx";
-
-    constexpr std::array<std::uint8_t, 20> kAreaBlipBoundsAnchor{
-        0x0F, 0x5B, 0xF0, 0xF3, 0x0F, 0x59, 0x35, 0x00,
-        0x00, 0x00, 0x00, 0x0F, 0xC6, 0xF6, 0x00, 0x0F,
-        0x29, 0x74, 0x24, 0x70
-    };
-    constexpr char kAreaBlipBoundsMask[] = "xxxxxxx????xxxxxxxxx";
-
-    static_assert(sizeof(kBlipUpdateMask) - 1 == kBlipUpdateAnchor.size());
-    static_assert(sizeof(kAreaBlipBoundsMask) - 1 == kAreaBlipBoundsAnchor.size());
-
     std::wstring GetModulePath(HMODULE module)
     {
         std::vector<wchar_t> buffer(512);
@@ -128,27 +110,6 @@ namespace
             << "\r\n";
         return output.str();
     }
-
-    std::string FormatPatternResult(
-        const char* name,
-        const gt4sr::runtime::PatternScanResult& result,
-        const gt4sr::runtime::PeSectionView& textSection)
-    {
-        std::ostringstream output;
-        output << name << "_valid=" << (result.valid ? 1 : 0)
-            << " matches=" << result.matchCount;
-
-        if (result.firstOffset != gt4sr::runtime::PatternScanResult::NoMatch)
-        {
-            output << " first_offset=0x" << std::hex << std::uppercase
-                << result.firstOffset
-                << " first_address=0x"
-                << reinterpret_cast<std::uintptr_t>(textSection.data + result.firstOffset);
-        }
-
-        output << "\r\n";
-        return output.str();
-    }
 }
 
 namespace gt4sr::runtime
@@ -175,38 +136,6 @@ namespace gt4sr::runtime
 
         log << FormatIdentity(identity);
 
-        PeSectionView textSection{};
-        if (!ReadMainModuleSection(".text", textSection))
-        {
-            log << "main_text_section=unavailable_or_not_single_readable_region\r\n";
-            log << "runtime_hooks=disabled\r\n";
-            WriteLog(self, log.str());
-            return 0;
-        }
-
-        log << "main_text_rva=0x" << std::hex << std::uppercase
-            << textSection.virtualAddress
-            << " size=0x" << textSection.size
-            << " address=0x"
-            << reinterpret_cast<std::uintptr_t>(textSection.data)
-            << "\r\n";
-
-        const auto blipResult = ScanMainModuleText({
-            kBlipUpdateAnchor.data(),
-            std::string_view(kBlipUpdateMask),
-            kBlipUpdateAnchor.size()
-        });
-        log << FormatPatternResult("anchor_update_individual_blip_mid_function",
-            blipResult, textSection);
-
-        const auto areaResult = ScanMainModuleText({
-            kAreaBlipBoundsAnchor.data(),
-            std::string_view(kAreaBlipBoundsMask),
-            kAreaBlipBoundsAnchor.size()
-        });
-        log << FormatPatternResult("anchor_area_blip_bounds_helper",
-            areaResult, textSection);
-
         std::wstring radardiscPath;
         const bool radardiscFound = gt4sr::assets::ResolveRadardiscPath(self, radardiscPath);
         log << "radardisc_asset=" << (radardiscFound ? "found" : "missing_or_unreadable")
@@ -219,7 +148,7 @@ namespace gt4sr::runtime
                 nullptr, 0, nullptr, nullptr);
             if (utf8Length > 0)
             {
-                std::string utf8Path(static_cast<std::size_t>(utf8Length), '\\0');
+                std::string utf8Path(static_cast<std::size_t>(utf8Length), '\0');
                 WideCharToMultiByte(
                     CP_UTF8, 0, radardiscPath.data(),
                     static_cast<int>(radardiscPath.size()),
@@ -228,7 +157,6 @@ namespace gt4sr::runtime
             }
         }
 
-        log << "anchor_note=FusionFix research anchors only; not function-entry hooks\r\n";
         log << "runtime_hooks=disabled\r\n";
         WriteLog(self, log.str());
         return 0;
