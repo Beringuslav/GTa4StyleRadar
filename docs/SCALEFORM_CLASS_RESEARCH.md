@@ -96,6 +96,16 @@ Source: https://github.com/floppystudiodev/GTAV-Scaleforms-Decompiled/tree/main/
 6. Keep the original aircraft warning/yoke and any other non-ring minimap movie methods intact.
 7. Do not copy this extracted sample into the project or ship Rockstar assets. Use it only to understand the class structure; the actual patch must be built from the user's own target Legacy files.
 
+## Main-map inspector
+
+The repository also includes `tools/inspect_minimap_main_map.py`. Export the target build's `MINIMAP_MAIN_MAP.as` and `minimap_main_map.gfx/symbolClass/symbols.csv` with JPEXS, then run:
+
+```powershell
+python tools/inspect_minimap_main_map.py MINIMAP_MAIN_MAP.as symbols.csv
+```
+
+It reports map/roads registration methods, component visibility methods, and whether the target symbol table contains `blipLayer`, `blipContainer`, and the square-mask symbols. It does not infer timeline hierarchy or patch the movie.
+
 ## Read-only inspector
 
 The repository includes `tools/inspect_minimap_scaleform.py`. Export the target build's `com.rockstargames.gtav.minimap.MINIMAP` ActionScript from JPEXS and pass the resulting `.as` file to the tool. It reports the method argument lists and checks for key layout, satnav, and air-meter elements. It does not patch `minimap.gfx`.
