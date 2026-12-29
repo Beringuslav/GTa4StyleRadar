@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <vector>
 
 namespace gt4sr::radar
 {
@@ -38,6 +39,12 @@ namespace gt4sr::radar
         double strokeWidth;
     };
 
+    struct RingVertex
+    {
+        double x;
+        double y;
+    };
+
     // Renderer-independent description: no colours, textures, GPU handles
     // or graphics API assumptions are embedded in this data structure.
     struct RingRenderPlan
@@ -69,6 +76,18 @@ namespace gt4sr::radar
         double separatorStrokeWidth,
         double contourStrokeWidth,
         RingRenderPlan& plan) noexcept;
+
+    // Builds a triangle-list mesh for one ring-band arc. Each triangle is
+    // three consecutive vertices. Coordinates are centered on (0,0), with
+    // +X right, +Y down, and 0 degrees at 12 o'clock increasing clockwise.
+    // subdivisionsPerFullCircle is supplied by the renderer; no tessellation
+    // quality or pixel scale is silently selected here. The output is cleared
+    // on invalid input. Allocation failures may propagate to the caller.
+    bool BuildRingArcTriangleVertices(
+        const RingBandGeometry& band,
+        const ArcRange& arc,
+        unsigned int subdivisionsPerFullCircle,
+        std::vector<RingVertex>& vertices);
 
     inline constexpr double kDegreesPerSegment = 120.0;
     inline constexpr double kFullCircleDegrees = 360.0;
