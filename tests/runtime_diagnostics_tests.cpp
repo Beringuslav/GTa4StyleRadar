@@ -1,0 +1,122 @@
+#include "gt4sr/runtime_diagnostics.hpp"
+
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <Windows.h>
+
+#include <array>
+#include <fstream>
+#include <iostream>
+#include <string>
+#include <vector>
+
+namespace
+{
+    int failures = 0;
+
+    void Check(bool condition, const char* message)
+    {
+        if (!condition)
+        {
+            std::cerr << "FAIL: " << message << '\n';
+            ++failures;
+        }
+    }
+
+    std::wstring GetLogPath(HMODULE module)
+    {
+        std::array<wchar_t, 32768> buffer{};
+        const DWORD length = GetModuleFileNameW(
+            module,
+            buffer.data(),
+            static_cast<DWORD>(buffer.size()));
+        if (length == 0 || length >= buffer.size())
+        {
+            return {};
+        }
+
+        std::wstring path(buffer.data(), length);
+        const std::size_t separator = path.find_last_of(L"\\/");
+        if (separator == std::wstring::npos)
+        {
+            return {};
+        }
+
+        path.resize(separator + 1);
+        path += L"GTa4StyleRadar.log";
+        return path;
+    }
+}
+
+int main()
+{
+    HMODULE module = GetModuleHandleW(nullptr);
+    Check(module != nullptr, "test executable module handle is available");
+
+    if (module != nullptr)
+    {
+        const std::wstring logPath = GetLogPath(module);
+        Check(!logPath.empty(), "test executable log path is resolved");
+
+        DeleteFileW(logPath.c_str());
+        gt4sr::runtime::RuntimeDiagnosticsThread(module);
+
+        const DWORD attributes = GetFileAttributesW(logPath.c_str());
+        Check(attributes != INVALID_FILE_ATTRIBUTES,
+            "runtime diagnostics worker creates its log file");
+
+        if (attributes != INVALID_FILE_ATTRIBUTES)
+        {
+            HANDLE file = CreateFileW(
+                logPath.c_str(),
+                GENERIC_READ,
+                FILE_SHARE_READ | FILE_SHARE_WRITE,
+                nullptr,
+                OPEN_EXISTING,
+                FILE_ATTRIBUTE_NORMAL,
+                nullptr);
+
+            Check(file != INVALID_HANDLE_VALUE,
+                "runtime diagnostics log can be opened");
+
+            if (file != INVALID_HANDLE_VALUE)
+            {
+                LARGE_INTEGER fileSize{};
+                Check(GetFileSizeEx(file, &fileSize) != 0 && fileSize.QuadPart > 0,
+                    "runtime diagnostics log is non-empty");
+
+                if (fileSize.QuadPart > 0 && fileSize.QuadPart < 1024 * 1024)
+                {
+                    std::string contents(static_cast<std::size_t>(fileSize.QuadPart), '\0');
+                    DWORD bytesRead = 0;
+                    Check(ReadFile(file, contents.data(),
+                        static_cast<DWORD>(contents.size()), &bytesRead, nullptr) != 0,
+                        "runtime diagnostics log can be read");
+                    contents.resize(bytesRead);
+                    Check(contents.find("[GTa4StyleRadar] runtime diagnostics start") !=
+                        std::string::npos,
+                        "runtime diagnostics startup marker is written");
+                    Check(contents.find("runtime_hooks=disabled") != std::string::npos,
+                        "diagnostics explicitly records that hooks remain disabled");
+                }
+
+                CloseHandle(file);
+            }
+        }
+
+        DeleteFileW(logPath.c_str());
+    }
+
+    if (failures != 0)
+    {
+        std::cerr << failures << " runtime diagnostics test(s) failed.\n";
+        return 1;
+    }
+
+    std::cout << "All runtime diagnostics tests passed.\n";
+    return 0;
+}

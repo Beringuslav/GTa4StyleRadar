@@ -65,6 +65,16 @@ if(BUILD_TESTING)
     target_include_directories(GTa4StyleRadarMaskPolicyTests PRIVATE include)
     target_compile_features(GTa4StyleRadarMaskPolicyTests PRIVATE cxx_std_17)
     add_test(NAME GTa4StyleRadar.MaskPolicy COMMAND GTa4StyleRadarMaskPolicyTests)
+
+    add_executable(GTa4StyleRadarRuntimeDiagnosticsTests
+        tests/runtime_diagnostics_tests.cpp
+        src/runtime_diagnostics.cpp
+        src/build_identity.cpp
+        src/pattern_scan.cpp
+    )
+    target_include_directories(GTa4StyleRadarRuntimeDiagnosticsTests PRIVATE include)
+    target_compile_features(GTa4StyleRadarRuntimeDiagnosticsTests PRIVATE cxx_std_17)
+    add_test(NAME GTa4StyleRadar.RuntimeDiagnostics COMMAND GTa4StyleRadarRuntimeDiagnosticsTests)
 endif()
 target_compile_definitions(GTa4StyleRadar PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
 
