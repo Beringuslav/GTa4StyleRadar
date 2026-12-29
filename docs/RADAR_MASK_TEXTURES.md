@@ -11,7 +11,7 @@ The previously identified archive location is:
 
 `update/update.rpf/x64/textures/graphics.ytd`
 
-The user's visual description is specific: each reference has a black square/rectangular texture canvas, with a circular map region occupying the place where a square or rectangular map region would otherwise be. The circle is filled with map imagery; it is not an empty hole or merely a decorative ring.
+The user identified these as the small and expanded radar mask resources and supplied colour-inverted previews to make the mask regions easier to see. The original background is black; the white background in the previews is only the result of colour inversion. The previews do not establish the exact mask silhouette, pixel values, alpha channel, or sampling semantics.
 
 **Preview colour clarification:** The user inverted the colours in the preview images solely to make the mask regions easier to see. The white background visible in those previews is not the original texture background; the original background is black. Do not infer the original texture's alpha or sampling semantics from the colour-inverted previews.
 

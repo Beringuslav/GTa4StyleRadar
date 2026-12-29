@@ -209,3 +209,35 @@ References:
 - Cfx-only `SET_MINIMAP_COMPONENT_POSITION` declaration: https://github.com/citizenfx/fivem/blob/master/ext/native-decls/SetMinimapComponentPosition.md
 
 Evidence status: documented public native/API behavior; not a target-build renderer-hook verification. The exact target Legacy build must still be checked for Script Hook V compatibility before runtime use.
+
+
+### Read-only radar state queries and expanded-map limitation
+
+Public GTA V native catalogues list the following state-related operations:
+
+| Native | Hash | Type | Project interpretation |
+|---|---|---|---|
+| `IS_RADAR_HIDDEN()` | `0x157F93B036700462` | Read-only query | Reports hidden state; does not identify why the radar is hidden or which presentation is active |
+| `IS_MINIMAP_RENDERING()` (formerly `_IS_RADAR_ENABLED`) | `0xAF754F20EB5CD51A` | Read-only query | Reports a minimap-rendering/enabled state; does not provide viewport bounds or identify pause-map vs gameplay radar |
+| `IS_PAUSE_MENU_ACTIVE()` | `0xB0034A223497FFCB` | Read-only query | Pause-menu state is broader than proof that the pause-map page is currently being drawn |
+| `IS_PAUSEMAP_IN_INTERIOR_MODE()` | `0x9049FE339D5F6F6F` | Read-only query | Identifies pause-map interior mode only; false does not prove gameplay HUD radar is active |
+| `SET_BIGMAP_ACTIVE(toggleBigMap, showFullMap)` | `0x231C8F89D0539D8F` | State-changing operation | Can toggle expanded radar; must not be called merely to discover current state |
+
+The public original-game HUD native list includes `SET_BIGMAP_ACTIVE`, but the read-only `IS_BIGMAP_ACTIVE` query commonly shown in Cfx material is not established as an original standalone native. Treat it as Cfx-specific unless direct standalone evidence is found. Never use a state-changing native as a substitute for a read accessor.
+
+No combination of the listed queries is currently accepted as a complete gameplay-radar-only context classifier. A future adapter must fail closed until it distinguishes small gameplay radar, expanded gameplay radar, pause-map page, hidden radar, interior maps and other frontend states on the exact target build.
+
+References:
+- https://lsmp.gg/docs/natives/hud/is-minimap-rendering
+- https://lsmp.gg/docs/natives/hud/is-pausemap-in-interior-mode
+- https://docs.mint-mp.com/api/javascript/natives/hud.html
+- https://lsmp.gg/docs/natives/hud/set-bigmap-active
+- https://lsmp.gg/docs/natives/hud
+
+### Independent PC graphics study — historical clue only
+
+Adrian Courrèges' 2015 PC DirectX 11 frame analysis describes the minimap map tiles as being rendered into the main image buffer under a scissor test restricting drawing to the bottom-left screen region; it then describes small icons and widgets being added over the map. This supports investigating map pixels separately from the overlay/icon paths.
+
+This is historical evidence only, not proof for current GTA V Legacy. It does not identify modern executable functions, call sites, ABI, exact draw ordering, GPS path, blip path, or whether the same scissor state is used for expanded gameplay radar. No address, signature, or hook may be derived from this article. Use it solely to formulate questions for later inspection of the exact target build.
+
+Reference: https://cgvr.cs.uni-bremen.de/teaching/vr_literatur/GTA%20V%20-%20Graphics%20Study%20-%20Adrian%20Courreges.pdf (section “UI / Mini-Map”, published 2 November 2015)

@@ -86,3 +86,32 @@ If any item is unknown or ambiguous, the hook must remain disabled. A build matc
 The repository contains tested, pure geometry helpers for radial point projection, icon-safe clamping, circle-segment/polyline clipping, and local ellipse-mask polygon generation. It also contains a pure policy model for distinguishing gameplay contexts from pause/custom/hidden contexts.
 
 These helpers are not connected to the GTA V renderer. The ASI does not currently clip the map, blips, or GPS; suppress original Scaleform elements; read live player meters; or draw the ring. No in-game behavior is claimed.
+
+
+## Additional public rendering and state evidence (29 December 2026)
+
+### Historical PC render-pipeline observation
+
+A 2015 PC DirectX 11 graphics study describes minimap map tiles rendered into the main image buffer under a scissor test that restricts drawing to the bottom-left region, followed by small icons and widgets drawn over the map. This supports treating the map-tile path and overlay/icon paths as potentially separate responsibilities.
+
+This is historical evidence only. It is not proof of the current Legacy build's implementation, and it does not identify the current scissor call site, the GPS route submission path, or which blips share a clip. Do not derive signatures, offsets, or a hook from this study.
+
+Reference: https://cgvr.cs.uni-bremen.de/teaching/vr_literatur/GTA%20V%20-%20Graphics%20Study%20-%20Adrian%20Courreges.pdf (UI / Mini-Map section, 2 November 2015)
+
+### Read-only native state queries and big-map boundary
+
+Public native references list:
+
+- `IS_RADAR_HIDDEN()` — `0x157F93B036700462`.
+- `IS_MINIMAP_RENDERING()` (formerly `_IS_RADAR_ENABLED`) — `0xAF754F20EB5CD51A`.
+- `IS_PAUSE_MENU_ACTIVE()` — `0xB0034A223497FFCB`.
+- `IS_PAUSEMAP_IN_INTERIOR_MODE()` — `0x9049FE339D5F6F6F`.
+- `SET_BIGMAP_ACTIVE(toggleBigMap, showFullMap)` — `0x231C8F89D0539D8F`, a state-changing operation.
+
+These do not provide a complete context classifier. Pause-menu-active is not equivalent to pause-map-page-active; pause-map-interior-mode only identifies an interior mode; minimap-rendering does not provide viewport bounds. The original-game native catalogue lists `SET_BIGMAP_ACTIVE` but the `IS_BIGMAP_ACTIVE` query seen in Cfx material is not established as a standalone native. Do not call `SET_BIGMAP_ACTIVE` to infer state. These values may be logged during a future controlled diagnostic pass, but no clipping or overlay gate may depend on them until their behavior is observed across all relevant states on the exact target build.
+
+References:
+- https://lsmp.gg/docs/natives/hud/is-minimap-rendering
+- https://lsmp.gg/docs/natives/hud/is-pausemap-in-interior-mode
+- https://docs.mint-mp.com/api/javascript/natives/hud.html
+- https://lsmp.gg/docs/natives/hud/set-bigmap-active
