@@ -147,7 +147,7 @@ def analyze_source(source: str, source_path: str = "<memory>") -> dict[str, Any]
         "status_container_referenced": "HEALTH_ARMOUR_ABILITY" in setup_body,
         "air_meter_method": "SET_AIR_BAR" in methods,
         "map_content_mask_applied": bool(
-            re.search(r"CONTENT\\s*\\.\\s*setMask\\s*\\(", initialise_body, re.IGNORECASE)
+            re.search(r"CONTENT\s*\.\s*setMask\s*\(", initialise_body, re.IGNORECASE)
         ),
         "mask_method_present": "SET_MASK" in methods,
     }
