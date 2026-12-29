@@ -62,6 +62,18 @@ References:
 
 ## 3. Circular clipping and mask textures
 
+### Updated texture route from the user's reference
+
+The user has identified the archive `update/update.rpf/x64/textures/graphics.ytd` as the place where the circular-radar mask textures are used and replaced. This is now the first asset path to inspect for the target GTA V Legacy build.
+
+Public modding notes for post-Casino-Heist builds identify `radarmaskm` as the active mask name in that dictionary and say the older `radarmasksm` / `radarmasklg` textures are no longer the active route in those builds. Other FiveM Legacy material still mentions `radarmasksm`, so this must be verified in the target Legacy archive; do not hard-code either naming scheme yet.
+
+Some community mask variants reportedly encode the mask through color/luminance values rather than alpha transparency. We must inspect the target texture's channels and sampling behavior before creating a replacement.
+
+See [RADAR_MASK_TEXTURES.md](RADAR_MASK_TEXTURES.md) for the exact inspection procedure and caveats.
+
+
+
 Community research and existing circle-minimap mods identify radar mask textures named radarmasksm and radarmasklg in the graphics texture dictionary. The small and expanded map use different mask dimensions/layouts. The visible map shape is therefore not necessarily controlled by drawing a circular border over the rectangular radar.
 
 Cfx/FiveM also exposes a framework-specific rounded clip selection and texture replacement workflow. Those APIs are not automatically available to a single-player external ASI. We must verify whether the target Legacy build offers an equivalent native path, or whether the asset override route is the viable solution.

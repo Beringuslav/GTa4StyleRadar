@@ -47,6 +47,16 @@ References:
 
 ### Circular mask route
 
+The user has identified `update/update.rpf/x64/textures/graphics.ytd` as the target archive for the mask replacement. Public post-Casino-Heist modding notes identify `radarmaskm` as the relevant texture name in this dictionary and report that the older `radarmasksm` / `radarmasklg` route is no longer active in those builds. A FiveM Legacy discussion still mentions `radarmasksm`, so the target Legacy build must be inspected directly before choosing a texture name.
+
+Some community mask packs report color/luminance-based encoding instead of alpha transparency. Do not assume alpha-only masks work. Record dimensions, format, channels, mipmaps, and the target shader's behavior.
+
+Reference: https://www.9mods.net/mod/enhanced-radar-masks-for-minimap
+
+See [RADAR_MASK_TEXTURES.md](RADAR_MASK_TEXTURES.md) for the target archive inspection checklist.
+
+
+
 Public modding material identifies radarmasksm and radarmasklg as the normal/expanded radar mask textures. Cfx documents a rounded blip clip mode and runtime texture replacement for FiveM. These are useful clues, but the Cfx-specific APIs cannot be assumed to exist for a single-player ASI.
 
 References:
