@@ -39,7 +39,7 @@ namespace gt4sr::radar
         )";
 
         constexpr char kPixelShaderSource[] = R"(
-            float4 PSMain(float4 color : COLOR) : SV_TARGET
+            float4 PSMain(float4 color : TEXCOORD0) : SV_TARGET
             {
                 return color;
             }
