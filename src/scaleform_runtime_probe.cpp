@@ -38,15 +38,19 @@ bool IsGameplayRadarContext() noexcept {
   g_api.Invoke(kRadarHidden,{})==0&&g_api.Invoke(kMinimapRendering,{})!=0;
 }
 bool IsMinimapScaleformLoaded(ULONGLONG now) noexcept {
- if(g_minimapScaleformHandle>0&&
-    g_api.Invoke(kHasScaleformMovieLoaded,{std::uint64_t(g_minimapScaleformHandle)})!=0)
-  return true;
- if(g_minimapScaleformHandle==0&&now-g_lastMinimapScaleformRequest>=1000) {
-  static char movieName[]="minimap";
-  g_minimapScaleformHandle=std::int32_t(g_api.Invoke(kRequestScaleformMovie,{
-   std::uint64_t(reinterpret_cast<std::uintptr_t>(movieName))}));
-  g_lastMinimapScaleformRequest=now;
- }
+ const bool loaded=g_minimapScaleformHandle>0&&
+  g_api.Invoke(kHasScaleformMovieLoaded,{std::uint64_t(g_minimapScaleformHandle)})!=0;
+ if(loaded)return true;
+ const bool shouldRequest=radar::ShouldRequestScaleformMovie(
+  g_minimapScaleformHandle,false,now,g_lastMinimapScaleformRequest,1000);
+ // A positive but unloaded handle is stale; clear it so the next request can
+ // recover after minimap rebuilds, pause transitions or respawn.
+ if(g_minimapScaleformHandle>0)g_minimapScaleformHandle=0;
+ if(!shouldRequest)return false;
+ static char movieName[]="minimap";
+ g_minimapScaleformHandle=std::int32_t(g_api.Invoke(kRequestScaleformMovie,{
+  std::uint64_t(reinterpret_cast<std::uintptr_t>(movieName))}));
+ g_lastMinimapScaleformRequest=now;
  return g_minimapScaleformHandle>0&&
   g_api.Invoke(kHasScaleformMovieLoaded,{std::uint64_t(g_minimapScaleformHandle)})!=0;
 }

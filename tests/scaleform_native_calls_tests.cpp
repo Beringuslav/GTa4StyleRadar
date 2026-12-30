@@ -73,6 +73,15 @@ int main()
 
     auto api = MakeApi();
     ScaleformNativeCalls calls(api);
+    Check(!ShouldRequestScaleformMovie(37, true, 5000, 1000, 1000),
+        "a loaded minimap movie handle is retained without a new request");
+    Check(!ShouldRequestScaleformMovie(37, false, 1500, 1000, 1000),
+        "an unloaded handle respects the request retry cooldown");
+    Check(ShouldRequestScaleformMovie(37, false, 2000, 1000, 1000),
+        "an unloaded stale handle is eligible for re-request after cooldown");
+    Check(ShouldRequestScaleformMovie(0, false, 2000, 1000, 1000),
+        "a missing movie handle is eligible for request after cooldown");
+
     constexpr int handle = 37;
     constexpr std::uint64_t beginHash = 0xF6E48914C7A8694EULL;
     constexpr std::uint64_t addBoolHash = 0xC58424BA936EB458ULL;
