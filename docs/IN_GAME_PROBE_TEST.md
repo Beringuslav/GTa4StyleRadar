@@ -1,6 +1,6 @@
 # In-game verification gate
 
-Status: **ready for a controlled visual test of the radial three-sector overlay**. This is not a feature-complete radar release. The current checkpoint validates the ring's geometry, wave profile, texture masking, palette strength, gameplay-only presentation gate, and small-radar placement. Special-ability and underwater-air values are still unresolved; the third segment is deliberately left empty rather than populated with guessed data.
+Status: **ready for a controlled visual test of the directional three-sector overlay**. This remains an experimental presentation prototype, not a feature-complete radar release. The latest checkpoint has a successful x64 build, all automated tests passing, and a packaged ASI. Actual appearance and live native behavior still require the user's in-game verification.
 
 ## Previous diagnostic — historical, do not repeat
 
@@ -12,14 +12,16 @@ The recorded result established that Script Hook V loaded, ScriptMain was entere
 
 ## Current implementation checkpoint
 
-- Three equal 120-degree sectors: health left (240°–360°), armor bottom (120°–240°), special ability right (0°–120°). Underwater air is intended to replace ability in the same right-hand sector; there is never a fourth sector.
-- Meter fill is radial within each fixed sector. A zero value produces no fill geometry.
-- The liquid edge adapts the user's `Bully-ish-HudUi/source/Radar.cpp` mechanic: 48 angular columns, the two original sine components, source timing/frequency values, phase offsets, and fill-limited amplitude. The lower armor sector reverses its local horizontal coordinate so the wave travels left-to-right.
-- The wave is constrained to the ring band and sector. The `radardisc.png` alpha silhouette masks fills regardless of `EnableWaveEffect`.
-- Meter-fill alpha is normalized independently from the translucent black-disc opacity so the source artwork's partially translucent alpha does not wash out the health/armor/ability colours.
-- The disc/ring scale is currently 1.25 relative to the smaller gameplay minimap-mask dimension, increased after the previous in-game review found it too small.
+- Exactly three equal 120-degree sectors, divided by three shared strokes at 0°, 120° and 240°: health right, armor bottom, special ability / oxygen left. The texture provides the disc perimeter; the renderer does not generate extra inner/outer ring contours.
+- Health fills the right sector and depletes from top to bottom. The remaining colored area is below the moving horizontal boundary.
+- Armor fills the bottom sector and depletes from right to left. The remaining colored area is left of the moving vertical boundary.
+- Special ability and underwater oxygen share the left sector and deplete from top to bottom. Oxygen never creates a fourth sector.
+- Meter colors are read from the game's HUD palette through `GET_HUD_COLOUR`: health green / low-health red, armor blue, special ability yellow, and underwater oxygen blue.
+- There is no verified continuous special-ability getter in the current native path. On land, the left segment therefore shows an explicitly labelled 68% visual placeholder, colored with the game's current ability palette color. It is not a live ability percentage.
+- Underwater, `IS_PED_SWIMMING_UNDER_WATER` selects the oxygen state. `GET_PLAYER_UNDERWATER_TIME_REMAINING` supplies remaining seconds; the overlay normalizes those seconds against the value captured at the start of the current dive. This is a functional relative estimate, not a verified copy of the original Scaleform percentage or a guessed fixed capacity.
+- `EnableWaveEffect` optionally animates only the depletion boundary. It does not change the direction of depletion or disable the texture alpha mask. A full meter remains completely full.
+- The `radardisc.png` texture supplies the disc artwork and its alpha masks the fills and divider strokes. The renderer does not draw an additional ring perimeter.
 - The original game meters remain unchanged. No original Scaleform visibility method is called.
-- The third segment is intentionally empty because the public native catalogues do not expose a continuous special-ability getter and the target Scaleform method's engine-side call path/types have not been verified. Underwater remaining seconds are not a normalized air percentage; no guessed maximum-time divisor is used.
 - The original `minimap.gfx` remains read-only. No pause-menu map asset is patched.
 - The Present callback and script-thread pause/freshness gate are in place, but the latest visual result still requires an in-game check.
 
@@ -27,32 +29,35 @@ The recorded result established that Script Hook V loaded, ScriptMain was entere
 
 Use GTA V Legacy Story Mode/offline only.
 
-1. Install the latest `GTa4StyleRadar-x64` artifact from the linked Actions run. Keep the existing user-provided `radardisc/radardisc.png` in place; do not replace or edit game archives.
+1. Install the `GTa4StyleRadar-x64` artifact from the latest successful GitHub Actions run. Keep the existing user-provided `radardisc/radardisc.png` in place; do not replace or edit game archives.
 2. Start Story Mode and observe the **small gameplay radar**.
-3. Check that health is on the left, armor on the bottom, and the empty special-ability sector is on the right.
-4. With the wave enabled, check that the armor wave visibly travels left-to-right, remains inside the disc/sector, and does not spill beyond the ring.
-5. Check that health/armor colours are strong and clearly visible, and that the ring is larger relative to the minimap than in the previous test.
-6. Let armor reach exactly zero and check that no tiny residual fill remains.
-7. Open the pause-menu map and verify that the ring is absent there.
-8. If practical, repeat once with `EnableWaveEffect=0`: the wave should disappear, but the alpha mask and disc should remain.
+3. Confirm health is on the right, armor at the bottom, and special ability on the left. Confirm there are exactly three equal sectors and three divider strokes, with no extra generated inner/outer ring contours.
+4. Take health damage and check that the colored health area disappears from the top downward, leaving the remaining fill at the bottom of the right sector.
+5. Reduce armor and check that the colored armor area disappears from the right toward the left, leaving the remaining fill on the left side of the bottom sector.
+6. On land, check that the left sector displays the 68% yellow ability preview. It is a visual placeholder, not a real ability meter.
+7. Dive underwater. Check that the same left sector switches to the game's blue palette color and its fill decreases from top to bottom as remaining breath time decreases. Surface again and confirm it returns to the yellow ability preview.
+8. With `EnableWaveEffect=1`, check that the optional wave animates the depletion edge without changing the direction of fill or crossing the sector boundaries. Repeat with `EnableWaveEffect=0`: the edge should become static, while the texture alpha mask and sector layout remain unchanged.
+9. Open the pause-menu map and verify that the overlay is absent there.
 
-The empty right-hand sector and the original rectangular meters remaining visible are expected at this checkpoint. This test is **not** a validation of special-ability percentage, underwater-air percentage, original meter suppression, expanded-radar layout, whole-radar positioning, circular map/blip/GPS clipping, or the original Scaleform health flash/damage animations. Do not describe a successful visual test as completion of those features.
+The original rectangular Scaleform meters remaining visible are expected at this checkpoint. This test is **not** a validation of a real continuous special-ability percentage, exact original Scaleform oxygen percentage, original meter suppression, expanded-radar layout, whole-radar positioning, circular map/blip/GPS clipping, or the original Scaleform health flash/damage animations. Do not describe a successful visual test as completion of those features.
 
 ## What to send back
 
 Send the resulting `GTa4StyleRadar.log` and one clear gameplay screenshot showing the small radar. If the pause-map check differs, include a screenshot of that too. The log should contain:
 
 - `present_callback_invoked=1`;
-- `gameplay_ring_overlay=radial_three_segment_visual_test_candidate`;
+- `gameplay_ring_overlay=directional_three_segment_visual_test_candidate`;
 - `segment_layout=health_right_armor_bottom_ability_left`;
-- `armor_wave_direction=left_to_right`;
-- `special_ability_source=unresolved` and `underwater_air_source=unresolved`.
+- `health_fill=top_to_bottom`, `armor_fill=right_to_left`, and `ability_and_oxygen_fill=top_to_bottom`;
+- `color_source=GET_HUD_COLOUR`;
+- `special_ability_source=temporary_68_percent_preview`;
+- `underwater_air_source=IS_PED_SWIMMING_UNDER_WATER+GET_PLAYER_UNDERWATER_TIME_REMAINING_relative_dive_baseline`.
 
-The health input still uses the player-ped health normalization `(health - 100) / (maxHealth - 100)`; armor uses the live player armor/max-armor ratio. These require visual comparison with the original horizontal meters.
+The health input still uses the player-ped health normalization `(health - 100) / (maxHealth - 100)`; armor uses the live player armor/max-armor ratio. These still require visual comparison with the original horizontal meters.
 
 ## Automated verification
 
-The current source checkpoint is commit `72585e5481578a38f54767b1bd153712a7d83453` on `main`. GitHub Actions run **#247** completed successfully: x64 Release build, CTest/unit tests, Scaleform inspector tests, and artifact upload all passed. Artifact name: `GTa4StyleRadar-x64`.
+The latest successful GitHub Actions run on `main` must be used for the test package. The artifact name is `GTa4StyleRadar-x64`. It contains the x64 ASI and default INI.
 
 Do not request a gameplay test while any workflow is pending or failing.
 
