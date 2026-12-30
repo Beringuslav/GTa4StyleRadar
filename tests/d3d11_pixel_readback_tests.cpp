@@ -439,52 +439,6 @@ namespace
             }
         }
 
-        std::size_t visiblePixels = 0;
-        std::size_t redPixelsAnywhere = 0;
-        std::size_t greenPixelsAnywhere = 0;
-        std::size_t bluePixelsAnywhere = 0;
-        std::size_t minX = targetWidth;
-        std::size_t minY = targetHeight;
-        std::size_t maxX = 0;
-        std::size_t maxY = 0;
-        for (std::size_t y = 0; y < targetHeight; ++y)
-        {
-            for (std::size_t x = 0; x < targetWidth; ++x)
-            {
-                const std::uint8_t* pixel = pixelAt(x, y);
-                if (pixel[3] == 0)
-                {
-                    continue;
-                }
-                ++visiblePixels;
-                minX = (std::min)(minX, x);
-                minY = (std::min)(minY, y);
-                maxX = (std::max)(maxX, x);
-                maxY = (std::max)(maxY, y);
-                if (pixel[0] > 200 && pixel[1] < 80 && pixel[2] < 80) ++redPixelsAnywhere;
-                if (pixel[1] > 150 && pixel[0] < 80 && pixel[2] < 100) ++greenPixelsAnywhere;
-                if (pixel[2] > 150 && pixel[0] < 80 && pixel[1] < 120) ++bluePixelsAnywhere;
-            }
-        }
-        const std::uint8_t* healthSample = pixelAt(87, 50);
-        const std::uint8_t* armorSample = pixelAt(78, 87);
-        std::cerr << "Ring bounds: [" << minX << ',' << minY << "]-["
-            << maxX << ',' << maxY << "] colours red=" << redPixelsAnywhere
-            << " green=" << greenPixelsAnywhere << " blue=" << bluePixelsAnywhere << '\\n';
-        std::cerr << "Ring readback: visible=" << visiblePixels
-            << " health=(" << static_cast<int>(healthSample[0]) << ','
-            << static_cast<int>(healthSample[1]) << ','
-            << static_cast<int>(healthSample[2]) << ','
-            << static_cast<int>(healthSample[3]) << ") armor=("
-            << static_cast<int>(armorSample[0]) << ','
-            << static_cast<int>(armorSample[1]) << ','
-            << static_cast<int>(armorSample[2]) << ','
-            << static_cast<int>(armorSample[3]) << ") contour=("
-            << static_cast<int>(outerContour[0]) << ','
-            << static_cast<int>(outerContour[1]) << ','
-            << static_cast<int>(outerContour[2]) << ','
-            << static_cast<int>(outerContour[3]) << ")\\n";
-
         const bool centerTransparent = center[3] == 0;
         const bool healthRed = healthPixels > 100;
         const bool armorGreen = armorPixels > 40;

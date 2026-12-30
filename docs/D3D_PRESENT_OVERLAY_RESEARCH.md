@@ -176,3 +176,12 @@ A WARP test renders a 128×128 ring target using synthetic colours and verifies 
 This validates the off-screen D3D11 draw path and state restoration on a software device. It does not identify or access GTA V's backbuffer, prove the correct in-game viewport/position, establish Present callback order, or provide gameplay-only gating. The renderer is not registered with the game and is not active in the ASI runtime.
 
 The renderer draws only the ring presentation. It does not clip the game's original map, blips or GPS, suppress the original Scaleform meter art, sample live game values, or alter the pause-map presentation.
+
+
+## D3D11 vertex-to-pixel shader signature matching
+
+The WARP ring-renderer readback failure was traced to an incomplete pixel-shader input signature. The vertex shader emitted two ordered outputs: `SV_POSITION`, followed by the ring colour in `TEXCOORD0`. The pixel shader originally declared only the `TEXCOORD0` parameter. Microsoft documents that adjacent shader-stage signatures must be compatible in parameter type and order; matching the later varying without the preceding position entry can bind the pixel-shader input to the wrong interpolator register.
+
+The pixel shader input now mirrors the vertex shader output order (`SV_POSITION`, then `TEXCOORD0`) and returns the interpolated colour. The WARP regression test verifies that the full health arc and half armor arc reach the render target in their supplied colours, that the empty ability segment remains empty, and that the center/outline behave as expected. This remains an off-screen software-device test; it does not establish a GTA V backbuffer hook or in-game renderer integration.
+
+Reference: Microsoft, [Shader signatures](https://learn.microsoft.com/en-us/windows/desktop/direct3dhlsl/dx-graphics-hlsl-signatures).
