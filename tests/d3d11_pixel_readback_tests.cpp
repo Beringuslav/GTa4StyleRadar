@@ -449,22 +449,6 @@ namespace
             outerContour[1] < 10 && outerContour[2] < 10 &&
             outerContour[3] > 240;
 
-        if (!healthRed || !armorGreen || !emptyAbilityTransparent)
-        {
-            std::cerr << "Ring pixel counts: health=" << healthPixels
-                << " armor=" << armorPixels
-                << " ability=" << abilityPixels
-                << " opaque-sectors=" << healthSectorOpaquePixels << ","
-                << armorSectorOpaquePixels << "," << abilitySectorOpaquePixels
-                << " red-anywhere=" << redPixelsAnywhere
-                << " green-anywhere=" << greenPixelsAnywhere
-                << " red-angle-range=" << minRedAngle << "-" << maxRedAngle
-                << " health-sector-nonblack=" << healthSectorNonBlackPixels
-                << " health-sector-max-rgb=" << static_cast<unsigned>(healthSectorMaxRed)
-                << "," << static_cast<unsigned>(healthSectorMaxGreen)
-                << "," << static_cast<unsigned>(healthSectorMaxBlue) << '\\n';
-        }
-
         return Check(centerTransparent,
             "ring renderer leaves the center transparent") &&
             Check(healthRed,
