@@ -26,7 +26,7 @@ It did **not** establish that the handle controlled the active game-owned gamepl
 - The original `minimap.gfx` remains read-only.
 - No claim is made that the circular map, blips, off-screen indicators, or GPS clipping is implemented.
 - Present callback registration requests and actual callback invocation are tracked separately; `present_callback_invoked=1` is written later by the script thread when the callback has run.
-- The optional D3D11 Present overlay and its gameplay-only timing still require in-game validation.
+- The optional D3D11 Present overlay and its gameplay-only timing still require in-game validation. The Present callback now fails closed if its Script Hook V state snapshot is older than 250 ms, and the script-side gate checks both IS_PAUSE_MENU_ACTIVE and GET_PAUSE_MENU_STATE. This prevents a stale visible=true snapshot from persisting if the script thread stops advancing while the pause frontend is open; it still requires an in-game retest.
 - The ActionScript parameter lists for the four meter methods are known, but their engine-side native argument types and order remain unverified.
 
 ## Scope of the first prototype test
@@ -50,6 +50,10 @@ Before requesting a test, prepare a package that:
 4. preserves original health, armor, ability, air, satnav, aircraft and other minimap behavior;
 5. logs Present callback registration request and actual callback invocation separately; if Scaleform calls are later enabled, it also logs the requested movie handle, load state, method-call acceptance and failures without claiming that acceptance proves visual identity;
 6. has passing build and automated tests, with the corresponding GitHub Actions run fully green.
+
+The first user screenshot showed the overlay on the pause-menu map. Source review found that the Present callback could continue using a stale visible=true snapshot if Script Hook V stopped advancing the script loop during pause. A 250 ms freshness gate and GET_PAUSE_MENU_STATE check have been added. The same screenshot showed white separator/contour lines; the runtime was explicitly reading HUD colour index 0 (white), contrary to the project black-line contract. The overlay now uses opaque black separators/contours and forces the three HUD palette fill colours to opaque alpha before the independent disc alpha mask is applied. These changes are not considered verified until a new in-game test.
+
+The player-ped health native reports a 100-point base: the runtime now normalizes as (health - 100) / (maxHealth - 100), rather than health / maxHealth. Armor continues to use the player armor/max-armor ratio. The health correction still needs comparison with the original horizontal meter.
 
 The test instructions must state exactly what the user should observe and which log lines to send. Do not ask for a gameplay test while any workflow is pending or failing.
 

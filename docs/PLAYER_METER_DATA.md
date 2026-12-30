@@ -209,3 +209,8 @@ Do not call `SET_ABILITY_BAR_VALUE` to try to sample the meter: it changes prese
 References:
 - https://lsmp.gg/docs/natives/hud/set-ability-bar-value
 - https://lsmp.gg/docs/natives/hud
+
+
+### Player health native normalization correction
+
+The runtime health ratio accounts for the player-ped 100-point base. The documented GET_ENTITY_HEALTH native reports player values in a 0-200 range, while ordinary peds use 100-200. The ring therefore uses (health - 100) / (maxHealth - 100) for the player ped, clamped to 0-1. Dividing raw health by max health would leave a half-full meter at the player's 100-point death boundary. This normalization remains subject to visual comparison with the original HUD bar in-game.

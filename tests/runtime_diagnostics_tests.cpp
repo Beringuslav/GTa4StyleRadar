@@ -1,6 +1,7 @@
 #include "gt4sr/runtime_diagnostics.hpp"
 #include "gt4sr/scripthookv_runtime_probe.hpp"
 #include "gt4sr/radar_overlay_runtime.hpp"
+#include "gt4sr/radar_overlay_visibility.hpp"
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -72,6 +73,12 @@ namespace
 
 int main()
 {
+    using gt4sr::runtime::IsOverlayStateFresh;
+    Check(IsOverlayStateFresh(1000, 900, 250), "recent script state is fresh");
+    Check(!IsOverlayStateFresh(1200, 900, 250), "stale script state suppresses Present overlay");
+    Check(!IsOverlayStateFresh(900, 1000, 250), "clock reversal fails closed");
+    Check(!IsOverlayStateFresh(1000, 0, 250), "missing script snapshot fails closed");
+
     gt4sr::runtime::FileVersion kernelVersion{};
     const auto kernelStatus = gt4sr::runtime::ProbeLoadedModuleFileVersion(
         L"kernel32.dll", kernelVersion);

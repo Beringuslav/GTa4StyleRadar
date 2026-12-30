@@ -1,6 +1,7 @@
 #include "gt4sr/radar_overlay_runtime.hpp"
 #include "gt4sr/d3d11_ring_renderer.hpp"
 #include "gt4sr/ring_geometry.hpp"
+#include "gt4sr/radar_overlay_visibility.hpp"
 #include <Windows.h>
 #include <dxgi.h>
 #include <wrl/client.h>
@@ -15,6 +16,7 @@ namespace {
 using Microsoft::WRL::ComPtr;
 std::atomic<bool> registrationRequested{false},callbackInvoked{false},visible{false},waveEffectEnabled{true};
 std::atomic<std::uint32_t> healthRatio{0},armorRatio{0},thirdSegmentRatio{0},healthColor{0},armorColor{0},abilityColor{0},outlineColor{0};
+std::atomic<std::uint64_t> statePublishedAtMs{0};
 radar::D3D11RingRenderer renderer;
 std::mutex maskImageMutex;
 assets::Rgba8Image maskImage;
@@ -25,7 +27,10 @@ radar::Rgba8 Unpack(std::uint32_t c) noexcept{return {std::uint8_t(c),std::uint8
 void OnPresent(void* opaque) noexcept{
  if(!registrationRequested.load(std::memory_order_acquire))return;
  callbackInvoked.store(true,std::memory_order_release);
- if(!visible.load(std::memory_order_acquire)||!opaque)return;
+ const std::uint64_t nowMs=GetTickCount64();
+ const std::uint64_t publishedAt=statePublishedAtMs.load(std::memory_order_acquire);
+ if(!IsOverlayStateFresh(nowMs,publishedAt,kMaximumOverlayStateAgeMs)||
+    !visible.load(std::memory_order_acquire)||!opaque)return;
  auto* chain=static_cast<IDXGISwapChain*>(opaque); DXGI_SWAP_CHAIN_DESC sd{};
  if(FAILED(chain->GetDesc(&sd))||!sd.OutputWindow||!sd.BufferDesc.Width||!sd.BufferDesc.Height)return;
  ComPtr<ID3D11Device> device;
@@ -78,12 +83,14 @@ void UnregisterRadarOverlayCallback(const ScriptHookVApi& api) noexcept{
  renderer.Reset();rendererDevice.Reset();initAttempted=false;
  {std::lock_guard<std::mutex> lock(maskImageMutex);maskImage={};}
  visible.store(false,std::memory_order_release);
+ statePublishedAtMs.store(0,std::memory_order_release);
 }
 void PublishRadarOverlayState(bool show,double h,double a,double third,const radar::Rgba8& hc,const radar::Rgba8& ac,const radar::Rgba8& yc,const radar::Rgba8& oc) noexcept{
  const auto ratio=[](double v) noexcept -> std::uint32_t{return std::isfinite(v)?std::uint32_t(std::lround(std::clamp(v,0.0,1.0)*10000.0)):0;};
  healthRatio.store(ratio(h),std::memory_order_relaxed);armorRatio.store(ratio(a),std::memory_order_relaxed);thirdSegmentRatio.store(ratio(third),std::memory_order_relaxed);
  healthColor.store(Pack(hc),std::memory_order_relaxed);armorColor.store(Pack(ac),std::memory_order_relaxed);
  abilityColor.store(Pack(yc),std::memory_order_relaxed);outlineColor.store(Pack(oc),std::memory_order_relaxed);
+ statePublishedAtMs.store(GetTickCount64(),std::memory_order_release);
  visible.store(show,std::memory_order_release);
 }
 void SetRadarWaveEffectEnabled(bool enabled) noexcept{waveEffectEnabled.store(enabled,std::memory_order_release);}
