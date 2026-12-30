@@ -295,6 +295,7 @@ namespace gt4sr::runtime
         ScaleformProbeStatus status{};
         status.scriptHookModuleFound = g_scriptHookModule != nullptr;
         status.requiredExportsResolved = g_api.IsComplete();
+        status.resolvedExportMask = g_api.ResolvedExportMask();
         status.scriptThreadRegistered =
             g_scriptThreadRegistered.load(std::memory_order_acquire);
         status.approvalResolved =
