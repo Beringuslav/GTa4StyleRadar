@@ -10,7 +10,7 @@ In scope:
 - small gameplay HUD radar;
 - expanded gameplay HUD radar;
 - circular viewport covering map imagery, applicable blips/icons, off-screen indicators, and GPS route geometry;
-- three live ring meters: health, armor, and special ability.
+- three live ring meters: health on the right, armor on the bottom, and a contextual left segment that shows special ability on land or oxygen underwater.
 
 Out of scope:
 - pause-menu map and all pause-map rendering/layout;
@@ -89,9 +89,9 @@ Required result: preserve satnav, air meter, aircraft indicators, labels, and un
 
 ### E. Original meter rendering and presentation
 
-Investigate the original minimap Scaleform meter pipeline first. The game already supplies health, armor, ability and air values to its movie methods; determine whether the existing movie clips, transforms, masks or layout variants can be adapted to a circular presentation while retaining original update, warning and transition behavior. A Direct3D callback may be considered for the dynamic meter artwork only after a concrete limitation of the original Scaleform path is verified and documented. It is never a substitute for clipping the original map, blips or GPS.
+The original minimap Scaleform remains the source of the game's live health, armor, ability and air updates. Determine whether its existing clips, transforms, masks or layout variants can be adapted to the circular presentation while retaining original update, warning and transition behavior. The current prototype already uses an experimental D3D11 Present renderer for the ASI-owned ring and samples the original ability/air fill from the rendered frame; this is a fallback presentation experiment, not permission to replace or disable the original update path. Continue investigating a direct original-Scaleform presentation adaptation, and do not claim the custom renderer is production-verified. A Present overlay is never a substitute for clipping the original map, blips or GPS.
 
-Before accepting this path, verify:
+Before accepting or extending this path, verify:
 - callback timing relative to the game's HUD composition;
 - correct render target, viewport, aspect ratio, safe-zone placement, and expanded-radar behavior;
 - preservation/restoration of all touched graphics state;
@@ -173,48 +173,51 @@ Compilation, a matching byte pattern, or a successful ASI load is not runtime pr
 
 ## 8. Current repository status
 
-The current repository has pure C++ geometry helpers, a radar-scope policy model, tests, bootstrap code, and diagnostics. The ASI resolves Script Hook V APIs at runtime, registers its script thread outside `DllMain`, samples live health and armor values plus HUD palette colours, and publishes that state to an optional Present callback. The D3D11 callback currently attempts to draw the ASI-owned status ring; the special-ability percentage is still unresolved, and the callback's availability, ordering, and gameplay-only behavior have not been verified in game. `EnableWaveEffect` controls the ring fill animation. The runtime does not request the game's `minimap` Scaleform or call its meter-visibility methods.
+The current repository has pure C++ geometry helpers, a radar-scope policy model, tests, bootstrap code, and diagnostics. The ASI resolves Script Hook V APIs at runtime and registers its script thread outside `DllMain`. The script thread reads health, armor, underwater context and HUD palette colours, requests the game's `minimap` Scaleform movie, and submits only `SET_HEALTH_ARMOUR_BAR_VISIBLE(false)`. The D3D11 Present callback asynchronously reads a minimap-stage crop and samples the original ability/air fill for the left segment; the ASI-owned ring renderer uses `radardisc.png` and the adapted wave-fill mechanics. The sampler rejects isolated one-column colour noise, expires accepted values after 30 frames, and requires three consecutive missing samples before treating a previously established fill as empty. It does not use `GET_PLAYER_UNDERWATER_TIME_REMAINING`, a guessed air maximum, an undocumented memory offset, or a fabricated ability percentage. `EnableWaveEffect` controls only the fill-edge animation. The oxygen segment follows the original 0–100 display ratio and changes to the HUD red warning colour below 33%.
+
+This runtime remains experimental and has not been validated in game. The health/armour visibility request's visual effect is unverified. The ability and air clips remain visible because their original rendered fills are the current read-only value source; `SET_ABILITY_BAR_VISIBLE(false)` and `HIDE_AIR_BAR()` are not called. The Present callback's actual ordering, gameplay-only timing, screen placement, alpha appearance and pause-map exclusion are also unverified. The current map crop uses the small gameplay radar layout; expanded-radar support is not established.
 
 No claim is made that the current ASI:
-- clips map imagery, blips, or GPS in game;
-- identifies or modifies the game's active `minimap` Scaleform movie;
-- calls `HIDE_HEALTH_ARMOUR()`, `SHOW_HEALTH_ARMOUR()`, or other original meter-visibility methods;
-- suppresses original Scaleform meter visuals;
-- reads the original special-ability percentage or dynamic HUD colours;
-- reads the special-ability meter percentage through a verified live source;
-- leaves the pause map untouched at runtime (the current absence of hooks means no such runtime modification is being made).
+- clips map imagery, blips, off-screen indicators, player arrow, area/radius markers, or GPS in game;
+- has a target-build-verified map/blip/GPS render hook or a common circular clip;
+- hides all original status artwork (only the health/armour setter is submitted; ability/air remain visible);
+- has visually verified health/armour suppression or fully suppresses the original Scaleform meters;
+- reads a native special-ability scalar or native oxygen seconds; the third segment is an experimental pixel-derived visual sample;
+- supports the expanded gameplay radar or a whole-radar top/bottom position transform;
+- has in-game-proven pause-map isolation, even though the pause map is explicitly out of scope and the runtime checks the pause-menu state.
 
-The next implementation gate is to identify a target-build-verified GTA V Legacy mechanism that can reposition and clip the complete gameplay radar (map, blips, player arrow, GPS, mask, and status ring) while explicitly bypassing the pause-menu map. Separately, the special-ability meter source and Present callback timing/context must be verified before the ring can be considered complete. No Scaleform hide/show diagnostic is part of the current workflow.
+The next implementation gates are to establish (1) a reliable third-meter value path that can continue after the original ability/air artwork is hidden, (2) a target-build-verified clipping mechanism covering map imagery, every applicable blip/indicator and GPS while excluding the pause map, and (3) expanded gameplay-radar behavior. The agreed whole-radar `Position=0/1` option is deliberately deferred until the end, after the other radar functions are complete. No `HIDE_HEALTH_ARMOUR()` / `SHOW_HEALTH_ARMOUR()` diagnostic is part of the current workflow.
 
 
 ## 9. Comparative reference: shared radar anchor in Bully-ish-HudUi
 
-The user's separate repository `Beringuslav/Bully-ish-HudUi` was inspected read-only at its current `main` branch, specifically `source/Radar.cpp` and `resources/LeedsHUD.ini`. This is a comparative design reference only; its RenderWare hooks, executable addresses, types, and game-specific implementation are not portable to GTA V and are not copied.
+The user's own repository `Beringuslav/Bully-ish-HudUi` was inspected read-only at its `main` branch, specifically `source/Radar.cpp` and `resources/LeedsHUD.ini`. Its authored rendering mechanisms are an approved implementation source for this project: the relevant radar-disc, alpha-mask, wave-fill and shared-anchor logic is being adapted to GTA V's D3D11/Scaleform environment. The original RenderWare calls, executable addresses, game-specific types and hook mechanics are not portable and are not copied.
 
-### What the reference actually does
+### What the user's source actually does and what is being adapted
 
-- `Radar.cpp` defines one radar center, `mLeedsHudPos`, and derives the live X/Y coordinates from it using the screen-height scale.
-- The replacement radar-disc drawing uses that shared center.
-- The map world-to-screen translation uses the same center and a common radar scale. This is the important part: changing only the decorative disc coordinate would not move map content.
-- The player/vehicle radar plane (the heading/plane indicator) is also drawn around the same center.
+- `Radar.cpp` defines one radar center, `mLeedsHudPos`, and derives the live X/Y coordinates from it using the screen-height scale. The shared-anchor principle is being carried into GTa4StyleRadar's layout model.
+- The replacement radar-disc drawing uses that shared center; the disc artwork is separately masked by its authored alpha.
+- The wave fill is based on the source's two sine components and its own per-indicator draw-area normalization. GTa4StyleRadar adapts those mechanics to the fixed right/bottom/left 120-degree sectors rather than copying the original game's RenderWare calls.
+- The map world-to-screen translation uses the same center and a common radar scale. This is important source evidence for a future whole-radar transform: moving only the decorative disc would not move map content. The GTA V equivalent is not yet connected to the original map renderer.
+- The player/vehicle radar plane (the heading/plane indicator) is also drawn around the shared center in the source.
 - The translation function has a separate branch for the game's map/frontend context. That branch continues to use the original map zoom and base coordinates rather than the gameplay-radar anchor. This is the reference's pause/frontend isolation principle.
-- The inspected `LeedsHUD.ini` does **not** contain a radar top/bottom position option. The reference currently uses a fixed source-level radar center; it does not provide an existing `Position=0/1` implementation.
+- The inspected `LeedsHUD.ini` does **not** contain a radar top/bottom position option. The reference uses a fixed source-level radar center; it does not provide an existing `Position=0/1` implementation.
 
 ### GTa4StyleRadar requirement derived from this reference
 
-The intended `[Radar]` setting is a new GTa4StyleRadar feature:
+The planned `[Radar]` setting is a new GTa4StyleRadar feature, deliberately postponed until the final implementation stage after all other radar functions are complete:
 
 - `Position=0`: original GTA V gameplay-HUD bottom position (default).
 - `Position=1`: top position.
 - Invalid or missing values must safely fall back to `0`.
 - `EnableWaveEffect` remains independent.
 
-A valid implementation must apply one coherent position transform to every verified gameplay-radar path: map viewport/map tiles, blip projection and glyphs, off-screen indicators, player heading/arrow, GPS route, circular mask, and the status ring. It must handle small and expanded gameplay-HUD radar states deliberately. The pause-menu map must bypass the transform and remain unchanged.
+When this deferred feature is resumed, a valid implementation must apply one coherent position transform to every verified gameplay-radar path: map viewport/map tiles, blip projection and glyphs, off-screen indicators, player heading/arrow, GPS route, circular mask, and the status ring. It must handle small and expanded gameplay-HUD radar states deliberately. The pause-menu map must bypass the transform and remain unchanged.
 
 The top anchor must be derived from the target GTA V Legacy gameplay layout and viewport/safe-zone behavior, using the user's supplied frontend layout as evidence. Do not copy the Bully coordinates or guess a vertical offset.
 
 ### Current integration gate
 
-GTa4StyleRadar's current D3D11 Present callback draws only an ASI-owned status ring. A Present-stage ring cannot move the game's already-rendered map, blips, or GPS. The repository's current research also has no target-build-verified GTA V render/projection hook that safely covers all those paths while excluding the pause map.
+GTa4StyleRadar's current D3D11 Present callback draws the ASI-owned status ring only; it cannot move the game's already-rendered map, blips, or GPS. The repository has no target-build-verified GTA V render/projection hook that safely covers all those paths while excluding the pause map.
 
-Therefore, do not add a visible-but-nonfunctional `Position` INI entry or move only the ring and claim that the radar has moved. The next implementation gate is to identify and validate the original GTA V Legacy gameplay-radar positioning/render path (or a runtime layout mechanism proven to affect the complete gameplay group only). Until that evidence exists, the whole-radar position feature remains unimplemented.
+Do not add a visible-but-nonfunctional `Position` INI entry or move only the ring and claim that the radar has moved. The whole-radar position feature remains intentionally postponed until the final stage. When resumed, identify and validate the original GTA V Legacy gameplay-radar positioning/render path (or a runtime layout mechanism proven to affect the complete gameplay group only).
