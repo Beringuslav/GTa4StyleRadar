@@ -15,9 +15,8 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID)
     {
         DisableThreadLibraryCalls(instance);
 
-        // Match the Script Hook V SDK sample lifecycle: register on attach,
-        // unregister on detach. The script thread waits for the approved build gate.
-        gt4sr::runtime::RegisterScaleformProbe(instance);
+        // Script Hook V may load after this ASI's process-attach notification.
+        // Registration is deferred to the diagnostics worker, outside loader lock.
 
         // Start a one-shot diagnostics worker. It performs no game hooks and
         // does not block the loader lock; all file I/O happens after DllMain.
