@@ -471,6 +471,52 @@ namespace
             return false;
         }
 
+        // A translucent black-disc alpha must still act as a solid silhouette
+        // for the colored meters; otherwise the artwork opacity washes them out.
+        gt4sr::assets::Rgba8Image translucentMask{};
+        translucentMask.width = 1;
+        translucentMask.height = 1;
+        translucentMask.pixels = { 0, 0, 0, 180 };
+        D3D11RingRenderer translucentMaskRenderer;
+        if (!Check(translucentMaskRenderer.Initialize(
+            device, context, translucentMask),
+            "D3D11 renderer initializes a translucent interior alpha mask"))
+        {
+            return false;
+        }
+        context->ClearRenderTargetView(target.Get(), clearColor);
+        if (!Check(translucentMaskRenderer.Render(
+            target.Get(), plan, style, settings),
+            "translucent artwork alpha is normalized for meter fills"))
+        {
+            return false;
+        }
+        context->Flush();
+        D3D11PixelReadback translucentReadback;
+        if (!Check(translucentReadback.Queue(
+            device, context, texture.Get(), fullTarget, 103),
+            "translucent-mask ring target is queued for pixel verification"))
+        {
+            return false;
+        }
+        std::array<std::uint8_t, targetWidth * targetHeight * 4> translucentPixels{};
+        D3D11ReadbackResult translucentResult{};
+        if (!Check(WaitForReadback(translucentReadback, context,
+            translucentPixels.data(), targetWidth * 4,
+            translucentPixels.size(), translucentResult),
+            "translucent-mask ring target is read back from WARP"))
+        {
+            return false;
+        }
+        const std::uint8_t* opaqueMeterPixel =
+            translucentPixels.data() + 64 * translucentResult.rowPitchBytes + 36 * 4;
+        if (!Check(opaqueMeterPixel[0] > 200 && opaqueMeterPixel[1] < 80 &&
+            opaqueMeterPixel[2] < 80 && opaqueMeterPixel[3] > 240,
+            "translucent disc artwork does not fade the health fill"))
+        {
+            return false;
+        }
+
         // Geometry-only fallback must not draw the opaque white 1x1 mask
         // as a visible disc. The ring remains available without disc artwork.
         D3D11RingRenderStyle geometryOnlyStyle = style;
