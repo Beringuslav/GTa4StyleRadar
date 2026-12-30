@@ -499,10 +499,10 @@ namespace
             return false;
         }
 
-        RingRenderPlan maskedPlan{};
+        RingRenderPlan whiteFieldPlan{};
         const std::array<double, 3> maskedValues{ 100.0, 0.0, 100.0 };
         if (!Check(BuildRingRenderPlan(
-            band, maskedValues, meterMaxima, 0.05, maskedPlan),
+            band, maskedValues, meterMaxima, 0.05, whiteFieldPlan),
             "white-field mask test plan is prepared"))
         {
             return false;
@@ -517,7 +517,7 @@ namespace
         }
         context->ClearRenderTargetView(target.Get(), clearColor);
         if (!Check(whiteFieldRenderer.Render(
-            target.Get(), maskedPlan, style, settings),
+            target.Get(), whiteFieldPlan, style, settings),
             "white-field mask renders the three meter sectors"))
         {
             return false;
