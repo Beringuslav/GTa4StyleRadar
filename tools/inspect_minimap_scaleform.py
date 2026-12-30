@@ -50,11 +50,11 @@ _METHOD_RE = re.compile(
 )
 
 _WIDTH_ASSIGNMENT_RE = re.compile(
-    r"\\b[A-Za-z_$][\\w$]*\\s*\\.\\s*_width\\s*=\\s*(?P<expression>[^;]+);",
+    r"\b[A-Za-z_$][\w$]*\s*\.\s*_width\s*=\s*(?P<expression>[^;]+);",
     re.IGNORECASE,
 )
 _TRAILING_MULTIPLIER_RE = re.compile(
-    r"\\*\\s*(?P<factor>(?:\\d+\\.?\\d*|\\.\\d+))\\s*$"
+    r"\*\s*(?P<factor>(?:\d+\.?\d*|\.\d+))\s*$"
 )
 
 _CLASS_RE = re.compile(
@@ -180,20 +180,20 @@ def _extract_meter_fill_contract(
         else None
     )
     glow_methods = sorted(set(re.findall(
-        r"\\b(SET_ABILITY_BAR_GLOW(?:_POINT)?)\\s*\\(",
+        r"\b(SET_ABILITY_BAR_GLOW(?:_POINT)?)\s*\(",
         body,
         re.IGNORECASE,
     )))
     uses_capacity = (
         capacity_argument is not None
         and capacity_argument in arguments
-        and re.search(rf"\\b{re.escape(capacity_argument)}\\b", body) is not None
+        and re.search(rf"\b{re.escape(capacity_argument)}\b", body) is not None
     )
     normalizes_against_capacity = (
         uses_capacity
         and re.search(
-            rf"\\b{re.escape(value_argument)}\\b[^;]*/[^;]*"
-            rf"\\b{re.escape(capacity_argument)}\\b",
+            rf"\b{re.escape(value_argument)}\b[^;]*/[^;]*"
+            rf"\b{re.escape(capacity_argument)}\b",
             body,
             re.IGNORECASE,
         ) is not None
@@ -292,7 +292,7 @@ def analyze_source(source: str, source_path: str = "<memory>") -> dict[str, Any]
         "ability_visibility_method": "SET_ABILITY_BAR_VISIBLE" in methods,
         "air_hide_method": "HIDE_AIR_BAR" in methods,
         "ability_hides_air_on_update": bool(re.search(
-            r"ABILITY_BAR_MC\\s*\\.\\s*_visible\\s*=\\s*false",
+            r"ABILITY_BAR_MC\s*\.\s*_visible\s*=\s*false",
             methods.get("SET_AIR_BAR", {}).get("body", ""),
             re.IGNORECASE,
         )),
