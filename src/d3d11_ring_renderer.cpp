@@ -63,20 +63,21 @@ namespace gt4sr::radar
                 const float whiteLevel = dot(texel.rgb,
                     float3(0.2126f, 0.7152f, 0.0722f));
                 const float whiteField = smoothstep(0.72f, 0.96f, whiteLevel);
+                // Transparent pixels stay transparent even when their RGB happens
+                // to be white. Nonzero alpha only establishes the artwork silhouette;
+                // the low source alpha of the white field is normalized separately.
+                const float silhouette = step(0.0039f, texel.a);
+                const float opaqueWhiteField = whiteField * silhouette;
                 if (input.sampleTextureColor > 0.5f)
                 {
-                    // The white field is intentionally low-alpha in the source
-                    // artwork. Promote it to the authored translucent black disc
-                    // instead of letting the white center disappear.
-                    const float artworkAlpha = max(texel.a, whiteField);
+                    // Promote the authored white field to the configured translucent
+                    // black disc without filling transparent holes in the artwork.
+                    const float artworkAlpha = max(texel.a, opaqueWhiteField);
                     return float4(texel.rgb * input.color.rgb,
                         artworkAlpha * input.color.a);
                 }
-                // Meter fills are clipped to the white interior field. A nonzero
-                // source alpha confirms that the pixel belongs to the artwork;
-                // it is not used as a fractional fill opacity.
-                const float silhouette = step(0.0039f, texel.a);
-                const float maskAlpha = whiteField * silhouette;
+                // Meter fills are clipped to the white interior field.
+                const float maskAlpha = opaqueWhiteField;
                 return float4(input.color.rgb, input.color.a * maskAlpha);
             }
         )";
