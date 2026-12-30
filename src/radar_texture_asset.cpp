@@ -1,5 +1,11 @@
 #include "gt4sr/radar_texture_asset.hpp"
 
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include <Windows.h>
 #include <objbase.h>
 #include <wincodec.h>
@@ -105,7 +111,7 @@ namespace gt4sr::assets
                 static_cast<std::uint64_t>(width) * height * 4ull;
             if (byteCount == 0 ||
                 byteCount > 64ull * 1024ull * 1024ull ||
-                byteCount > std::numeric_limits<UINT>::max())
+                byteCount > (std::numeric_limits<UINT>::max)())
             {
                 return false;
             }
