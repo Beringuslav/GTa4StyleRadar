@@ -27,8 +27,10 @@ The user identified these as the small and expanded radar mask resources and sup
 
 ## Runtime and asset safety
 
-- Do not edit `graphics.ytd` or replace the supplied mask files as part of the ASI implementation.
-- Do not ship modified copies of Rockstar game assets.
+- The ASI must not patch, rewrite, or replace `graphics.ytd` at runtime.
+- The user has explicitly allowed a manually prepared `graphics.ytd` containing adjusted `radarmasksm` and `radarmasklg` entries if that proves necessary to achieve the correct circular gameplay radar. This is an allowed installation dependency, not an instruction to modify the archive speculatively or to make the change before the rendering path is understood.
+- Any manual archive change must be limited to the two gameplay-HUD mask entries. The pause-menu resources `pausemap` and `pausemap_mask`, and every unrelated texture, must remain unchanged.
+- Do not redistribute a modified Rockstar archive. Keep the original archive recoverable and document the exact two-entry replacement and restoration procedure if this route is ultimately selected.
 - Do not cover a rectangular radar with a black overlay as a substitute for correct engine-level masking.
 - Preserve the original gameplay radar update paths and apply only a verified, gameplay-only mask behavior.
 - Keep the pause-menu map and its mask completely untouched.
