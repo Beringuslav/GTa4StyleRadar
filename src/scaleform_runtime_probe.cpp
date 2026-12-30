@@ -41,7 +41,7 @@ bool IsMinimapScaleformLoaded(ULONGLONG now) noexcept {
  const bool loaded=g_minimapScaleformHandle>0&&
   g_api.Invoke(kHasScaleformMovieLoaded,{std::uint64_t(g_minimapScaleformHandle)})!=0;
  if(loaded)return true;
- const bool shouldRequest=radar::ShouldRequestScaleformMovie(
+ const bool shouldRequest=ShouldRequestScaleformMovie(
   g_minimapScaleformHandle,false,now,g_lastMinimapScaleformRequest,1000);
  // A positive but unloaded handle is stale; clear it so the next request can
  // recover after minimap rebuilds, pause transitions or respawn.
