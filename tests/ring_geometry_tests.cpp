@@ -74,18 +74,18 @@ int main()
     const ArcRange armor = GetSegmentArc(RingSegment::Armor);
     const ArcRange ability = GetSegmentArc(RingSegment::SpecialAbility);
 
-    Check(NearlyEqual(health.startDegrees, 0.0), "health starts at 12 o'clock");
-    Check(NearlyEqual(armor.startDegrees, 120.0), "armor starts at 4 o'clock");
-    Check(NearlyEqual(ability.startDegrees, 240.0), "ability starts at 8 o'clock");
+    Check(NearlyEqual(health.startDegrees, 240.0), "health occupies the left 120-degree sector");
+    Check(NearlyEqual(armor.startDegrees, 120.0), "armor occupies the bottom 120-degree sector");
+    Check(NearlyEqual(ability.startDegrees, 0.0), "special ability occupies the right 120-degree sector");
     Check(NearlyEqual(health.sweepDegrees, 120.0), "health spans 120 degrees");
     Check(NearlyEqual(armor.sweepDegrees, 120.0), "armor spans 120 degrees");
     Check(NearlyEqual(ability.sweepDegrees, 120.0), "ability spans 120 degrees");
-    Check(NearlyEqual(health.startDegrees + health.sweepDegrees,
-        armor.startDegrees), "health touches armor at the lower-right boundary");
     Check(NearlyEqual(armor.startDegrees + armor.sweepDegrees,
-        ability.startDegrees), "armor touches ability at the lower-left boundary");
+        health.startDegrees), "armor touches health at the lower-left boundary");
+    Check(NearlyEqual(health.startDegrees + health.sweepDegrees,
+        kFullCircleDegrees), "health closes the ring at 12 o'clock");
     Check(NearlyEqual(ability.startDegrees + ability.sweepDegrees,
-        kFullCircleDegrees), "ability closes the ring at 12 o'clock");
+        armor.startDegrees), "special ability touches armor at the lower-right boundary");
     Check(NearlyEqual(
         health.sweepDegrees + armor.sweepDegrees + ability.sweepDegrees,
         kFullCircleDegrees), "three segments cover exactly 360 degrees");
@@ -110,15 +110,15 @@ int main()
     const ArcRange halfHealth = GetSegmentFillArc(RingSegment::Health, 50.0, 100.0);
     const ArcRange halfArmor = GetSegmentFillArc(RingSegment::Armor, 50.0, 100.0);
     const ArcRange halfAbility = GetSegmentFillArc(RingSegment::SpecialAbility, 50.0, 100.0);
-    Check(NearlyEqual(halfHealth.startDegrees, 0.0) &&
+    Check(NearlyEqual(halfHealth.startDegrees, 240.0) &&
           NearlyEqual(halfHealth.sweepDegrees, 60.0),
-        "half health fills 60 degrees from the fixed top boundary");
+        "half health fills 60 degrees within the left sector");
     Check(NearlyEqual(halfArmor.startDegrees, 120.0) &&
           NearlyEqual(halfArmor.sweepDegrees, 60.0),
-        "half armor fills 60 degrees from the fixed lower-right boundary");
-    Check(NearlyEqual(halfAbility.startDegrees, 240.0) &&
+        "half armor fills 60 degrees within the bottom sector");
+    Check(NearlyEqual(halfAbility.startDegrees, 0.0) &&
           NearlyEqual(halfAbility.sweepDegrees, 60.0),
-        "half ability fills 60 degrees from the fixed lower-left boundary");
+        "half ability fills 60 degrees within the right sector");
     Check(NearlyEqual(
         GetSegmentFillSweepDegrees(RingSegment::Armor, 100.0, 100.0), 120.0),
         "full armor fills 120 degrees");
@@ -137,13 +137,13 @@ int main()
           NearlyEqual(renderPlan.band.outerRadius, band.outerRadius) &&
           NearlyEqual(renderPlan.band.thickness, band.thickness),
         "render plan carries the complete ring band geometry");
-    Check(NearlyEqual(renderPlan.meterFills[0].startDegrees, 0.0) &&
+    Check(NearlyEqual(renderPlan.meterFills[0].startDegrees, 240.0) &&
           NearlyEqual(renderPlan.meterFills[0].sweepDegrees, 60.0) &&
           NearlyEqual(renderPlan.meterFills[1].startDegrees, 120.0) &&
           NearlyEqual(renderPlan.meterFills[1].sweepDegrees, 30.0) &&
-          NearlyEqual(renderPlan.meterFills[2].startDegrees, 240.0) &&
+          NearlyEqual(renderPlan.meterFills[2].startDegrees, 0.0) &&
           NearlyEqual(renderPlan.meterFills[2].sweepDegrees, 120.0),
-        "render plan preserves meter order and computes each fill arc");
+        "render plan preserves left-health, bottom-armor, right-ability order");
     Check(NearlyEqual(renderPlan.contours[0].radius, band.innerRadius) &&
           NearlyEqual(renderPlan.contours[1].radius, band.outerRadius) &&
           NearlyEqual(renderPlan.contours[0].strokeWidth, 0.02) &&

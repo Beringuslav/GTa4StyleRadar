@@ -351,11 +351,11 @@ namespace gt4sr::radar
         {
         // 0 degrees is the top; positive angles run clockwise.
         case RingSegment::Health:
-            return { 0.0, kDegreesPerSegment };
+            return { 240.0, kDegreesPerSegment };
         case RingSegment::Armor:
             return { 120.0, kDegreesPerSegment };
         case RingSegment::SpecialAbility:
-            return { 240.0, kDegreesPerSegment };
+            return { 0.0, kDegreesPerSegment };
         default:
             return { 0.0, 0.0 };
         }
