@@ -19,22 +19,24 @@ It did **not** establish that the handle controlled the active game-owned gamepl
 ## Current source-level status
 
 - The typed Scaleform call adapter supports ordered Boolean, Integer, and Float parameters.
-- The adapter's unit tests and the Windows x64 build passed in GitHub Actions run `52774659451`.
+- The adapter's unit tests and the Windows x64 build passed in GitHub Actions run `52774659451`; later runs `52778834339`, `52779190649`, and `52779574037` also completed successfully.
 - The adapter is not yet integrated into the runtime meter update path.
 - Active game-owned minimap movie identity remains unverified for standalone GTA V Legacy.
 - No original meter visibility method is currently called by the runtime.
 - The original `minimap.gfx` remains read-only.
 - No claim is made that the circular map, blips, off-screen indicators, or GPS clipping is implemented.
+- Present callback registration requests and actual callback invocation are tracked separately; `present_callback_invoked=1` is written later by the script thread when the callback has run.
 - The optional D3D11 Present overlay and its gameplay-only timing still require in-game validation.
+- The ActionScript parameter lists for the four meter methods are known, but their engine-side native argument types and order remain unverified.
 
 ## Requirements for the next user test
 
 Before requesting a test, prepare a package that:
 1. contains no HIDE/SHOW visibility probe;
 2. does not call `SETUP_HEALTH_ARMOUR(3)`;
-3. uses only method signatures confirmed from the target-build ActionScript supplied/exported by the user;
+3. uses only method names and ActionScript parameter lists confirmed from the target-build source; the native argument types and order must be independently verified from the engine-side caller before any meter method is invoked;
 4. preserves original health, armor, ability, air, satnav, aircraft and other minimap behavior;
-5. logs the requested movie handle, load state, runtime method-call acceptance and any relevant failure without claiming that acceptance proves visual identity;
+5. logs Present callback registration request and actual callback invocation separately; if Scaleform calls are later enabled, it also logs the requested movie handle, load state, method-call acceptance and failures without claiming that acceptance proves visual identity;
 6. has passing build and automated tests, with the corresponding GitHub Actions run fully green.
 
 The test instructions must state exactly what the user should observe and which log lines to send. Do not ask for a gameplay test while any workflow is pending or failing.

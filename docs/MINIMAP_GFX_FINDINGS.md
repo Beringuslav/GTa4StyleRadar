@@ -35,12 +35,25 @@ The class `com.rockstargames.gtav.minimap.MINIMAP` is the central Scaleform-side
 - Air values below 33 activate the red warning display; values at or above 33 stop/hide that warning.
 - At zero air, the script schedules a fade and calls `HIDE_AIR_BAR` after a 20-second delay.
 - `HIDE_AIR_BAR()` hides the air display, stops the warning, cancels the tween, restores alpha, and calls `rescaleAllBars()`.
-- `SET_ABILITY_BAR(...)` hides the air bar first if it is still visible, then updates the ability bar and its existing glow behavior.
+- `SET_ABILITY_BAR(newAbilityValue, wasAdded, capacity)` hides the air bar first if it is still visible, then updates the ability bar and its existing glow behavior.
 - In the single-player / ability-enabled path, `rescaleAllBars()` restores ability-bar visibility when the air bar is hidden.
 
 **Implication:** the original Scaleform controller already implements the contextual third indicator: special ability on land, air while the air display is active. GTa4StyleRadar should preserve this handoff and the game's existing timing/warning behavior rather than inventing a separate underwater toggle.
 
 **Still unknown:** this class does not reveal who calls `SET_AIR_BAR`, where its 0–100 value comes from, how the game decides when to show/hide air, or how raw underwater-breath time is converted to the Scaleform percentage. Do not infer a maximum breath duration or derive a percentage from a guessed constant.
+
+### ActionScript signatures are not native argument contracts
+
+The user-supplied `MINIMAP.as` declares these ActionScript method parameter lists:
+
+- `SET_PLAYER_HEALTH(newHealthValue, wasAdded, capacity, showDamage)` — four ActionScript parameters;
+- `SET_PLAYER_ARMOUR(newArmourValue, wasAdded, capacity)` — three;
+- `SET_ABILITY_BAR(newAbilityValue, wasAdded, capacity)` — three;
+- `SET_AIR_BAR(newAirValue)` — one.
+
+The same source contains an internal ActionScript call, `this.SET_PLAYER_ARMOUR(this.currentArmourValue);`, from inside `SET_AIR_BAR`. This is a call within the movie's own ActionScript class; it is not evidence of the engine-side native caller.
+
+No external native call sites or native parameter type/order evidence for these four methods has been supplied or verified. ActionScript parameter counts do not establish whether the native bridge uses INT, FLOAT, BOOL, or another type for each argument. The typed native-call adapter must not be used to invoke these meter methods until the engine-side argument sequence is independently established.
 
 ## Mask assignment visible in `MINIMAP.as`
 
