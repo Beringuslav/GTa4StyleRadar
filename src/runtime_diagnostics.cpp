@@ -243,10 +243,6 @@ namespace gt4sr::runtime
             log << "main_file_version=unavailable\r\n";
         }
 
-        // Only the user's confirmed Legacy + Script Hook V pair is allowed to
-        // run the non-visual Scaleform request probe. Other builds stay inert.
-        log << "compatibility_profile=unverified\r\n";
-
         FileVersion scriptHookVersion{};
         const ModuleProbeStatus scriptHookStatus =
             ProbeLoadedModuleFileVersion(L"ScriptHookV.dll", scriptHookVersion);
@@ -271,6 +267,20 @@ namespace gt4sr::runtime
             log << "scripthookv_module_probe=invalid_argument\r\n";
             break;
         }
+
+        // User-confirmed compatibility: SHV 1.0.1158.13 works on Legacy
+        // 1.0.3725.0 as well as 1.0.3889.0. Keep all other pairs inert.
+        const bool approvedPair =
+            gameVersionAvailable &&
+            scriptHookStatus == ModuleProbeStatus::VersionAvailable &&
+            IsApprovedScaleformProbePair(fileVersion, scriptHookVersion);
+        log << "compatibility_profile="
+            << (approvedPair
+                ? (HIWORD(fileVersion.dwFileVersionLS) == 3725
+                    ? "legacy_1.0.3725.0_shv_1.0.1158.13"
+                    : "legacy_1.0.3889.0_shv_1.0.1158.13")
+                : "unverified")
+            << "\r\n";
 
         const bool scaleformProbeApproved = approvedPair;
         SetScaleformProbeApproval(scaleformProbeApproved);
