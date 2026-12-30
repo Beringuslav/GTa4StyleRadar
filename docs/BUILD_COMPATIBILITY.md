@@ -31,7 +31,7 @@ The pure PE parser is unit-tested with valid AMD64 and x86 images, malformed sig
 
 The compatibility target is GTA V Legacy across its supported executable builds, not only the newest release. The test matrix must include older Legacy builds needed by Liberty City Preservation Project as well as newer builds.
 
-Do not use one timestamp, one image size or one signature as a universal compatibility rule. Maintain a build profile for each verified executable fingerprint, with its own independently validated signature set and state/ABI notes. Where a signature is shared by multiple builds, record the builds in which it was independently verified.
+Do not use one timestamp, one image size or one signature as a universal gameplay-hook compatibility rule. Maintain a build profile for each verified executable fingerprint, with its own independently validated signature set and state/ABI notes. Where a signature is shared by multiple builds, record the builds in which it was independently verified. These profiles govern future gameplay hooks only; they must not become a version allowlist that blocks ASI initialization or the read-only Script Hook V / Scaleform capability probe.
 
 For any future build profile, including an unrecognized build being evaluated for support:
 
@@ -41,7 +41,7 @@ For any future build profile, including an unrecognized build being evaluated fo
 - still require disassembly and function/state verification for that build;
 - skip hook installation if any required proof is missing or ambiguous.
 
-This is a future validation procedure, not current runtime behavior. Unknown builds currently receive read-only fingerprint logging only; no signature scan or hook installation occurs.
+This is a future validation procedure, not current runtime behavior. Executable version strings are never used as an allowlist. Unknown builds still receive runtime diagnostics and may attempt the Script Hook V / Scaleform capability probe when the required API is present. No signature scan or gameplay hook installation occurs until that hook's own build-specific evidence is complete.
 
 ## First reference executable and validation matrix
 
@@ -61,3 +61,6 @@ The PE identity reader and section scanner are groundwork for building and valid
 
 
 The user reports that their ASI mods work on GTA V Legacy **1.0.3889.0** (the build listed by the current Script Hook V v3889.0 / 1158.13 release). This is sufficient to add the build to the environment-validation matrix, but no PE fingerprint has been captured by this project and no GTa4StyleRadar Scaleform contract or runtime hook has been verified on it. Keep all three verification columns marked **No** until the project performs those checks.
+## Version-independent runtime probing
+
+There is no hardcoded allowlist of GTA V Legacy executable versions, Script Hook V versions, or version pairs. File versions are logged for diagnosis only. Every x64 Legacy / Script Hook V combination is eligible for a runtime attempt. The ASI checks whether `ScriptHookV.dll` is present, whether the required exports resolve, whether the registered callback enters, and whether the requested Scaleform handle loads. A missing or incompatible capability disables only the dependent probe and is logged as such; it does not reject the combination by version number. This policy permits attempts, not a guarantee that every release has a compatible API or HUD contract. Gameplay hooks remain separately gated by verified executable-specific signatures and state/ABI evidence.

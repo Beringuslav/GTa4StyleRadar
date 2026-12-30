@@ -19,7 +19,7 @@ namespace gt4sr::runtime
         constexpr std::uint64_t kIsRadarHidden = 0x157F93B036700462ULL;
         constexpr std::uint64_t kIsMinimapRendering = 0xAF754F20EB5CD51AULL;
         constexpr char kMinimapMovieName[] = "minimap";
-        constexpr unsigned kMaximumApprovalWaitFrames = 600;
+        constexpr unsigned kMaximumProbeEnableWaitFrames = 600;
         constexpr unsigned kMaximumLoadWaitFrames = 600;
 
         ScriptHookVApi g_api;
@@ -29,8 +29,8 @@ namespace gt4sr::runtime
         std::atomic<bool> g_registrationAttempted{ false };
         std::atomic<bool> g_scriptRegisterCallCompleted{ false };
         std::atomic<bool> g_scriptMainEntered{ false };
-        std::atomic<bool> g_approvalResolved{ false };
-        std::atomic<bool> g_approvedBuild{ false };
+        std::atomic<bool> g_probeEnableDecisionResolved{ false };
+        std::atomic<bool> g_probeEnabled{ false };
         std::atomic<bool> g_movieRequestCompleted{ false };
         std::atomic<int> g_movieHandle{ 0 };
         std::atomic<bool> g_movieLoaded{ false };
@@ -164,14 +164,14 @@ namespace gt4sr::runtime
                     "[GTa4StyleRadar] scripthookv_script_main=entered\r\n");
             }
 
-            bool approvalResolved = false;
+            bool probeEnableDecisionResolved = false;
             for (unsigned frame = 0;
-                 frame < kMaximumApprovalWaitFrames &&
+                 frame < kMaximumProbeEnableWaitFrames &&
                  g_running.load(std::memory_order_acquire);
                  ++frame)
             {
-                approvalResolved = g_approvalResolved.load(std::memory_order_acquire);
-                if (approvalResolved)
+                probeEnableDecisionResolved = g_probeEnableDecisionResolved.load(std::memory_order_acquire);
+                if (probeEnableDecisionResolved)
                 {
                     break;
                 }
@@ -183,12 +183,12 @@ namespace gt4sr::runtime
                 return;
             }
 
-            if (!approvalResolved ||
-                !g_approvedBuild.load(std::memory_order_acquire))
+            if (!probeEnableDecisionResolved ||
+                !g_probeEnabled.load(std::memory_order_acquire))
             {
                 AppendRuntimeLog(
                     g_owner,
-                    "[GTa4StyleRadar] minimap_scaleform_probe=disabled_unapproved_build; hud_unchanged=1\r\n");
+                    "[GTa4StyleRadar] minimap_scaleform_probe=runtime_probe_not_enabled; hud_unchanged=1\r\n");
                 return;
             }
 
@@ -315,10 +315,10 @@ namespace gt4sr::runtime
         g_api = {};
     }
 
-    void SetScaleformProbeApproval(bool approved) noexcept
+    void SetScaleformProbeEnabled(bool enabled) noexcept
     {
-        g_approvedBuild.store(approved, std::memory_order_release);
-        g_approvalResolved.store(true, std::memory_order_release);
+        g_probeEnabled.store(enabled, std::memory_order_release);
+        g_probeEnableDecisionResolved.store(true, std::memory_order_release);
     }
 
     ScaleformProbeStatus GetScaleformProbeStatus() noexcept
@@ -331,10 +331,10 @@ namespace gt4sr::runtime
             g_scriptRegisterCallCompleted.load(std::memory_order_acquire);
         status.scriptMainEntered =
             g_scriptMainEntered.load(std::memory_order_acquire);
-        status.approvalResolved =
-            g_approvalResolved.load(std::memory_order_acquire);
-        status.approvedBuild =
-            g_approvedBuild.load(std::memory_order_acquire);
+        status.probeEnableDecisionResolved =
+            g_probeEnableDecisionResolved.load(std::memory_order_acquire);
+        status.probeEnabled =
+            g_probeEnabled.load(std::memory_order_acquire);
         status.movieRequestCompleted =
             g_movieRequestCompleted.load(std::memory_order_acquire);
         status.movieHandle = g_movieHandle.load(std::memory_order_acquire);

@@ -184,7 +184,7 @@ namespace gt4sr::runtime
         HMODULE self = static_cast<HMODULE>(moduleParameter);
         if (self == nullptr)
         {
-            SetScaleformProbeApproval(false);
+            SetScaleformProbeEnabled(false);
             return 0;
         }
 
@@ -206,7 +206,7 @@ namespace gt4sr::runtime
         {
             log << "main_pe_identity=unavailable_or_not_x64\r\n";
             log << "runtime_hooks=disabled\r\n";
-            SetScaleformProbeApproval(false);
+            SetScaleformProbeEnabled(false);
             WriteLog(self, log.str());
             return 0;
         }
@@ -256,7 +256,7 @@ namespace gt4sr::runtime
 
         // The script callback performs live API and Scaleform checks. A version
         // string is not evidence of API compatibility and is not an approval gate.
-        SetScaleformProbeApproval(true);
+        SetScaleformProbeEnabled(true);
         log << "scaleform_probe_profile=runtime_api_validation\r\n";
         const ScaleformProbeStatus scaleformStatus = GetScaleformProbeStatus();
         log << "scripthookv_exports="

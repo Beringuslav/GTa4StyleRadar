@@ -2,10 +2,9 @@
 
 This package validates the runtime connection only. It does not implement or render the circular radar ring.
 
-## Supported runtime
+## Runtime eligibility
 
-- GTA V Legacy `1.0.3725.0` + Script Hook V `1.0.1158.13`;
-- GTA V Legacy `1.0.3889.0` + Script Hook V `1.0.1158.13`.
+The probe has no allowlist of GTA V or Script Hook V versions. Every x64 GTA V Legacy / Script Hook V version combination is eligible for an attempt. Version numbers are logged for diagnosis only. The probe proceeds only when `ScriptHookV.dll` is present and the required API exports resolve; missing or incompatible runtime capabilities are reported in the log rather than rejected by version number. This is permission to attempt the probe, not a guarantee that every combination exposes compatible behavior.
 
 Use Story Mode/offline only. Do not use this test in GTA Online.
 
