@@ -333,7 +333,7 @@ namespace
         }
 
         RingRenderPlan plan{};
-        const std::array<double, 3> meterValues{ 100.0, 50.0, 100.0 };
+        const std::array<double, 3> meterValues{ 100.0, 50.0, 0.0 };
         const std::array<double, 3> meterMaxima{ 100.0, 100.0, 100.0 };
         if (!Check(BuildRingRenderPlan(
             band, meterValues, meterMaxima, 1.5, plan),
@@ -567,6 +567,18 @@ namespace
             }
         }
 
+        RingRenderPlan maskedPlan{};
+        if (!Check(BuildRingRenderPlan(
+            band,
+            std::array<double, 3>{ 100.0, 50.0, 100.0 },
+            meterMaxima,
+            1.5,
+            maskedPlan),
+            "mask-specific plan includes a full right-hand ability segment"))
+        {
+            return false;
+        }
+
         D3D11RingRenderer maskedRenderer;
         if (!Check(maskedRenderer.Initialize(device, context, quadrantMask),
             "D3D11 ring renderer initializes the transparent quadrant mask") )
@@ -575,7 +587,7 @@ namespace
         }
 
         context->ClearRenderTargetView(target.Get(), clearColor);
-        if (!Check(maskedRenderer.Render(target.Get(), plan, style, settings),
+        if (!Check(maskedRenderer.Render(target.Get(), maskedPlan, style, settings),
             "D3D11 ring renderer applies the alpha mask to ring geometry"))
         {
             return false;
@@ -619,7 +631,7 @@ namespace
         staticSettings.enableWaveEffect = false;
         context->ClearRenderTargetView(target.Get(), clearColor);
         if (!Check(maskedRenderer.Render(
-            target.Get(), plan, style, staticSettings),
+            target.Get(), maskedPlan, style, staticSettings),
             "the same alpha mask is applied with static fill geometry"))
         {
             return false;

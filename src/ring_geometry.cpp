@@ -503,7 +503,7 @@ namespace gt4sr::radar
         switch (segment)
         {
         // 0 degrees is the top; positive angles run clockwise.
-        // Health right, armor bottom, special ability / oxygen left.
+        // Health left, armor bottom, special ability / oxygen right.
         case RingSegment::Health:
             return { 240.0, kDegreesPerSegment };
         case RingSegment::Armor:
