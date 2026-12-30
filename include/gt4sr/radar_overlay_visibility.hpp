@@ -11,6 +11,14 @@ namespace gt4sr::runtime
         return stateFresh && gameplayVisible && hasDiscArtwork;
     }
 
+    constexpr bool ShouldPublishGameplayOverlay(
+        bool paletteReady,
+        bool gameplayContext,
+        bool playerPedAvailable) noexcept
+    {
+        return paletteReady && gameplayContext && playerPedAvailable;
+    }
+
     constexpr std::uint64_t kMaximumOverlayStateAgeMs = 250;
 
     constexpr bool IsOverlayStateFresh(

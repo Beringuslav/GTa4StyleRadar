@@ -43,6 +43,15 @@ int main()
 {
     using namespace gt4sr::radar;
 
+    Check(gt4sr::runtime::ShouldPublishGameplayOverlay(true, true, true),
+        "overlay state is published only when palette, gameplay and player ped are available");
+    Check(!gt4sr::runtime::ShouldPublishGameplayOverlay(true, true, false),
+        "missing player ped suppresses the overlay during respawn or player teardown");
+    Check(!gt4sr::runtime::ShouldPublishGameplayOverlay(true, false, true),
+        "non-gameplay context suppresses the overlay even with a valid player ped");
+    Check(!gt4sr::runtime::ShouldPublishGameplayOverlay(false, true, true),
+        "missing HUD palette suppresses the overlay");
+
     Check(gt4sr::runtime::ShouldRenderMaskedOverlay(true, true, true),
         "masked ring renders when state, gameplay visibility and artwork are valid");
     Check(!gt4sr::runtime::ShouldRenderMaskedOverlay(true, true, false),

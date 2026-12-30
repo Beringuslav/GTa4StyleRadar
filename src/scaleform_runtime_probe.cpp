@@ -78,6 +78,7 @@ void RunRadarStateSampler() {
  double diveStartRemainingSeconds=0.0;
  std::uint64_t divePed=0;
  bool underwaterContextPrevious=false;
+ bool playerPedAvailable=false;
  int visibilityMovieHandle=0;
  bool visibilityContextKnown=false,lastAppliedUnderwater=false;
  while(g_running.load(std::memory_order_acquire)) {
@@ -105,23 +106,24 @@ void RunRadarStateSampler() {
    paletteLogged=true;
   }
   const bool gameplayContext=IsGameplayRadarContext();
-  const bool visible=paletteReady&&gameplayContext;
+  bool visible=false;
   if(now-lastMeterSample>=50) {
    const auto player=g_api.Invoke(kPlayerId,{});
    const auto ped=g_api.Invoke(kGetPlayerPed,{player});
+   playerPedAvailable=ped!=0;
    underwaterContext=false;
    if(ped!=0) {
-     if(visible) {
-     const double health=double(std::int32_t(g_api.Invoke(kHealth,{ped})));
-     const double maxHealth=double(std::int32_t(g_api.Invoke(kMaxHealth,{ped})));
-     const double armor=double(std::int32_t(g_api.Invoke(kArmor,{ped})));
-     const double maxArmor=double(std::int32_t(g_api.Invoke(kMaxArmor,{player})));
-     if(std::isfinite(health)&&std::isfinite(maxHealth)&&std::isfinite(armor)&&
-        std::isfinite(maxArmor)&&maxHealth>100.0) {
-      h=std::clamp((health-100.0)/(maxHealth-100.0),0.0,1.0);
-      a=maxArmor>0.0?std::clamp(armor/maxArmor,0.0,1.0):0.0;
-      healthColor=radar::SelectHealthMeterColor(h,green,red);
-     }
+     if(paletteReady&&gameplayContext) {
+      const double health=double(std::int32_t(g_api.Invoke(kHealth,{ped})));
+      const double maxHealth=double(std::int32_t(g_api.Invoke(kMaxHealth,{ped})));
+      const double armor=double(std::int32_t(g_api.Invoke(kArmor,{ped})));
+      const double maxArmor=double(std::int32_t(g_api.Invoke(kMaxArmor,{player})));
+      if(std::isfinite(health)&&std::isfinite(maxHealth)&&std::isfinite(armor)&&
+         std::isfinite(maxArmor)&&maxHealth>100.0) {
+       h=std::clamp((health-100.0)/(maxHealth-100.0),0.0,1.0);
+       a=maxArmor>0.0?std::clamp(armor/maxArmor,0.0,1.0):0.0;
+       healthColor=radar::SelectHealthMeterColor(h,green,red);
+      }
      }
     underwaterContext=g_api.Invoke(kIsPedSwimmingUnderWater,{ped})!=0;
     if(underwaterContext) {
@@ -146,10 +148,13 @@ void RunRadarStateSampler() {
     underwaterContextPrevious=false;
     diveStartRemainingSeconds=0.0;
     divePed=0;
+    h=0.0;
+    a=0.0;
     third=0.0;
    }
    lastMeterSample=now;
   }
+  visible=ShouldPublishGameplayOverlay(paletteReady,gameplayContext,playerPedAvailable);
   // Reassert the original selective visibility controls during gameplay.
   // Underwater, hide air first (it runs Rockstar's rescale/handoff logic), then
   // hide ability if that handoff restored it. On surfacing, hide air once and
