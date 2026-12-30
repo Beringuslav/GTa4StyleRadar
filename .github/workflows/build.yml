@@ -34,6 +34,27 @@ jobs:
       - name: Run Scaleform inspector tests
         run: python -m unittest discover -s tests -p "test_*.py" -v
 
+      - name: Prepare in-game Scaleform probe package
+        shell: pwsh
+        run: |
+          $packageDir = Join-Path $env:RUNNER_TEMP "GTa4StyleRadar-in-game-test"
+          New-Item -ItemType Directory -Path $packageDir -Force | Out-Null
+          Copy-Item "build/Release/GTa4StyleRadar.asi" $packageDir
+          $iniContent = @"
+          [ScaleformProbe]
+          EnableVisibilityTest=1
+          "@
+          $iniContent | Set-Content -Path (Join-Path $packageDir "GTa4StyleRadar.ini") -Encoding ascii
+          Copy-Item "docs/IN_GAME_PROBE_TEST.md" (Join-Path $packageDir "README.txt")
+          Compress-Archive -Path (Join-Path $packageDir "*") -DestinationPath "build/GTa4StyleRadar-in-game-test.zip" -Force
+
+      - name: Upload in-game test package
+        uses: actions/upload-artifact@v4
+        with:
+          name: GTa4StyleRadar-in-game-test
+          path: build/GTa4StyleRadar-in-game-test.zip
+          if-no-files-found: error
+
       - name: Upload ASI artifact
         uses: actions/upload-artifact@v4
         with:
