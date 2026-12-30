@@ -20,8 +20,8 @@ namespace gt4sr::runtime
         // the registration call returned, not that the callback has executed.
         bool scriptRegisterCallCompleted = false;
         bool scriptMainEntered = false;
-        bool approvalResolved = false;
-        bool approvedBuild = false;
+        bool probeEnableDecisionResolved = false;
+        bool probeEnabled = false;
         bool movieRequestCompleted = false;
         int movieHandle = 0;
         bool movieLoaded = false;
@@ -29,11 +29,11 @@ namespace gt4sr::runtime
     };
 
     // Registers a Script Hook V script thread. It waits for the runtime's
-    // approved build gate, then requests the original "minimap" Scaleform.
+    // runtime probe-enable decision, then requests the original "minimap" Scaleform.
     // By default it does not call movie methods, draw a movie, or change HUD visibility.
     // The opt-in INI visibility probe briefly calls original hide/restore methods.
     bool RegisterScaleformProbe(HMODULE owner) noexcept;
     void UnregisterScaleformProbe(HMODULE owner) noexcept;
-    void SetScaleformProbeApproval(bool approved) noexcept;
+    void SetScaleformProbeEnabled(bool enabled) noexcept;
     ScaleformProbeStatus GetScaleformProbeStatus() noexcept;
 }
