@@ -11,28 +11,28 @@ GTA V/
 
 The ASI resolves the texture relative to its own module path, never relative to the process working directory.
 
-## Image and ring appearance contract
+## Image and rendering contract
 
-- PNG with a transparent background; preserve the alpha channel when loading and rendering.
-- The transparent center must reveal the original live minimap. The purple field in the user's visual mock-up is a preview-only filler and must never be baked into the distributed PNG.
-- The ring is divided into three equal 120-degree status segments: health on the upper-right, armor across the lower half, and special ability on the upper-left.
-- The three segments meet at 12, 4, and 8 o'clock. Their separator centerlines are radial and span only the ring band; the renderer draws them in black, independently of meter fill.
-- The ring has separate inner and outer black contour lines. These are outlines of the ring band, not additional meter segments.
-- Meter fill colours must come from verified original GTA V HUD palette/value paths at runtime. The mock-up colours are visual candidates only; do not hard-code sampled RGB values or assume a palette index before target-build verification.
-- Segment fill, separator lines and ring contours are distinct visual layers. A partially depleted meter must not move or erase the separators or contours.
-- The texture is a high-resolution alpha mask for the ASI-owned ring geometry. Its alpha channel modulates the visibility of the ring fill, separators and contours in the D3D11 pixel shader; its RGB channels are not used as the ring colour. The same alpha mask is applied with wave fill enabled or disabled. It does not replace the original map mask textures and does not provide circular clipping of map tiles, blips or GPS.
-- The texture resolution may exceed Rockstar's original mask dimensions; no matching-resolution restriction is imposed.
+- `radardisc.png` is the actual artwork texture, not an alpha-only mask. Its RGB channels provide the visible disc appearance; the expected artwork is black. Its alpha channel defines the disc silhouette and is reused to mask the meter fill, wave, separators and contours.
+- The disc is drawn first as a slightly translucent black layer. The renderer preserves source RGB and applies an independent opacity multiplier (default alpha 180/255). A white shader tint preserves the texture's own RGB; it does not turn the artwork white.
+- The same texture is sampled again for ring layers. For meter fills, only its alpha is used as a mask; meter colors remain independent of the black background artwork.
+- Alpha masking is independent of `EnableWaveEffect`. Turning the wave off changes only the fill-edge geometry; it must not disable the texture mask or the disc.
+- The wave implementation adapts the authored `Bully-ish-HudUi` liquid-fill mechanic to the three annular GTA V segments: a two-component sinusoidal edge, time-based motion, phase offsets and amplitude constrained by the current fill. The D3D11 path uses 48 subdivisions across the band to retain the source's segmented wave character. It does not transplant RenderWare or Bully-specific game hooks.
+- The ring has three equal 120-degree status segments: health, armor and special ability. The three segments meet at 12, 4 and 8 o'clock. Separators and inner/outer contours are independent geometry layers.
+- The transparent center reveals the original live minimap. The purple field in the user's visual mock-up was preview-only and must never be baked into the distributed PNG.
+- `radardisc.png` does not replace Rockstar's `radarmasksm` or `radarmasklg`, and does not clip map tiles, blips or GPS. Those original game masks remain separate and untouched.
+- The decoder accepts bounded RGBA PNGs up to 16,384 pixels per axis and a 256 MiB decoded-image budget. 4K assets are supported. Non-square images are center-cropped to a square UV region instead of being stretched; square images use their full UV range. Actual allocation remains subject to the active D3D11 device.
 
 ## Failure behavior
 
-If the optional folder or PNG is missing, inaccessible, not a regular file, not a square PNG, or does not contain both fully transparent and visible pixels, report a clear diagnostic and use an opaque 1x1 fallback mask. The ring geometry can still render without texture masking. Do not crash the game and do not alter the original radar.
+If the optional folder or PNG is missing, inaccessible, not a regular file, not a PNG, outside the supported resource bounds, or lacks both transparent and visible alpha pixels, report a clear diagnostic and use the existing safe fallback behavior. Do not crash the game and do not alter the original radar.
 
-The runtime path resolver, WIC PNG decoder, RGBA8 alpha validation, D3D11 texture/SRV/sampler creation, and pixel-shader alpha sampling are implemented. WARP tests exercise transparent and opaque mask regions with both animated and static fill geometry. The final user-supplied radardisc.png bytes have not yet been provided for validation, and no in-game visual result is claimed.
+The ASI-relative path resolver, WIC RGBA decoder, alpha validation, D3D11 texture/SRV/sampler creation and shader sampling are implemented. The renderer has distinct texture-RGB disc and alpha-masked ring paths. WARP/in-game appearance still requires verification with the user's actual PNG and target game; no visual success is claimed.
 
 ## Original mask separation
 
-The user's confirmed original masks are radarmasksm.png and radarmasklg.png in update/update.rpf/x64/textures/graphics.ytd. They remain untouched. Do not edit graphics.ytd or substitute radardisc.png for either mask.
+The user's confirmed original masks are `radarmasksm` and `radarmasklg` in `update/update.rpf/x64/textures/graphics.ytd`. They remain untouched. Do not edit `graphics.ytd` or substitute `radardisc.png` for either mask.
 
 ## Asset status
 
-The reference image is a design reference, not the distributable asset. The final radardisc.png bytes have not yet been supplied or validated against the runtime loader. Do not create a placeholder or reconstruct the artwork from a screenshot. If a custom alpha mask is desired, the real PNG must be provided before its intended ring alignment, alpha shape, colour appearance and edge quality can be visually validated; the geometry-only fallback does not require that file.
+The final user-supplied `radardisc.png` bytes have not yet been validated. Do not create a placeholder or reconstruct artwork from a screenshot. The current renderer's alpha shape, black RGB appearance and edge quality must be visually checked against the real asset before claiming final correctness.

@@ -22,6 +22,7 @@ namespace gt4sr::radar
                 float2 position : POSITION;
                 float4 color : TEXCOORD0;
                 float2 uv : TEXCOORD1;
+                float sampleTextureColor : TEXCOORD2;
             };
 
             struct VertexOutput
@@ -29,6 +30,7 @@ namespace gt4sr::radar
                 float4 position : SV_POSITION;
                 float4 color : TEXCOORD0;
                 float2 uv : TEXCOORD1;
+                float sampleTextureColor : TEXCOORD2;
             };
 
             VertexOutput VSMain(VertexInput input)
@@ -37,6 +39,7 @@ namespace gt4sr::radar
                 output.position = float4(input.position, 0.0f, 1.0f);
                 output.color = input.color;
                 output.uv = input.uv;
+                output.sampleTextureColor = input.sampleTextureColor;
                 return output;
             }
         )";
@@ -47,6 +50,7 @@ namespace gt4sr::radar
                 float4 position : SV_POSITION;
                 float4 color : TEXCOORD0;
                 float2 uv : TEXCOORD1;
+                float sampleTextureColor : TEXCOORD2;
             };
 
             Texture2D alphaMaskTexture : register(t0);
@@ -54,11 +58,14 @@ namespace gt4sr::radar
 
             float4 PSMain(PixelInput input) : SV_TARGET
             {
-                float maskAlpha = alphaMaskTexture.Sample(
-                    alphaMaskSampler, input.uv).a;
-                return float4(
-                    input.color.rgb,
-                    input.color.a * maskAlpha);
+                float4 texel = alphaMaskTexture.Sample(
+                    alphaMaskSampler, input.uv);
+                if (input.sampleTextureColor > 0.5f)
+                {
+                    return float4(texel.rgb * input.color.rgb,
+                        texel.a * input.color.a);
+                }
+                return float4(input.color.rgb, input.color.a * texel.a);
             }
         )";
 
@@ -135,7 +142,7 @@ namespace gt4sr::radar
     {
         Reset();
         if (device == nullptr || context == nullptr ||
-            !alphaMask.IsSquare() ||
+            !alphaMask.IsValid() ||
             !contextStateGuard_.Initialize(device, context))
         {
             Reset();
@@ -144,6 +151,8 @@ namespace gt4sr::radar
 
         device_ = device;
         context_ = context;
+        alphaMaskWidth_ = alphaMask.width;
+        alphaMaskHeight_ = alphaMask.height;
 
         D3D11_TEXTURE2D_DESC maskTextureDesc{};
         maskTextureDesc.Width = alphaMask.width;
@@ -220,6 +229,9 @@ namespace gt4sr::radar
                 D3D11_INPUT_PER_VERTEX_DATA, 0 },
             { "TEXCOORD", 1, DXGI_FORMAT_R32G32_FLOAT, 0,
                 static_cast<UINT>(offsetof(Vertex, u)),
+                D3D11_INPUT_PER_VERTEX_DATA, 0 },
+            { "TEXCOORD", 2, DXGI_FORMAT_R32_FLOAT, 0,
+                static_cast<UINT>(offsetof(Vertex, sampleTextureColor)),
                 D3D11_INPUT_PER_VERTEX_DATA, 0 }
         };
         const bool shadersCreated =
@@ -237,7 +249,7 @@ namespace gt4sr::radar
                 pixelShader_.GetAddressOf())) &&
             SUCCEEDED(device_->CreateInputLayout(
                 inputElements,
-                3,
+                4,
                 vertexBytecode->GetBufferPointer(),
                 vertexBytecode->GetBufferSize(),
                 inputLayout_.GetAddressOf()));
@@ -254,9 +266,10 @@ namespace gt4sr::radar
             return false;
         }
 
-        static_assert(sizeof(Vertex) == sizeof(float) * 8);
+        static_assert(sizeof(Vertex) == sizeof(float) * 9);
         static_assert(offsetof(Vertex, r) == sizeof(float) * 2);
         static_assert(offsetof(Vertex, u) == sizeof(float) * 6);
+        static_assert(offsetof(Vertex, sampleTextureColor) == sizeof(float) * 8);
 
         D3D11_BUFFER_DESC bufferDesc{};
         bufferDesc.ByteWidth = static_cast<UINT>(
@@ -321,7 +334,8 @@ namespace gt4sr::radar
         const RingVertex& point,
         const Rgba8& color,
         const D3D11_VIEWPORT& viewport,
-        const D3D11RingRenderSettings& settings)
+        const D3D11RingRenderSettings& settings,
+        bool sampleTextureColor)
     {
         if (vertices_.size() >= kMaximumVertexCount)
         {
@@ -344,8 +358,8 @@ namespace gt4sr::radar
             return false;
         }
 
-        const double u = 0.5 + point.x / (2.0 * maskUvRadius_);
-        const double v = 0.5 + point.y / (2.0 * maskUvRadius_);
+        const double u = 0.5 + point.x / (2.0 * maskUvRadius_) * maskUvScaleU_;
+        const double v = 0.5 + point.y / (2.0 * maskUvRadius_) * maskUvScaleV_;
         if (!std::isfinite(u) || !std::isfinite(v))
         {
             return false;
@@ -359,7 +373,8 @@ namespace gt4sr::radar
             static_cast<float>(color.b) / 255.0f,
             static_cast<float>(color.a) / 255.0f,
             static_cast<float>(u),
-            static_cast<float>(v)
+            static_cast<float>(v),
+            sampleTextureColor ? 1.0f : 0.0f
         });
         return true;
     }
@@ -496,7 +511,32 @@ namespace gt4sr::radar
             return false;
         }
 
+        if (alphaMaskWidth_ == 0 || alphaMaskHeight_ == 0)
+        {
+            return false;
+        }
+        maskUvScaleU_ = std::min(1.0,
+            static_cast<double>(alphaMaskWidth_) / alphaMaskHeight_);
+        maskUvScaleV_ = std::min(1.0,
+            static_cast<double>(alphaMaskHeight_) / alphaMaskWidth_);
+
         vertices_.clear();
+        const RingVertex discQuad[] = {
+            { -maskUvRadius_, -maskUvRadius_ },
+            { -maskUvRadius_,  maskUvRadius_ },
+            {  maskUvRadius_,  maskUvRadius_ },
+            { -maskUvRadius_, -maskUvRadius_ },
+            {  maskUvRadius_,  maskUvRadius_ },
+            {  maskUvRadius_, -maskUvRadius_ }
+        };
+        for (const RingVertex& point : discQuad)
+        {
+            if (!AppendVertex(point, style.discTint, viewport, settings, true))
+            {
+                return false;
+            }
+        }
+
         std::vector<RingVertex> mesh;
 
         constexpr std::array<RingSegment, 3> segments{
@@ -621,6 +661,8 @@ namespace gt4sr::radar
         context_.Reset();
         device_.Reset();
         maskUvRadius_ = 0.0;
+        maskUvScaleU_ = maskUvScaleV_ = 1.0;
+        alphaMaskWidth_ = alphaMaskHeight_ = 0;
         initialized_ = false;
     }
 }

@@ -102,7 +102,7 @@ namespace gt4sr::assets
             UINT height = 0;
             if (FAILED(frame->GetSize(&width, &height)) ||
                 width == 0 || height == 0 ||
-                width != height || width > 4096 || height > 4096)
+                width > 16384 || height > 16384)
             {
                 return false;
             }
@@ -110,7 +110,7 @@ namespace gt4sr::assets
             const std::uint64_t byteCount =
                 static_cast<std::uint64_t>(width) * height * 4ull;
             if (byteCount == 0 ||
-                byteCount > 64ull * 1024ull * 1024ull ||
+                byteCount > 256ull * 1024ull * 1024ull ||
                 byteCount > (std::numeric_limits<UINT>::max)())
             {
                 return false;

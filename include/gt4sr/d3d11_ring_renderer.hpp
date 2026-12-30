@@ -17,6 +17,7 @@ namespace gt4sr::radar
 {
     struct D3D11RingRenderStyle
     {
+        Rgba8 discTint{ 255, 255, 255, 180 };
         std::array<Rgba8, 3> meterColors{};
         Rgba8 outlineColor{};
     };
@@ -66,6 +67,7 @@ namespace gt4sr::radar
             float a;
             float u;
             float v;
+            float sampleTextureColor;
         };
 
         bool AppendMesh(
@@ -82,7 +84,8 @@ namespace gt4sr::radar
             const RingVertex& point,
             const Rgba8& color,
             const D3D11_VIEWPORT& viewport,
-            const D3D11RingRenderSettings& settings);
+            const D3D11RingRenderSettings& settings,
+            bool sampleTextureColor = false);
 
         Microsoft::WRL::ComPtr<ID3D11Device> device_;
         Microsoft::WRL::ComPtr<ID3D11DeviceContext> context_;
@@ -99,6 +102,10 @@ namespace gt4sr::radar
         D3D11ContextStateGuard contextStateGuard_;
         std::vector<Vertex> vertices_;
         double maskUvRadius_ = 0.0;
+        double maskUvScaleU_ = 1.0;
+        double maskUvScaleV_ = 1.0;
+        std::uint32_t alphaMaskWidth_ = 0;
+        std::uint32_t alphaMaskHeight_ = 0;
         bool initialized_ = false;
     };
 }

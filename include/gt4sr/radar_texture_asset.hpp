@@ -15,20 +15,15 @@ namespace gt4sr::assets
 
         bool IsValid() const noexcept
         {
-            if (width == 0 || height == 0 || width > 4096 || height > 4096)
+            if (width == 0 || height == 0 || width > 16384 || height > 16384)
             {
                 return false;
             }
 
             const std::uint64_t pixelCount =
                 static_cast<std::uint64_t>(width) * height;
-            return pixelCount <= (64ull * 1024ull * 1024ull) / 4ull &&
+            return pixelCount <= (256ull * 1024ull * 1024ull) / 4ull &&
                 pixels.size() == static_cast<std::size_t>(pixelCount * 4ull);
-        }
-
-        bool IsSquare() const noexcept
-        {
-            return IsValid() && width == height;
         }
 
         bool HasUsableAlphaMask() const noexcept
@@ -55,8 +50,7 @@ namespace gt4sr::assets
     };
 
     // Decodes a PNG into straight-alpha RGBA8 pixels using Windows Imaging
-    // Component. Only bounded, square images with both transparent and visible
-    // pixels are accepted as radar alpha masks.
+    // Component. Bounded RGBA images with both transparent and visible pixels are accepted.
     bool LoadPngRgba8(
         const std::wstring& path,
         Rgba8Image& image) noexcept;

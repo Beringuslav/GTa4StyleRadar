@@ -25,8 +25,8 @@ int main()
         return 1;
     }
 
-    if (!Check(image.IsSquare() && image.width == 4 && image.height == 4,
-        "decoded alpha mask has the expected bounded square dimensions") ||
+    if (!Check(image.IsValid() && image.width == 4 && image.height == 4,
+        "decoded image has the expected dimensions") ||
         !Check(image.HasUsableAlphaMask(),
             "decoded PNG retains both transparent and visible alpha pixels"))
     {
@@ -43,6 +43,26 @@ int main()
             "WIC preserves opaque pixels in the top-left quadrant") ||
         !Check(alphaAt(3, 3) == 255,
             "WIC preserves opaque pixels in the bottom-right quadrant"))
+    {
+        return 1;
+    }
+
+    gt4sr::assets::Rgba8Image nonSquare;
+    nonSquare.width = 8;
+    nonSquare.height = 4;
+    nonSquare.pixels.resize(8u * 4u * 4u, 0x7f);
+    if (!Check(nonSquare.IsValid(),
+        "non-square source images are accepted") )
+    {
+        return 1;
+    }
+
+    gt4sr::assets::Rgba8Image fourK;
+    fourK.width = 4096;
+    fourK.height = 4096;
+    fourK.pixels.resize(4096ull * 4096ull * 4ull, 0);
+    if (!Check(fourK.IsValid(),
+        "4K square texture dimensions are supported"))
     {
         return 1;
     }

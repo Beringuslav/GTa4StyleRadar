@@ -40,7 +40,7 @@ void OnPresent(void* opaque) noexcept{
  if(!renderer.IsInitialized()){
   if(initAttempted)return;
   std::lock_guard<std::mutex> lock(maskImageMutex);
-  if(!maskImage.IsSquare())return;
+  if(!maskImage.IsValid()||!maskImage.HasUsableAlphaMask())return;
   initAttempted=true;
   if(!renderer.Initialize(device.Get(),context.Get(),maskImage))return;
  }
@@ -65,10 +65,11 @@ void OnPresent(void* opaque) noexcept{
  radar::D3D11RingRenderStyle style{};
  style.meterColors={Unpack(healthColor.load()),Unpack(armorColor.load()),Unpack(abilityColor.load())};
  style.outlineColor=Unpack(outlineColor.load());
+ style.discTint={255,255,255,180};
  radar::D3D11RingRenderSettings settings{};settings.centerX=cx;settings.centerY=cy;
  settings.pixelsPerUnit=radius;settings.elapsedSeconds=double(GetTickCount64())/1000.0;
  settings.enableWaveEffect=waveEffectEnabled.load(std::memory_order_acquire);
- settings.subdivisionsAcrossBand=24;settings.subdivisionsPerFullCircle=256;
+ settings.subdivisionsAcrossBand=48;settings.subdivisionsPerFullCircle=256;
  renderer.Render(target.Get(),plan,style,settings);
 }
 }
