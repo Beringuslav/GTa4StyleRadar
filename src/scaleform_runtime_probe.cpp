@@ -167,6 +167,7 @@ void RunRadarStateSampler() {
       visibilityMovieHandle=g_minimapScaleformHandle;
       visibilityContextKnown=false;
       lastAppliedUnderwater=false;
+      visibilityLogged=false;
      }
      bool thirdVisibilityQueued=false;
      if(!visibilityContextKnown) {
@@ -190,8 +191,8 @@ void RunRadarStateSampler() {
      if((thirdVisibilityQueued||healthArmorQueued)&&!visibilityLogged) {
       char visibilityLine[384]{};
       std::snprintf(visibilityLine,sizeof(visibilityLine),
-       "[GTa4StyleRadar] original_minimap_meters=visibility_requests health_armour_setter_queued=%u third_visibility_queued=%u underwater=%u land_ability_clip=preserved_for_read_only_sampling active_movie_visual_effect=unverified\r\n",
-       healthArmorQueued?1U:0U,thirdVisibilityQueued?1U:0U,underwaterContext?1U:0U);
+       "[GTa4StyleRadar] original_minimap_meters=visibility_requests scaleform_handle=%d handle_origin=REQUEST_SCALEFORM_MOVIE handle_loaded=1 health_armour_setter_queued=%u third_visibility_queued=%u underwater=%u land_ability_clip=preserved_for_read_only_sampling active_game_movie_identity=unverified active_movie_visual_effect=unverified\r\n",
+       g_minimapScaleformHandle,healthArmorQueued?1U:0U,thirdVisibilityQueued?1U:0U,underwaterContext?1U:0U);
       AppendRuntimeLog(g_owner,visibilityLine);
       visibilityLogged=true;
      }
