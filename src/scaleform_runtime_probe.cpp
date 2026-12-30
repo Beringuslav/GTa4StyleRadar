@@ -95,7 +95,7 @@ void RunRadarStateSampler() {
   if(paletteReady&&!paletteLogged) {
    char paletteLine[512]{};
    std::snprintf(paletteLine,sizeof(paletteLine),
-    "[GTa4StyleRadar] hud_palette=GET_HUD_COLOUR health_green=%u,%u,%u,%u armor_blue=%u,%u,%u,%u air_light_blue=%u,%u,%u,%u ability_yellow=%u,%u,%u,%u low_air_red=%u,%u,%u,%u\\r\\n",
+    "[GTa4StyleRadar] hud_palette=GET_HUD_COLOUR health_green=%u,%u,%u,%u armor_blue=%u,%u,%u,%u air_light_blue=%u,%u,%u,%u ability_yellow=%u,%u,%u,%u low_air_red=%u,%u,%u,%u\r\n",
     unsigned(green.r),unsigned(green.g),unsigned(green.b),unsigned(green.a),
     unsigned(blue.r),unsigned(blue.g),unsigned(blue.b),unsigned(blue.a),
     unsigned(lightBlue.r),unsigned(lightBlue.g),unsigned(lightBlue.b),unsigned(lightBlue.a),
@@ -183,7 +183,7 @@ void RunRadarStateSampler() {
      if((thirdVisibilityQueued||healthArmorQueued)&&!visibilityLogged) {
       char visibilityLine[384]{};
       std::snprintf(visibilityLine,sizeof(visibilityLine),
-       "[GTa4StyleRadar] original_minimap_meters=visibility_requests health_armour_setter_queued=%u third_visibility_queued=%u underwater=%u land_ability_clip=preserved_for_read_only_sampling active_movie_visual_effect=unverified\\r\\n",
+       "[GTa4StyleRadar] original_minimap_meters=visibility_requests health_armour_setter_queued=%u third_visibility_queued=%u underwater=%u land_ability_clip=preserved_for_read_only_sampling active_movie_visual_effect=unverified\r\n",
        healthArmorQueued?1U:0U,thirdVisibilityQueued?1U:0U,underwaterContext?1U:0U);
       AppendRuntimeLog(g_owner,visibilityLine);
       visibilityLogged=true;
