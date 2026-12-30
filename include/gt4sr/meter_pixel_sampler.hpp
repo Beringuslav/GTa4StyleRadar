@@ -43,6 +43,8 @@ namespace gt4sr::radar
         std::size_t maximumFillWidth;
         std::size_t minimumMatchingPixelsPerColumn;
         std::uint8_t channelTolerance;
+        // Reject isolated palette-coloured pixels that cannot represent a bar.
+        std::size_t minimumContiguousColumns = 1;
     };
 
     struct MeterPixelSample

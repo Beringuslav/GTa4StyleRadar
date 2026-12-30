@@ -121,6 +121,8 @@ namespace gt4sr::radar
             config.maximumFillWidth == 0 ||
             config.maximumFillWidth > config.region.width ||
             config.minimumMatchingPixelsPerColumn == 0 ||
+            config.minimumContiguousColumns == 0 ||
+            config.minimumContiguousColumns > config.region.width ||
             config.minimumMatchingPixelsPerColumn > config.region.height ||
             config.region.x > image.width ||
             config.region.y > image.height ||
@@ -204,6 +206,14 @@ namespace gt4sr::radar
         }
 
         FinalizeRun(currentRun, bestRun);
+
+        // A single matching column is common in map labels, blip edges and
+        // anti-aliased HUD details. It is not enough evidence for a horizontal
+        // meter fill, even when its pixels span several rows.
+        if (bestRun.length < config.minimumContiguousColumns)
+        {
+            bestRun = {};
+        }
 
         sample.valid = true;
         sample.filledColumns = std::min(

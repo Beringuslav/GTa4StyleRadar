@@ -174,6 +174,55 @@ int main()
           sample.fillStartColumn == 5,
         "the longest contiguous run is selected independent of its position");
 
+    // Runtime sampling requires at least two adjacent columns. A single
+    // vertical stripe in the map must not be interpreted as a meter.
+    const MeterPixelSampleConfig runtimeLikeConfig{
+        PixelRect{ 0, 0, width, height },
+        10,
+        2,
+        4,
+        2
+    };
+    for (std::size_t y = 0; y < height; ++y)
+    {
+        for (std::size_t x = 0; x < width; ++x)
+        {
+            SetPixel(pixels, width, x, y, background);
+        }
+    }
+    for (std::size_t y = 1; y <= 3; ++y)
+    {
+        SetPixel(pixels, width, 4, y, green);
+    }
+    Check(SampleHorizontalMeter(
+        image, runtimeLikeConfig, candidates, 2, sample),
+        "isolated vertical colour stripe is processed");
+    Check(sample.valid && sample.rawRunWidth == 0 &&
+          NearlyEqual(sample.normalizedValue, 0.0) &&
+          NearlyEqual(sample.confidence, 0.0),
+        "single-column map detail is rejected as a meter fill");
+
+    for (std::size_t y = 0; y < height; ++y)
+    {
+        for (std::size_t x = 0; x < width; ++x)
+        {
+            SetPixel(pixels, width, x, y, background);
+        }
+    }
+    for (std::size_t y = 1; y <= 3; ++y)
+    {
+        for (std::size_t x = 4; x <= 5; ++x)
+        {
+            SetPixel(pixels, width, x, y, green);
+        }
+    }
+    Check(SampleHorizontalMeter(
+        image, runtimeLikeConfig, candidates, 2, sample),
+        "two-column horizontal fill is processed");
+    Check(sample.rawRunWidth == 2 &&
+          NearlyEqual(sample.normalizedValue, 0.2),
+        "minimum-width horizontal fill remains measurable");
+
     // Right-anchored and center-anchored Flash fills are supported without
     // assuming the symbol's registration point.
     for (std::size_t y = 0; y < height; ++y)

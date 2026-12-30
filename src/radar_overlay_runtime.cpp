@@ -125,7 +125,7 @@ bool UpdateThirdMeterSample(
    1,cropSize);
   const std::size_t minimumMatches=std::max<std::size_t>(2,(cropSize*2)/142);
   const radar::MeterPixelSampleConfig config{
-   {0,0,cropSize,cropSize},maximumFillWidth,minimumMatches,20};
+   {0,0,cropSize,cropSize},maximumFillWidth,minimumMatches,20,2};
   radar::MeterPixelSample sample{};
   if(radar::SampleHorizontalMeter(image,config,&candidate,1,sample)) {
    if(sample.matchedPixelCount==0) {
