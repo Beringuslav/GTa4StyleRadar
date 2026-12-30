@@ -512,7 +512,7 @@ namespace
             return false;
         }
         const std::uint8_t* opaqueMeterPixel =
-            translucentPixels.data() + 64 * translucentResult.rowPitchBytes + 48 * 4;
+            translucentPixels.data() + 64 * translucentResult.rowPitchBytes + 80 * 4;
         if (!Check(opaqueMeterPixel[0] > 200 && opaqueMeterPixel[1] < 80 &&
             opaqueMeterPixel[2] < 80 && opaqueMeterPixel[3] > 240,
             "translucent disc artwork does not fade the health fill"))
