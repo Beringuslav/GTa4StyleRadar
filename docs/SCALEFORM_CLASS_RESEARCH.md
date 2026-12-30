@@ -194,3 +194,22 @@ References:
 - GTA V graphics native list: https://lsmp.gg/docs/natives/graphics
 - FiveM comparative description only: https://fam-tools.com/guides/fivem-minimap-scaleform-health-armour
 - Cfx-only `CALL_MINIMAP_SCALEFORM_FUNCTION`: https://github.com/citizenfx/fivem/blob/master/ext/native-decls/CallMinimapScaleformFunction.md
+
+
+## Typed Scaleform parameter dispatch
+
+The native-call adapter supports ordered Boolean, Integer, and Float parameters using the public GTA V graphics native catalogue:
+
+- `SCALEFORM_MOVIE_METHOD_ADD_PARAM_BOOL` — `0xC58424BA936EB458`;
+- `SCALEFORM_MOVIE_METHOD_ADD_PARAM_INT` — `0xC3D0841A0CC546A6`;
+- `SCALEFORM_MOVIE_METHOD_ADD_PARAM_FLOAT` — `0xD69736AAE04DB51A`.
+
+The adapter validates the full argument list before beginning a Scaleform method, preserves the 32-bit IEEE-754 representation for floats and the 32-bit representation for signed integers, then emits the matching parameter native in order and ends the method. Unit tests cover no-argument, Boolean, mixed-type, rejected-BEGIN, invalid-handle, null-name, and invalid-parameter cases.
+
+This is a source-level call-building capability only. The runtime does not currently use this adapter to update the HUD meters. A successful BEGIN result does not establish that the handle identifies the active game-owned gameplay HUD movie, nor that the target movie implements a given method signature. Runtime integration remains disabled until those conditions are independently verified.
+
+References:
+- https://lsmp.gg/docs/natives/graphics/scaleform-movie-method-add-param-bool
+- https://lsmp.gg/docs/natives/graphics/scaleform-movie-method-add-param-int
+- https://lsmp.gg/docs/natives/graphics/scaleform-movie-method-add-param-float
+- https://lsmp.gg/docs/natives/graphics

@@ -1,6 +1,6 @@
 #include "gt4sr/scaleform_native_calls.hpp"
 
-#include <cstdint>
+#include <cstring>
 
 namespace gt4sr::runtime
 {
@@ -8,7 +8,58 @@ namespace gt4sr::runtime
     {
         constexpr std::uint64_t kBeginScaleformMovieMethod = 0xF6E48914C7A8694EULL;
         constexpr std::uint64_t kScaleformMovieMethodAddParamBool = 0xC58424BA936EB458ULL;
+        constexpr std::uint64_t kScaleformMovieMethodAddParamFloat = 0xD69736AAE04DB51AULL;
+        constexpr std::uint64_t kScaleformMovieMethodAddParamInt = 0xC3D0841A0CC546A6ULL;
         constexpr std::uint64_t kEndScaleformMovieMethod = 0xC6796A8FFA375E53ULL;
+
+        bool IsSupported(ScaleformParameterType type) noexcept
+        {
+            switch (type)
+            {
+            case ScaleformParameterType::Boolean:
+            case ScaleformParameterType::Integer:
+            case ScaleformParameterType::Float:
+                return true;
+            default:
+                return false;
+            }
+        }
+
+        std::uint64_t GetParameterNative(ScaleformParameterType type) noexcept
+        {
+            switch (type)
+            {
+            case ScaleformParameterType::Boolean:
+                return kScaleformMovieMethodAddParamBool;
+            case ScaleformParameterType::Integer:
+                return kScaleformMovieMethodAddParamInt;
+            case ScaleformParameterType::Float:
+                return kScaleformMovieMethodAddParamFloat;
+            default:
+                return 0;
+            }
+        }
+    }
+
+    ScaleformParameter ScaleformParameter::Boolean(bool value) noexcept
+    {
+        return { ScaleformParameterType::Boolean, value ? 1ULL : 0ULL };
+    }
+
+    ScaleformParameter ScaleformParameter::Integer(std::int32_t value) noexcept
+    {
+        return {
+            ScaleformParameterType::Integer,
+            static_cast<std::uint32_t>(value)
+        };
+    }
+
+    ScaleformParameter ScaleformParameter::Float(float value) noexcept
+    {
+        std::uint32_t bits = 0;
+        static_assert(sizeof(bits) == sizeof(value));
+        std::memcpy(&bits, &value, sizeof(bits));
+        return { ScaleformParameterType::Float, bits };
     }
 
     bool ScaleformNativeCalls::Begin(
@@ -31,13 +82,29 @@ namespace gt4sr::runtime
             }) != 0;
     }
 
-    bool ScaleformNativeCalls::CallNoArgs(
+    bool ScaleformNativeCalls::Call(
         int scaleformHandle,
-        const char* methodName) const noexcept
+        const char* methodName,
+        std::initializer_list<ScaleformParameter> parameters) const noexcept
     {
+        // Validate the entire argument list before BEGIN so malformed input
+        // cannot leave an unfinished Scaleform method on the native stack.
+        for (const ScaleformParameter& parameter : parameters)
+        {
+            if (!IsSupported(parameter.type))
+            {
+                return false;
+            }
+        }
+
         if (!Begin(scaleformHandle, methodName))
         {
             return false;
+        }
+
+        for (const ScaleformParameter& parameter : parameters)
+        {
+            api_.Invoke(GetParameterNative(parameter.type), { parameter.bits });
         }
 
         // END_SCALEFORM_MOVIE_METHOD returns void.
@@ -45,20 +112,21 @@ namespace gt4sr::runtime
         return true;
     }
 
+    bool ScaleformNativeCalls::CallNoArgs(
+        int scaleformHandle,
+        const char* methodName) const noexcept
+    {
+        return Call(scaleformHandle, methodName, {});
+    }
+
     bool ScaleformNativeCalls::CallBool(
         int scaleformHandle,
         const char* methodName,
         bool value) const noexcept
     {
-        if (!Begin(scaleformHandle, methodName))
-        {
-            return false;
-        }
-
-        api_.Invoke(
-            kScaleformMovieMethodAddParamBool,
-            { static_cast<std::uint64_t>(value ? 1 : 0) });
-        api_.Invoke(kEndScaleformMovieMethod, {});
-        return true;
+        return Call(
+            scaleformHandle,
+            methodName,
+            { ScaleformParameter::Boolean(value) });
     }
 }

@@ -1,8 +1,8 @@
 #include "gt4sr/scaleform_native_calls.hpp"
 
 #include <cstdint>
+#include <cstring>
 #include <iostream>
-#include <string>
 #include <vector>
 
 namespace
@@ -58,17 +58,26 @@ namespace
         api.nativeCall = &MockNativeCall;
         return api;
     }
+
+    std::uint32_t FloatBits(float value)
+    {
+        std::uint32_t bits = 0;
+        std::memcpy(&bits, &value, sizeof(bits));
+        return bits;
+    }
 }
 
 int main()
 {
-    using gt4sr::runtime::ScaleformNativeCalls;
+    using namespace gt4sr::runtime;
 
     auto api = MakeApi();
     ScaleformNativeCalls calls(api);
     constexpr int handle = 37;
     constexpr std::uint64_t beginHash = 0xF6E48914C7A8694EULL;
     constexpr std::uint64_t addBoolHash = 0xC58424BA936EB458ULL;
+    constexpr std::uint64_t addFloatHash = 0xD69736AAE04DB51AULL;
+    constexpr std::uint64_t addIntHash = 0xC3D0841A0CC546A6ULL;
     constexpr std::uint64_t endHash = 0xC6796A8FFA375E53ULL;
 
     g_calls.clear();
@@ -104,6 +113,27 @@ int main()
         "boolean call ends the Scaleform method");
 
     g_calls.clear();
+    const char* meterMethod = "SET_PLAYER_HEALTH";
+    Check(calls.Call(handle, meterMethod, {
+        ScaleformParameter::Float(72.5f),
+        ScaleformParameter::Boolean(true),
+        ScaleformParameter::Integer(-100)
+    }), "mixed typed parameters are accepted");
+    Check(g_calls.size() == 5,
+        "mixed call emits begin, three parameters, and end");
+    Check(g_calls.size() >= 5 && g_calls[1].hash == addFloatHash &&
+        g_calls[1].arguments[0] == FloatBits(72.5f),
+        "float parameter preserves its IEEE-754 bits");
+    Check(g_calls.size() >= 5 && g_calls[2].hash == addBoolHash &&
+        g_calls[2].arguments[0] == 1,
+        "boolean parameter is dispatched in order");
+    Check(g_calls.size() >= 5 && g_calls[3].hash == addIntHash &&
+        g_calls[3].arguments[0] == 0xFFFFFF9CULL,
+        "negative integer preserves its 32-bit representation");
+    Check(g_calls.size() >= 5 && g_calls[4].hash == endHash,
+        "mixed call ends the Scaleform method");
+
+    g_calls.clear();
     g_beginResult = 0;
     Check(!calls.CallBool(handle, abilityMethod, true),
         "method call fails when BEGIN rejects the method");
@@ -115,6 +145,15 @@ int main()
     Check(g_calls.empty(), "invalid handle does not invoke a native");
     Check(!calls.CallNoArgs(handle, nullptr), "null method name is rejected");
     Check(g_calls.empty(), "null method name does not invoke a native");
+
+    g_calls.clear();
+    const ScaleformParameter invalid{
+        static_cast<ScaleformParameterType>(0xFF), 0
+    };
+    Check(!calls.Call(handle, meterMethod, { invalid }),
+        "unknown parameter type is rejected");
+    Check(g_calls.empty(),
+        "invalid parameter list is rejected before BEGIN");
 
     if (g_failures != 0)
     {

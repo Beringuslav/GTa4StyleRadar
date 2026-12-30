@@ -2,8 +2,28 @@
 
 #include "gt4sr/scripthookv_api.hpp"
 
+#include <cstdint>
+#include <initializer_list>
+
 namespace gt4sr::runtime
 {
+    enum class ScaleformParameterType : std::uint8_t
+    {
+        Boolean,
+        Integer,
+        Float
+    };
+
+    struct ScaleformParameter
+    {
+        ScaleformParameterType type = ScaleformParameterType::Integer;
+        std::uint64_t bits = 0;
+
+        static ScaleformParameter Boolean(bool value) noexcept;
+        static ScaleformParameter Integer(std::int32_t value) noexcept;
+        static ScaleformParameter Float(float value) noexcept;
+    };
+
     class ScaleformNativeCalls
     {
     public:
@@ -12,8 +32,12 @@ namespace gt4sr::runtime
         {
         }
 
-        // Returns true only when BEGIN_SCALEFORM_MOVIE_METHOD accepts the call.
-        // This does not prove that the handle is the active game-owned HUD movie.
+        // A successful BEGIN means only that the native accepted the request.
+        // It does not prove that the handle is the active game-owned HUD movie.
+        bool Call(
+            int scaleformHandle,
+            const char* methodName,
+            std::initializer_list<ScaleformParameter> parameters) const noexcept;
         bool CallNoArgs(int scaleformHandle, const char* methodName) const noexcept;
         bool CallBool(
             int scaleformHandle,
