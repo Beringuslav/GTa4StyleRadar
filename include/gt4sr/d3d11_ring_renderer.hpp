@@ -28,6 +28,7 @@ namespace gt4sr::radar
         double pixelsPerUnit = 1.0;
         double elapsedSeconds = 0.0;
         double phaseOffset = 0.0;
+        bool enableWaveEffect = true;
         unsigned int subdivisionsAcrossBand = 32;
         unsigned int subdivisionsPerFullCircle = 256;
     };

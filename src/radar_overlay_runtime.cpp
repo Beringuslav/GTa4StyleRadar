@@ -11,7 +11,7 @@
 namespace gt4sr::runtime {
 namespace {
 using Microsoft::WRL::ComPtr;
-std::atomic<bool> registered{false},visible{false};
+std::atomic<bool> registered{false},visible{false},waveEffectEnabled{true};
 std::atomic<std::uint32_t> healthRatio{0},armorRatio{0},healthColor{0},armorColor{0},abilityColor{0},outlineColor{0};
 radar::D3D11RingRenderer renderer;
 ComPtr<ID3D11Device> rendererDevice;
@@ -49,6 +49,7 @@ void OnPresent(void* opaque) noexcept{
  style.outlineColor=Unpack(outlineColor.load());
  radar::D3D11RingRenderSettings settings{};settings.centerX=cx;settings.centerY=cy;
  settings.pixelsPerUnit=radius;settings.elapsedSeconds=double(GetTickCount64())/1000.0;
+ settings.enableWaveEffect=waveEffectEnabled.load(std::memory_order_acquire);
  settings.subdivisionsAcrossBand=24;settings.subdivisionsPerFullCircle=256;
  renderer.Render(target.Get(),plan,style,settings);
 }
@@ -69,5 +70,6 @@ void PublishRadarOverlayState(bool show,double h,double a,const radar::Rgba8& hc
  abilityColor.store(Pack(yc),std::memory_order_relaxed);outlineColor.store(Pack(oc),std::memory_order_relaxed);
  visible.store(show,std::memory_order_release);
 }
+void SetRadarWaveEffectEnabled(bool enabled) noexcept{waveEffectEnabled.store(enabled,std::memory_order_release);}
 bool IsRadarOverlayCallbackRegistered() noexcept{return registered.load(std::memory_order_acquire);}
 }

@@ -7,5 +7,6 @@ namespace gt4sr::runtime {
  void PublishRadarOverlayState(bool visible,double health,double armor,
   const radar::Rgba8& healthColor,const radar::Rgba8& armorColor,
   const radar::Rgba8& abilityColor,const radar::Rgba8& outlineColor) noexcept;
+ void SetRadarWaveEffectEnabled(bool enabled) noexcept;
  bool IsRadarOverlayCallbackRegistered() noexcept;
 }

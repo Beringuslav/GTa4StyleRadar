@@ -417,14 +417,21 @@ namespace gt4sr::radar
             const ArcRange segmentArc = GetSegmentArc(segments[index]);
             const double normalizedValue =
                 plan.meterFills[index].sweepDegrees / segmentArc.sweepDegrees;
-            if (!BuildRingWaveFillTriangleVertices(
-                plan.band,
-                segmentArc,
-                normalizedValue,
-                settings.elapsedSeconds,
-                settings.phaseOffset,
-                settings.subdivisionsAcrossBand,
-                mesh) ||
+            const bool fillBuilt = settings.enableWaveEffect
+                ? BuildRingWaveFillTriangleVertices(
+                    plan.band,
+                    segmentArc,
+                    normalizedValue,
+                    settings.elapsedSeconds,
+                    settings.phaseOffset,
+                    settings.subdivisionsAcrossBand,
+                    mesh)
+                : BuildRingArcTriangleVertices(
+                    plan.band,
+                    plan.meterFills[index],
+                    settings.subdivisionsPerFullCircle,
+                    mesh);
+            if (!fillBuilt ||
                 !AppendMesh(mesh, style.meterColors[index], viewport, settings))
             {
                 return false;

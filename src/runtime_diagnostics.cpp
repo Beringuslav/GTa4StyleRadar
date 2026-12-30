@@ -2,6 +2,7 @@
 
 #include "gt4sr/build_identity.hpp"
 #include "gt4sr/radar_asset_paths.hpp"
+#include "gt4sr/radar_overlay_runtime.hpp"
 #include "gt4sr/scripthookv_runtime_probe.hpp"
 #include "gt4sr/scaleform_runtime_probe.hpp"
 
@@ -69,6 +70,25 @@ namespace
 
         path.resize(separator + 1);
         path += L"GTa4StyleRadar.log";
+        return path;
+    }
+
+    std::wstring BuildIniPath(HMODULE module)
+    {
+        std::wstring path = GetModulePath(module);
+        if (path.empty())
+        {
+            return {};
+        }
+
+        const std::size_t separator = path.find_last_of(L"\\/");
+        if (separator == std::wstring::npos)
+        {
+            return {};
+        }
+
+        path.resize(separator + 1);
+        path += L"GTa4StyleRadar.ini";
         return path;
     }
 
@@ -248,6 +268,12 @@ namespace gt4sr::runtime
             log << "scripthookv_module_probe=invalid_argument\r\n";
             break;
         }
+
+        const std::wstring iniPath = BuildIniPath(self);
+        const bool waveEffectEnabled = iniPath.empty() ||
+            GetPrivateProfileIntW(L"Radar", L"EnableWaveEffect", 1, iniPath.c_str()) != 0;
+        SetRadarWaveEffectEnabled(waveEffectEnabled);
+        log << "radar_wave_effect=" << (waveEffectEnabled ? "enabled" : "disabled") << "\r\n";
 
         // Game and Script Hook V file versions are diagnostic metadata only.
         // Never block the runtime probe because a version pair is unknown.
