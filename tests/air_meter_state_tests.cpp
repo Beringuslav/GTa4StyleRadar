@@ -37,6 +37,8 @@ int main()
         "surface sample records capacity without showing an air segment");
     Check(Near(meter.CapacitySeconds(), 20.0),
         "surface sample records the observed breath-time capacity baseline");
+    Check(!meter.Observe(false, 15.0) && Near(meter.CapacitySeconds(), 20.0),
+        "a partial surface refill does not lower the observed capacity baseline");
 
     Check(meter.Observe(true, 15.0),
         "underwater sample activates the air segment");
@@ -61,7 +63,7 @@ int main()
     Check(!meter.Observe(false, 25.0),
         "new surface sample refreshes the observed capacity");
     Check(Near(meter.CapacitySeconds(), 25.0),
-        "capacity follows the current player's observed surface value");
+        "a higher surface sample updates capacity to reflect increased breath capacity");
     Check(meter.Observe(true, 12.5) && Near(meter.Ratio(), 0.5),
         "updated capacity is used for the next dive");
 

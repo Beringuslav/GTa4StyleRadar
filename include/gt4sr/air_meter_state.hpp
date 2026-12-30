@@ -5,7 +5,7 @@
 
 namespace gt4sr::radar
 {
-    // Tracks the player's observed above-water breath-time baseline, then
+    // Tracks the maximum above-water breath-time sample observed for the current ped, then
     // normalizes the documented remaining-time native while submerged.
     class AirMeterState
     {
@@ -16,7 +16,7 @@ namespace gt4sr::radar
             {
                 if (std::isfinite(remainingSeconds) && remainingSeconds > 0.0)
                 {
-                    capacitySeconds_ = remainingSeconds;
+                    capacitySeconds_ = std::max(capacitySeconds_, remainingSeconds);
                 }
                 ratio_ = 0.0;
                 active_ = false;

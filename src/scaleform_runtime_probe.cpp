@@ -74,7 +74,7 @@ void RunRadarStateSampler() {
      thirdColor=air;
      if(!airLogged) {
       AppendRuntimeLog(g_owner,
-       "[GTa4StyleRadar] underwater_air_meter=active source=GET_PLAYER_UNDERWATER_TIME_REMAINING capacity=last_surface_sample\r\n");
+       "[GTa4StyleRadar] underwater_air_meter=active source=GET_PLAYER_UNDERWATER_TIME_REMAINING capacity=max_observed_surface_sample\r\n");
       airLogged=true;
      }
     } else {
