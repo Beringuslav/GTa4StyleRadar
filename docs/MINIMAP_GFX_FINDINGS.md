@@ -2,17 +2,13 @@
 
 ## Scope and evidence status
 
-This document records findings from the user's local JPEXS ActionScript 2.0 export of `minimap.gfx`. The user supplied the source text from:
+This document combines user-reported JPEXS/Gemini symbol-inventory findings with public, cross-build ActionScript research. A complete target-build `MINIMAP.as` export, including the relevant method bodies, was not present in the project materials reviewed; earlier notes recorded that the exported script section was truncated. The user's installed GTA V Legacy version is reported as 1.0.3725.0, but the reported symbol inventory has not been tied to a verified `.gfx` byte hash or extraction record.
 
-`scripts/__Packages/com/rockstargames/gtav/minimap`
+The symbol and child-group names below are user-reported JPEXS findings. Exact target method signatures, method bodies, attach/remove/visibility operations, numeric transforms, and timeline bounds must not be described as confirmed until the full target export or direct JPEXS timeline measurements are available. Public decompiles are comparative evidence only. None of this establishes native-side call sites, runtime hook addresses, or renderer behavior not present in the inspected source.
 
-The exact source `.gfx` file, its byte hash, extraction record, and originating GTA V build have not been independently verified in this development environment. The user's installed GTA V Legacy version is reported as 1.0.3725.0, but that does **not** by itself prove that this particular export came from that build.
+## Reported meter-controller notes (target method bodies not independently verified)
 
-Statements below are limited to behavior visible in the pasted ActionScript. They do not establish native-side call sites, runtime hook addresses, or renderer behavior that is not present in these scripts.
-
-## Confirmed meter controller: `MINIMAP.as`
-
-The class `com.rockstargames.gtav.minimap.MINIMAP` is the central Scaleform-side controller found so far for the minimap HUD's health, armour, ability, and air indicators.
+The public decompiles examined identify `com.rockstargames.gtav.minimap.MINIMAP` as a Scaleform-side controller for health, armour, ability, and air indicators. Prior project notes also summarized target-meter findings, but a complete target ActionScript export is not preserved in the reviewed materials. Treat target-specific method details in this section as reported leads pending source verification.
 
 ### Health
 
@@ -115,47 +111,11 @@ Do not spend time collecting more one-off blip colour classes unless a later fin
 - Do not modify pause-menu maps; the project scope remains the gameplay HUD radar only.
 - Treat this document as analysis evidence, not approval for runtime hooks. Any runtime integration still requires build-matched verification and fail-safe handling for unknown builds.
 
-## Original vs modified `MINIMAP.as`: meter visibility comparison
+## Target original-versus-modified ActionScript comparison: evidence unavailable
 
-The user supplied the original `MINIMAP.as` first and then the modified version. The relevant comparison concerns visibility control for the original meter artwork; it does not imply that the minimap content, blips, or GPS are disabled.
+The project materials reviewed do not contain a complete, verifiable pair of original and modified target `MINIMAP.as` exports. Therefore no target-build difference in `SHOW_HEALTH_ARMOUR`, `HIDE_HEALTH_ARMOUR`, `SET_HEALTH_ARMOUR_BAR_VISIBLE`, `SET_ABILITY_BAR_VISIBLE`, `HIDE_AIR_BAR`, or `SETUP_HEALTH_ARMOUR` is confirmed here. The runtime's current Scaleform calls are experimental, and their effect on the active Legacy gameplay HUD has not been established.
 
-### Confirmed method-level difference
-
-- In the original class, `SHOW_HEALTH_ARMOUR()` restores the health/armour bar clip by setting `HEALTH_ARMOUR_BAR_MC._visible = true` when it is hidden.
-- In the modified class, the same method instead assigns `HEALTH_ARMOUR_BAR_MC._visible = false`. Consequently, a normal call intended to show the health/armour bars keeps that clip hidden.
-- `HIDE_HEALTH_ARMOUR()` hides the same clip in both versions.
-
-This is a deliberate-looking visibility override in the modified source and is the clearest confirmed difference relevant to suppressing the original health/armour artwork.
-
-### Original update methods versus visual visibility
-
-The user-provided comparison demonstrates that meter value updates and meter artwork visibility are separate concerns. The original `SHOW_HEALTH_ARMOUR()` makes the health/armour clip visible; the modified version changes that assignment to false, while the update methods remain present. Hiding a clip therefore does not, by itself, remove the game's value-update logic.
-
-A separate public build-3889 decompile exposes `SET_HEALTH_ARMOUR_BAR_VISIBLE`, `SET_ABILITY_BAR_VISIBLE`, `HIDE_HEALTH_ARMOUR`, `SHOW_HEALTH_ARMOUR`, and `HIDE_AIR_BAR`. These methods provide useful examples of original Scaleform visibility control, but their exact presence and behavior must be confirmed in the user's target export before use. The ability visibility method also participates in the original flash/queued-visibility behavior, and the air hide method calls the original rescaling logic; do not replace these with a generic parent-clip hide.
-
-### Other meter visibility paths in the modified source
-
-The modified class still contains separate display clips for:
-
-- `HEALTH_ARMOUR_BAR_MC` — health and armour bars/troughs.
-- `ABILITY_BAR_MC` — special-ability bar and glow effects.
-- `AIR_BAR_MC` — air/oxygen bar and warning animation.
-- `HEALTH_ARMOUR_ABILITY` — parent layout clip containing these elements.
-
-The modified source retains the existing methods that update these clips, including `SET_HEALTH_ARMOUR_BAR_VISIBLE`, `SET_ABILITY_BAR_VISIBLE`, `SET_AIR_BAR`, and `HIDE_AIR_BAR`. Their presence means the value-update and contextual ability/air logic remains in the Scaleform controller; hiding a visual clip is not equivalent to disabling its data source.
-
-The modified `SETUP_HEALTH_ARMOUR` initially sets `HEALTH_ARMOUR_ABILITY._visible = false`. This is an observation in the supplied modified source. Do not treat it as a confirmed difference from the original unless a same-build source comparison establishes that the original assignment differs.
-
-### Implications for GTa4StyleRadar
-
-1. Preserve the original map content and navigation flow. Do not hide `CONTENT`, alter `mapMask`, remove the health container, or disable the whole radar to suppress meter artwork.
-2. Treat meter visibility as a separate concern from meter value updates. The game's Scaleform calls may continue updating health, armour, ability, and air values while their visual clips are hidden.
-3. The modified `SHOW_HEALTH_ARMOUR()` behavior is a useful reference for the desired selective suppression result. The ASI should reproduce that outcome without requiring users to install a modified `minimap.gfx`.
-4. The modified ActionScript is evidence of Scaleform-side behavior only. It does not establish a native standalone API or prove that native code can safely invoke these methods.
-5. The reported preservation of map, blips, and GPS is user-observed behavior of the modified movie; it is not a binary diff or proof that every map element shares one clipping path.
-
-
-
+A public build-3889 decompile contains separate visibility methods; those are cross-build examples only. Do not treat their presence or behavior as proof that the user's target build exposes the same methods.
 
 ## External Scaleform visibility references (cross-build evidence)
 

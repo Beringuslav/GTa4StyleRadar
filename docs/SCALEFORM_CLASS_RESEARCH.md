@@ -27,17 +27,11 @@ The file defines `com.rockstargames.gtav.minimap.MINIMAP`, an ActionScript 2 cla
 
 
 
-## Cross-check against the user-supplied target Legacy ActionScript
+## User-reported target symbol inventory (not a complete ActionScript export)
 
-The user's own target `MINIMAP.as` is separate evidence from the public Local9 decompile above. Its `SETUP_HEALTH_ARMOUR(healthType)` implementation shows:
+The user reported that JPEXS/Gemini identified `HEALTH_ARMOUR_ABILITY_SMALL`, `HEALTH_ARMOUR_ABILITY_BIG`, and `GOLF` in the target `minimap.gfx`. The reported symbol hierarchy includes `healthArmourMC`, `abilityMC`, and `airMC`, plus warning/flash clips and nested fill/trough symbols.
 
-- type 1 attaches `HEALTH_ARMOUR_ABILITY_SMALL`;
-- types 2 and 3 attach `HEALTH_ARMOUR_ABILITY_BIG`;
-- type 3 additionally attaches the separate `GOLF` clip;
-- the `GOLF` symbol was described by the user as containing `healthArmourMC`, `abilityMC`, `airMC`, `wantedOverlaySP`, `healthHitMC`, and `minimapFlashMC` — the same major indicator groups found in the small/big variants;
-- the method separately attaches `satnav` at `x=10, y=103`.
-
-This target evidence does **not** show that `GOLF` replaces or hides the normal meter groups. Because the `GOLF` symbol contains the same health/armor/ability/air groups, do not treat type 3 as a bar-suppression switch. The exact timeline, visibility and layering of `GOLF` still need to be established from the target symbol. The user has not supplied evidence of its internal frame contents or bounds, so do not infer them.
+A complete target `MINIMAP.as` export containing the `SETUP_HEALTH_ARMOUR` branch and meter-update method bodies was not present in the project materials reviewed. Consequently, the exact `healthType` attach/remove sequence, satnav placement in that method, visibility assignments, numeric transforms, and symbol bounds remain unknown. Do not infer them from public decompiles. The reported `GOLF` child groups also mean it must not be assumed to be a meter-free replacement.
 
 ## Value update methods observed
 
@@ -117,9 +111,9 @@ The same public build-3889 `MINIMAP.as` exposes separate methods for changing me
 
 These are presentation-visibility controls, separate from `SET_PLAYER_HEALTH`, `SET_PLAYER_ARMOUR`, `SET_ABILITY_BAR`, and `SET_AIR_BAR`, which continue to own the meter value and state updates. This is a promising route for selectively suppressing original artwork while preserving the original controller logic; it does not itself turn the linear meter artwork into circular segments.
 
-**Important build-specific conflict:** the public build-3889 decompile attaches the golf clip as a hidden replacement for the standard meter group when `healthType == 3`, and skips the normal meter-setup block for that branch. The user previously described the target type-3 path as retaining the BIG status group and attaching GOLF, but the complete branch body and its exact GOLF visibility assignments are not preserved in the current evidence record. The original target `SETUP_HEALTH_ARMOUR` was observed to set `HEALTH_ARMOUR_ABILITY._visible = true`, while a modified version set it to `false`; this is a confirmed visibility difference, not proof of GOLF artwork or radial geometry. Do not use the public build-3889 branch as a substitute for the user's target export. The updated inspector reports the exact type-3 attach/remove/visibility operations from an exported target source. In particular, do not call `SETUP_HEALTH_ARMOUR(3)` as a universal hiding method.
+**Important build-specific boundary:** the public build-3889 decompile attaches the golf clip as a hidden replacement for the standard meter group when `healthType == 3`, and skips the normal meter-setup block for that branch. The user's reported target symbol inventory says `GOLF` contains meter groups, but the complete target type-3 method body and visibility assignments are not available. No original-versus-modified target visibility difference is confirmed. The inspector can report exact type-3 operations only after a complete target `.as` export is available. Do not use the public build-3889 branch as a substitute for the user's target export or call `SETUP_HEALTH_ARMOUR(3)` as a universal hiding method.
 
-The ordinary Scaleform native sequence (`REQUEST_SCALEFORM_MOVIE`, `HAS_SCALEFORM_MOVIE_LOADED`, `BEGIN_SCALEFORM_MOVIE_METHOD`, parameter push, `END_SCALEFORM_MOVIE_METHOD`) is a candidate for invoking these methods. A public FiveM guide states that requesting `"minimap"` returns a handle to the running HUD movie, but this specific handle-sharing behavior is only comparative FiveM evidence. The standalone Legacy ASI must verify that the returned handle controls the active gameplay HUD movie before relying on it. No runtime call is enabled by this research finding.
+The ordinary Scaleform native sequence (`REQUEST_SCALEFORM_MOVIE`, `HAS_SCALEFORM_MOVIE_LOADED`, `BEGIN_SCALEFORM_MOVIE_METHOD`, parameter push, `END_SCALEFORM_MOVIE_METHOD`) is a candidate for invoking movie methods. A public FiveM guide states that requesting `"minimap"` returns a handle to the running HUD movie, but this handle-sharing behavior is only comparative evidence. The current runtime does submit selected visibility calls; their method availability and effect on the active standalone Legacy gameplay HUD remain unverified. Do not treat the calls as proof that the original artwork is hidden.
 
 The read-only inspector now reports these visibility methods, their argument lists, and direct `_visible` assignments so the target build can be checked without assuming that a public decompile matches it.
 
