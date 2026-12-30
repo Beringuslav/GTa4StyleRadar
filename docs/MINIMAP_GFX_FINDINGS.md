@@ -139,3 +139,29 @@ The modified `SETUP_HEALTH_ARMOUR` initially sets `HEALTH_ARMOUR_ABILITY._visibl
 4. The modified ActionScript is evidence of Scaleform-side behavior only. It does not establish a native standalone API or prove that native code can safely invoke these methods.
 5. The reported preservation of map, blips, and GPS is user-observed behavior of the modified movie; it is not a binary diff or proof that every map element shares one clipping path.
 
+
+
+## Meter symbol placement: evidence still missing
+
+The additional user-supplied JPEXS snippets narrow the timeline evidence but do not provide the meter transforms:
+
+- `GameInterface.as` defines interface-type constants (including `HUD_TYPE=2` and `MINIMAP_TYPE=3`) and forwards calls through `ExternalInterface.call.apply(null, arguments)`. It contains no minimap meter clip paths, parent placement, or numeric transforms.
+- The minimap root timeline action constructs `TIMELINE = new com.rockstargames.gtav.minimap.MINIMAP(this)` and stops the timeline.
+- `DefineSprite_677_radar_lower` and `DefineSprite_687_radar_higher` toggle `_parent.main_blip._visible` off at frame 1 and on at frame 16.
+- `DefineSprite_682_radar_level` only stops its timeline.
+
+These actions concern the `main_blip` visibility and radar-level timeline. They do not establish the position or transform of the health, armour, ability, or air meter clips.
+
+The ActionScript controller identifies the small and expanded meter symbol names and their child clip hierarchy, but the exact screen-space placement still comes from the relevant GFX timeline/symbol data. The available snippets do not establish the root transforms, registration points, bounds, or nested clip transforms for `HEALTH_ARMOUR_ABILITY_SMALL`, `HEALTH_ARMOUR_ABILITY_BIG`, or the `GOLF` layout. The `frontend.xml` radar rectangles describe radar layout, not the meter clip placement, and must not be reused as guessed meter sample coordinates.
+
+### Required evidence before pixel-sampling integration
+
+Obtain the target-build JPEXS timeline/symbol information for the three symbols above, including:
+
+1. root symbol bounds and registration point;
+2. root clip position, scale, and rotation in its parent;
+3. nested transforms for `healthArmourMC`, `abilityMC`, and `airMC`;
+4. the parent placement used by the small and expanded radar modes;
+5. any frame-specific transform or visibility actions affecting those clips.
+
+Record the originating game build and the exact `minimap.gfx` identity for the export. Until this evidence is available, do not hardcode meter pixel coordinates or infer them from the radar mask rectangle.
