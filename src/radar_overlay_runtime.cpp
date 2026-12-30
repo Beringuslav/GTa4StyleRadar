@@ -22,9 +22,10 @@ std::mutex maskImageMutex;
 assets::Rgba8Image maskImage;
 ComPtr<ID3D11Device> rendererDevice;
 bool initAttempted=false;
-// The white meter field occupies 0.61 of the artwork radius. Scale it
-// to the minimap-mask radius; the artwork perimeter then extends beyond it.
-constexpr double kMeterFieldRadius = 0.61;
+// Measured from the user's 256x256 radardisc asset: the connected central
+// white field reaches approximately 0.736 of the texture radius. Keep this
+// normalized ratio independent of the PNG's pixel dimensions.
+constexpr double kMeterFieldRadius = 0.736;
 constexpr double kDiscToMapRadiusScale = 1.0 / kMeterFieldRadius;
 constexpr double kDiscHorizontalScale = 1.12;
 constexpr double kDiscRightOffset = 0.045;

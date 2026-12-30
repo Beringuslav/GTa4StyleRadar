@@ -558,7 +558,7 @@ namespace
         gt4sr::assets::Rgba8Image translucentMask{};
         translucentMask.width = 1;
         translucentMask.height = 1;
-        translucentMask.pixels = { 255, 255, 255, 180 };
+        translucentMask.pixels = { 255, 255, 255, 35 };
         D3D11RingRenderer translucentMaskRenderer;
         if (!Check(translucentMaskRenderer.Initialize(
             device, context, translucentMask),
@@ -599,9 +599,9 @@ namespace
             return false;
         }
 
-        // The black disc tint must retain the authored texture alpha. The
-        // meter mask is normalized independently, so it cannot make the artwork
-        // itself more opaque than the source radardisc pixel.
+        // The real radardisc white field uses alpha 35/255. The shader promotes
+        // that white mask to full coverage, then applies the configured 180/255
+        // black tint so the field becomes translucent black rather than nearly invisible.
         RingRenderPlan emptyDiscPlan{};
         if (!Check(BuildRingRenderPlan(
             band,
@@ -609,7 +609,7 @@ namespace
             meterMaxima,
             0.05,
             emptyDiscPlan),
-            "alpha-preservation plan contains no meter fill"))
+            "translucent-black disc plan contains no meter fill"))
         {
             return false;
         }
@@ -624,7 +624,7 @@ namespace
         D3D11PixelReadback preservedAlphaReadback;
         if (!Check(preservedAlphaReadback.Queue(
             device, context, texture.Get(), fullTarget, 101),
-            "source-alpha disc target is queued for pixel verification"))
+            "normalized-white-field disc target is queued for pixel verification"))
         {
             return false;
         }
@@ -633,7 +633,7 @@ namespace
         if (!Check(WaitForReadback(preservedAlphaReadback, context,
             preservedAlphaPixels.data(), targetWidth * 4,
             preservedAlphaPixels.size(), preservedAlphaResult),
-            "source-alpha disc target is read back from WARP"))
+            "normalized-white-field disc target is read back from WARP"))
         {
             return false;
         }
@@ -643,8 +643,8 @@ namespace
             preservedAlphaPixels.data() + 64 * preservedAlphaResult.rowPitchBytes + 75 * 4;
         if (!Check(preservedAlphaPixel[0] < 10 &&
             preservedAlphaPixel[1] < 10 && preservedAlphaPixel[2] < 10 &&
-            preservedAlphaPixel[3] >= 120 && preservedAlphaPixel[3] <= 135,
-            "black disc tint preserves the source alpha instead of promoting the white mask"))
+            preservedAlphaPixel[3] >= 170 && preservedAlphaPixel[3] <= 190,
+            "white-field alpha is normalized before the partial black tint is applied"))
         {
             return false;
         }
