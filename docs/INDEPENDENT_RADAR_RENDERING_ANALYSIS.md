@@ -173,15 +173,15 @@ Compilation, a matching byte pattern, or a successful ASI load is not runtime pr
 
 ## 8. Current repository status
 
-The current repository has pure C++ geometry helpers, a pure radar-scope policy model, tests, bootstrap code, and diagnostics. A version-gated Script Hook V script thread can request the original `minimap` Scaleform and check whether it loads on GTA V Legacy 1.0.3889.0 + Script Hook V 1.0.1158.13. It does not call Scaleform meter methods or connect to the GTA V renderer.
+The current repository has pure C++ geometry helpers, a pure radar-scope policy model, tests, bootstrap code, and diagnostics. A version-gated Script Hook V script thread can request the original `minimap` Scaleform and check whether it loads on GTA V Legacy 1.0.3889.0 + Script Hook V 1.0.1158.13. By default it does not call Scaleform meter methods. An opt-in, one-time diagnostic can call the original health/armor hide and restore methods while the gameplay radar is active; it is disabled by default and is not production suppression.
 
 No claim is made that the current ASI:
 - clips map imagery, blips, or GPS in game;
 - identifies the requested Scaleform handle as the active game-owned gameplay HUD movie;
-- calls or changes any original Scaleform meter method;
+- changes original Scaleform meter visibility during normal operation (the optional one-time diagnostic is disabled by default);
 - suppresses original Scaleform meter visuals;
 - reads the original special-ability percentage or dynamic HUD colours;
 - integrates the original minimap Scaleform meter rendering into the circular design;
 - leaves the pause map untouched at runtime (the current absence of hooks means no such runtime modification is being made).
 
-The next implementation step is to verify that the requested Scaleform handle addresses the active gameplay HUD movie, then validate the exact target-build meter methods and their reset/visibility behavior without disturbing the game's original value updates, satnav, air meter, aircraft indicators, or pause map. The current request/load probe is not proof of that identity.
+The next implementation step is to run the optional one-time hide/restore diagnostic in game and verify that the requested Scaleform handle addresses the active gameplay HUD movie. After that, validate the exact target-build meter methods and their reset/visibility behavior without disturbing the game's original value updates, satnav, air meter, aircraft indicators, or pause map. The current request/load probe alone is not proof of active movie identity.

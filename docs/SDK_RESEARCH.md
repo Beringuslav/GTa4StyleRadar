@@ -346,11 +346,12 @@ The official SDK archive link remains inaccessible in this research environment.
 
 The registered script thread waits for the exact version pair **GTA V Legacy 1.0.3889.0 + Script Hook V 1.0.1158.13**. This is the user's confirmed working ASI environment. Other game/runtime pairs remain inert. On the approved pair only, the thread calls `REQUEST_SCALEFORM_MOVIE("minimap")`, then polls `HAS_SCALEFORM_MOVIE_LOADED` for up to 600 frames.
 
-This is a non-visual first probe only:
-- It does not call `BEGIN_SCALEFORM_MOVIE_METHOD` or any health/armor/ability/air method.
-- It does not call `DRAW_SCALEFORM_MOVIE`, alter clip visibility, or change any HUD state.
-- It logs the returned handle and load result, but marks `active_movie_identity=unverified`; a loaded handle is not proof that it is the same instance the game currently draws.
-- It does not read player values, install renderer hooks, or enable radar clipping.
+This is a non-visual first probe by default. The optional `GTa4StyleRadar.ini` setting `ScaleformProbe/EnableVisibilityTest=1` enables one controlled check after the movie loads: while `IS_PAUSE_MENU_ACTIVE` is false, `IS_RADAR_HIDDEN` is false, and `IS_MINIMAP_RENDERING` is true, the script thread calls the original `HIDE_HEALTH_ARMOUR`, waits up to 60 frames, and calls `SHOW_HEALTH_ARMOUR` (with `SET_HEALTH_ARMOUR_BAR_VISIBLE(true)` as a restore fallback). The setting defaults to `0`; the check is one-shot and is not production suppression.
+
+- Without that explicit setting, no movie methods are called and no HUD state changes.
+- The optional check changes only the original health/armor clip visibility briefly; it does not write player meter values, draw a Scaleform movie, install renderer hooks, or enable radar clipping.
+- It skips the check unless the gameplay radar is active and the pause menu is closed.
+- It logs the returned handle and load result, but marks `active_movie_identity=unverified`; only observing the hide/restore effect in game can confirm that the handle is the active movie.
 
 The next runtime verification must establish that the requested handle controls the active gameplay HUD movie, that the target movie accepts the exact meter visibility methods, and that original value updates, satnav, air behavior, aircraft indicators, movie restarts and pause-map isolation remain intact. No meter method may be enabled before that controlled verification.
 

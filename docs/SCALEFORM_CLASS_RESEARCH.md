@@ -117,7 +117,7 @@ The same public build-3889 `MINIMAP.as` exposes separate methods for changing me
 
 These are presentation-visibility controls, separate from `SET_PLAYER_HEALTH`, `SET_PLAYER_ARMOUR`, `SET_ABILITY_BAR`, and `SET_AIR_BAR`, which continue to own the meter value and state updates. This is a promising route for selectively suppressing original artwork while preserving the original controller logic; it does not itself turn the linear meter artwork into circular segments.
 
-**Important build-specific conflict:** the public build-3889 decompile attaches the golf clip as a hidden replacement for the standard meter group when `healthType == 3`, and skips the normal meter-setup block for that branch. The user-provided target ActionScript previously described a different type-3 sequence, where the big group and golf clip both appear in the method body. Do not use the public build-3889 branch as a substitute for the user's target export; the exact target file remains authoritative. In particular, do not call `SETUP_HEALTH_ARMOUR(3)` as a universal hiding method.
+**Important build-specific conflict:** the public build-3889 decompile attaches the golf clip as a hidden replacement for the standard meter group when `healthType == 3`, and skips the normal meter-setup block for that branch. The user previously described the target type-3 path as retaining the BIG status group and attaching GOLF, but the complete branch body and its exact GOLF visibility assignments are not preserved in the current evidence record. The original target `SETUP_HEALTH_ARMOUR` was observed to set `HEALTH_ARMOUR_ABILITY._visible = true`, while a modified version set it to `false`; this is a confirmed visibility difference, not proof of GOLF artwork or radial geometry. Do not use the public build-3889 branch as a substitute for the user's target export. The updated inspector reports the exact type-3 attach/remove/visibility operations from an exported target source. In particular, do not call `SETUP_HEALTH_ARMOUR(3)` as a universal hiding method.
 
 The ordinary Scaleform native sequence (`REQUEST_SCALEFORM_MOVIE`, `HAS_SCALEFORM_MOVIE_LOADED`, `BEGIN_SCALEFORM_MOVIE_METHOD`, parameter push, `END_SCALEFORM_MOVIE_METHOD`) is a candidate for invoking these methods. A public FiveM guide states that requesting `"minimap"` returns a handle to the running HUD movie, but this specific handle-sharing behavior is only comparative FiveM evidence. The standalone Legacy ASI must verify that the returned handle controls the active gameplay HUD movie before relying on it. No runtime call is enabled by this research finding.
 
@@ -141,7 +141,7 @@ The exact component boundary is documented in [FRONTEND_RADAR_COMPONENTS.md](FRO
 4. Preserve satnav attachment and updates.
 5. Preserve the underwater air meter and understand its interaction with the ability segment before changing visibility rules.
 6. Keep the original aircraft warning/yoke and any other non-ring minimap movie methods intact.
-7. Do not copy this extracted sample into the project or ship Rockstar assets. Use it only to understand the class structure; the actual patch must be built from the user's own target Legacy files.
+7. Do not copy this extracted sample into the project or ship Rockstar assets. Use it only to understand the class structure; any runtime adapter must be based on the user's own target Legacy findings. Do not patch or replace `minimap.gfx`.
 
 ## Main-map inspector
 
@@ -186,7 +186,7 @@ These are ordinary GTA V Scaleform natives. The separate `CALL_MINIMAP_SCALEFORM
 
 The public examples showing `REQUEST_SCALEFORM_MOVIE("minimap")` returning a handle to the already-running gameplay HUD movie are FiveM examples. The target standalone Legacy build must also verify whether this handle addresses the live gameplay HUD movie rather than a separate instance. Do not treat FiveM behavior as proof of standalone behavior.
 
-No runtime suppression call is installed. `minimap.gfx` remains read-only. This method path is recorded for later controlled verification, not approved for implementation.
+The runtime has an opt-in, one-time diagnostic that calls original `HIDE_HEALTH_ARMOUR()` and `SHOW_HEALTH_ARMOUR()` methods only when `GTa4StyleRadar.ini` explicitly enables it and the gameplay radar is active. It is disabled by default, skips the test while the pause menu is active or the radar is hidden/not rendering, and restores the original visibility after at most 60 frames. It does not write meter values and is not a production suppression mechanism. The normal runtime still makes no meter-visibility changes. `minimap.gfx` remains read-only.
 
 References:
 - GTA V `REQUEST_SCALEFORM_MOVIE`: https://lsmp.gg/docs/natives/graphics/request-scaleform-movie

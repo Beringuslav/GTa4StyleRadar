@@ -1,0 +1,6 @@
+[ScaleformProbe]
+; Disabled by default.
+; When enabled on the approved GTA V Legacy / Script Hook V pair, the ASI
+; briefly hides the original health/armor Scaleform group and then restores it.
+; This is a one-time diagnostic only; it does not change meter values or render a ring.
+EnableVisibilityTest=0

@@ -2,10 +2,12 @@
 
 #include "gt4sr/runtime_diagnostics.hpp"
 #include "gt4sr/scripthookv_api.hpp"
+#include "gt4sr/scaleform_native_calls.hpp"
 
 #include <atomic>
 #include <cstdint>
 #include <sstream>
+#include <string>
 
 namespace gt4sr::runtime
 {
@@ -13,6 +15,9 @@ namespace gt4sr::runtime
     {
         constexpr std::uint64_t kRequestScaleformMovie = 0x11FE353CF9733E6FULL;
         constexpr std::uint64_t kHasScaleformMovieLoaded = 0x85F01B8D5B90570EULL;
+        constexpr std::uint64_t kIsPauseMenuActive = 0xB0034A223497FFCBULL;
+        constexpr std::uint64_t kIsRadarHidden = 0x157F93B036700462ULL;
+        constexpr std::uint64_t kIsMinimapRendering = 0xAF754F20EB5CD51AULL;
         constexpr char kMinimapMovieName[] = "minimap";
         constexpr unsigned kMaximumApprovalWaitFrames = 600;
         constexpr unsigned kMaximumLoadWaitFrames = 600;
@@ -28,6 +33,120 @@ namespace gt4sr::runtime
         std::atomic<int> g_movieHandle{ 0 };
         std::atomic<bool> g_movieLoaded{ false };
         std::atomic<bool> g_loadTimedOut{ false };
+
+        std::wstring GetProbeConfigPath(HMODULE module)
+        {
+            wchar_t pathBuffer[32768]{};
+            constexpr DWORD bufferLength = static_cast<DWORD>(
+                sizeof(pathBuffer) / sizeof(pathBuffer[0]));
+            const DWORD length = GetModuleFileNameW(module, pathBuffer, bufferLength);
+            if (length == 0 || length >= bufferLength)
+            {
+                return {};
+            }
+
+            std::wstring path(pathBuffer, length);
+            const std::size_t separator = path.find_last_of(L"\\/");
+            if (separator == std::wstring::npos)
+            {
+                return {};
+            }
+
+            path.resize(separator + 1);
+            path += L"GTa4StyleRadar.ini";
+            return path;
+        }
+
+        bool IsVisibilityProbeEnabled(HMODULE module)
+        {
+            const std::wstring path = GetProbeConfigPath(module);
+            if (path.empty())
+            {
+                return false;
+            }
+
+            return GetPrivateProfileIntW(
+                L"ScaleformProbe", L"EnableVisibilityTest", 0, path.c_str()) != 0;
+        }
+
+        bool IsGameplayRadarContext()
+        {
+            const bool pauseMenuActive = g_api.Invoke(kIsPauseMenuActive, {}) != 0;
+            const bool radarHidden = g_api.Invoke(kIsRadarHidden, {}) != 0;
+            const bool minimapRendering = g_api.Invoke(kIsMinimapRendering, {}) != 0;
+            return !pauseMenuActive && !radarHidden && minimapRendering;
+        }
+
+        void RunVisibilityProbe(int handle)
+        {
+            if (!IsVisibilityProbeEnabled(g_owner))
+            {
+                AppendRuntimeLog(g_owner,
+                    "[GTa4StyleRadar] scaleform_visibility_probe=disabled_by_default; hud_unchanged=1\r\n");
+                return;
+            }
+
+            bool gameplayContextReady = false;
+            for (unsigned frame = 0;
+                 frame < kMaximumLoadWaitFrames &&
+                 g_running.load(std::memory_order_acquire);
+                 ++frame)
+            {
+                if (IsGameplayRadarContext())
+                {
+                    gameplayContextReady = true;
+                    break;
+                }
+                g_api.Wait(0);
+            }
+
+            if (!gameplayContextReady)
+            {
+                AppendRuntimeLog(g_owner,
+                    "[GTa4StyleRadar] scaleform_visibility_probe=skipped_no_gameplay_radar_context; hud_unchanged=1\r\n");
+                return;
+            }
+
+            const ScaleformNativeCalls calls(g_api);
+            const bool hideAccepted = calls.CallNoArgs(handle, "HIDE_HEALTH_ARMOUR");
+            if (!hideAccepted)
+            {
+                AppendRuntimeLog(g_owner,
+                    "[GTa4StyleRadar] scaleform_visibility_probe=method_rejected hide=HIDE_HEALTH_ARMOUR; hud_unchanged=1\r\n");
+                return;
+            }
+
+            bool interrupted = false;
+            for (unsigned frame = 0; frame < 60; ++frame)
+            {
+                g_api.Wait(0);
+                if (!g_running.load(std::memory_order_acquire) ||
+                    !IsGameplayRadarContext())
+                {
+                    interrupted = true;
+                    break;
+                }
+            }
+
+            // Restore the original clip even if the gameplay context changed
+            // during the brief diagnostic window.
+            bool showAccepted = calls.CallNoArgs(handle, "SHOW_HEALTH_ARMOUR");
+            bool fallbackAccepted = false;
+            if (!showAccepted)
+            {
+                fallbackAccepted = calls.CallBool(
+                    handle, "SET_HEALTH_ARMOUR_BAR_VISIBLE", true);
+            }
+
+            std::ostringstream log;
+            log << "[GTa4StyleRadar] scaleform_visibility_probe=completed"
+                << " hide_begin_accepted=1"
+                << " show_begin_accepted=" << (showAccepted ? 1 : 0)
+                << " fallback_show_begin_accepted=" << (fallbackAccepted ? 1 : 0)
+                << " interrupted=" << (interrupted ? 1 : 0)
+                << " meter_value_methods_called=0\r\n";
+            AppendRuntimeLog(g_owner, log.str());
+        }
 
         void ScriptMain()
         {
@@ -108,6 +227,11 @@ namespace gt4sr::runtime
                 << " active_movie_identity=unverified"
                 << " hud_methods_called=0 hud_unchanged=1\r\n";
             AppendRuntimeLog(g_owner, log.str());
+
+            if (loaded)
+            {
+                RunVisibilityProbe(handle);
+            }
 
             // Keep the registered script thread available for a later, separately
             // validated Scaleform method adapter. No native calls occur while idle.

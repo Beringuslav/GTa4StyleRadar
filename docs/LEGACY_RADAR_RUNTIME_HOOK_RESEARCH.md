@@ -2,7 +2,7 @@
 
 > **Research status clarification (29 December 2026):** This document contains research leads, not proof of a standalone renderer integration point. Cfx/FiveM material is comparative only; Cfx natives, runtime APIs, Scaleform contracts, and clipping behavior must not be treated as available to a standalone GTA V Legacy ASI. No renderer hook, shared map/blip/GPS clip, or gameplay-only call site is currently verified. The independent analysis and evidence gates in [INDEPENDENT_RADAR_RENDERING_ANALYSIS.md](INDEPENDENT_RADAR_RENDERING_ANALYSIS.md) take precedence wherever earlier wording sounds conclusive.
 
-Status: target-build research only. No radar hook is approved or installed. The ASI now has a non-visual, version-gated Script Hook V Scaleform request/load probe; it does not call meter methods, alter HUD visibility, or render the radar.
+Status: target-build research only. No radar hook is approved or installed. The ASI has a version-gated Script Hook V Scaleform request/load probe. By default it does not call meter methods; an opt-in, one-time diagnostic can call the original health/armor hide-and-restore methods while the gameplay radar is active. It is disabled by default and does not render the radar.
 
 ## Required result
 
