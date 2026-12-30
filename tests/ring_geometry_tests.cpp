@@ -200,10 +200,10 @@ int main()
     Check(BuildRingDirectionalFillTriangleVertices(
         band, RingSegment::Health, 1.0, false, 0.0, 0.0, 48, directional) &&
         !directional.empty(), "full directional meter fills its complete sector");
+    const std::vector<RingVertex> fullDirectionalStatic = directional;
     Check(BuildRingDirectionalFillTriangleVertices(
         band, RingSegment::Health, 0.0, false, 0.0, 0.0, 48, directional) &&
         directional.empty(), "empty directional meter generates no triangles");
-    const std::vector<RingVertex> fullDirectionalStatic = directional;
     Check(BuildRingDirectionalFillTriangleVertices(
         band, RingSegment::Health, 1.0, true, 1.25, 0.7, 48, directional),
         "full meter remains fully filled when the wave option is enabled");
