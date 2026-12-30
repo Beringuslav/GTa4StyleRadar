@@ -1,5 +1,6 @@
 #include "gt4sr/radar_overlay_runtime.hpp"
 #include "gt4sr/d3d11_ring_renderer.hpp"
+#include "gt4sr/d3d11_pixel_readback.hpp"
 #include "gt4sr/ring_geometry.hpp"
 #include "gt4sr/radar_overlay_visibility.hpp"
 #include <Windows.h>
@@ -9,6 +10,8 @@
 #include <atomic>
 #include <cmath>
 #include <mutex>
+#include <limits>
+#include <vector>
 #include <utility>
 #include <cstdint>
 namespace gt4sr::runtime {
@@ -31,18 +34,154 @@ constexpr double kDiscHorizontalScale = 1.12;
 constexpr double kDiscRightOffset = 0.045;
 std::uint32_t Pack(const radar::Rgba8& c) noexcept{return std::uint32_t(c.r)|(std::uint32_t(c.g)<<8)|(std::uint32_t(c.b)<<16)|(std::uint32_t(c.a)<<24);}
 radar::Rgba8 Unpack(std::uint32_t c) noexcept{return {std::uint8_t(c),std::uint8_t(c>>8),std::uint8_t(c>>16),std::uint8_t(c>>24)};}
+
+struct ThirdMeterReadbackState {
+ radar::D3D11PixelReadback readback;
+ std::vector<std::uint8_t> pixels;
+ std::uint64_t frameId=0;
+ std::size_t cropSize=0;
+ std::uint32_t candidateKey=0;
+ bool hasCandidate=false;
+ bool hasAnchor=false;
+ std::size_t anchorColumn=0,anchorRow=0;
+ unsigned stableFrames=0;
+ double value=0.0;
+ bool hasValue=false;
+};
+ThirdMeterReadbackState thirdMeterReadback;
+
+void ResetThirdMeterReadback() noexcept {
+ thirdMeterReadback.readback.Reset();
+ thirdMeterReadback.pixels.clear();
+ thirdMeterReadback.frameId=0;
+ thirdMeterReadback.cropSize=0;
+ thirdMeterReadback.candidateKey=0;
+ thirdMeterReadback.hasCandidate=false;
+ thirdMeterReadback.hasAnchor=false;
+ thirdMeterReadback.anchorColumn=thirdMeterReadback.anchorRow=0;
+ thirdMeterReadback.stableFrames=0;
+ thirdMeterReadback.value=0.0;
+ thirdMeterReadback.hasValue=false;
+}
+
+bool UpdateThirdMeterSample(
+ ID3D11Device* device,ID3D11DeviceContext* context,ID3D11Texture2D* source,
+ double centerX,double centerY,double mapRadius,const radar::Rgba8& candidateColor,
+ double& normalizedValue) noexcept {
+ normalizedValue=thirdMeterReadback.value;
+ if(!device||!context||!source||!std::isfinite(centerX)||!std::isfinite(centerY)||
+    !std::isfinite(mapRadius)||mapRadius<=0.0||candidateColor.a==0)return false;
+ D3D11_TEXTURE2D_DESC desc{};source->GetDesc(&desc);
+ const double diameter=mapRadius*2.0;
+ if(!std::isfinite(diameter)||diameter<16.0||
+    diameter>static_cast<double>(std::numeric_limits<UINT>::max()))return thirdMeterReadback.hasValue;
+ const std::size_t cropSize=static_cast<std::size_t>(std::llround(diameter));
+ if(cropSize==0||cropSize>desc.Width||cropSize>desc.Height||
+    cropSize>std::numeric_limits<std::size_t>::max()/cropSize/4)return thirdMeterReadback.hasValue;
+ const double leftValue=centerX-static_cast<double>(cropSize)*0.5;
+ const double topValue=centerY-static_cast<double>(cropSize)*0.5;
+ if(leftValue<0.0||topValue<0.0)return thirdMeterReadback.hasValue;
+ const std::size_t left=static_cast<std::size_t>(std::floor(leftValue));
+ const std::size_t top=static_cast<std::size_t>(std::floor(topValue));
+ if(left>desc.Width-cropSize||top>desc.Height-cropSize)return thirdMeterReadback.hasValue;
+
+ if(thirdMeterReadback.cropSize!=cropSize) {
+  thirdMeterReadback.readback.Reset();
+  thirdMeterReadback.pixels.clear();
+  thirdMeterReadback.cropSize=cropSize;
+  thirdMeterReadback.frameId=0;
+  thirdMeterReadback.hasAnchor=false;
+  thirdMeterReadback.stableFrames=0;
+  thirdMeterReadback.value=0.0;
+  thirdMeterReadback.hasValue=false;
+ }
+ const std::uint32_t key=Pack(candidateColor);
+ if(!thirdMeterReadback.hasCandidate||thirdMeterReadback.candidateKey!=key) {
+  thirdMeterReadback.candidateKey=key;
+  thirdMeterReadback.hasCandidate=true;
+  thirdMeterReadback.hasAnchor=false;
+  thirdMeterReadback.stableFrames=0;
+  thirdMeterReadback.value=0.0;
+  thirdMeterReadback.hasValue=false;
+ }
+ const std::size_t requiredBytes=cropSize*cropSize*4;
+ if(thirdMeterReadback.pixels.size()!=requiredBytes) {
+  try { thirdMeterReadback.pixels.resize(requiredBytes); }
+  catch(...) { return thirdMeterReadback.hasValue; }
+ }
+
+ radar::D3D11ReadbackResult readbackResult{};
+ if(thirdMeterReadback.readback.TryReadback(context,
+    thirdMeterReadback.pixels.data(),cropSize*4,requiredBytes,readbackResult) &&
+    readbackResult.width==cropSize&&readbackResult.height==cropSize&&
+    readbackResult.frameId<=thirdMeterReadback.frameId&&
+    thirdMeterReadback.frameId-readbackResult.frameId<=30) {
+  const radar::PixelBufferView image{
+   thirdMeterReadback.pixels.data(),readbackResult.width,readbackResult.height,
+   readbackResult.rowPitchBytes,readbackResult.channelOrder};
+  const radar::MeterColorCandidate candidate{candidateColor};
+  const std::size_t maximumFillWidth=std::clamp<std::size_t>(
+   static_cast<std::size_t>(std::llround(43.0*static_cast<double>(cropSize)/142.0)),
+   1,cropSize);
+  const std::size_t minimumMatches=std::max<std::size_t>(2,(cropSize*2)/142);
+  const radar::MeterPixelSampleConfig config{
+   {0,0,cropSize,cropSize},maximumFillWidth,minimumMatches,20};
+  radar::MeterPixelSample sample{};
+  if(radar::SampleHorizontalMeter(image,config,&candidate,1,sample)) {
+   if(sample.matchedPixelCount==0) {
+    if(thirdMeterReadback.hasAnchor&&thirdMeterReadback.stableFrames>=3) {
+     thirdMeterReadback.value=0.0;
+     thirdMeterReadback.hasValue=true;
+    }
+   } else if(sample.fillHeight>=2&&sample.confidence>=0.45&&
+             sample.rawRunWidth<=maximumFillWidth+4) {
+    const auto withinTwo=[](std::size_t a,std::size_t b) noexcept {
+     return a>b?a-b<=2:b-a<=2;
+    };
+    const bool sameAnchor=thirdMeterReadback.hasAnchor&&
+     withinTwo(sample.fillStartColumn,thirdMeterReadback.anchorColumn)&&
+     withinTwo(sample.fillStartRow,thirdMeterReadback.anchorRow);
+    if(sameAnchor) {
+     if(thirdMeterReadback.stableFrames<1000)++thirdMeterReadback.stableFrames;
+    } else {
+     thirdMeterReadback.anchorColumn=sample.fillStartColumn;
+     thirdMeterReadback.anchorRow=sample.fillStartRow;
+     thirdMeterReadback.hasAnchor=true;
+     thirdMeterReadback.stableFrames=1;
+    }
+    if(thirdMeterReadback.stableFrames>=3) {
+     thirdMeterReadback.value=sample.normalizedValue;
+     thirdMeterReadback.hasValue=true;
+    }
+   }
+  }
+ }
+
+ const D3D11_BOX box{
+  static_cast<UINT>(left),static_cast<UINT>(top),0,
+  static_cast<UINT>(left+cropSize),static_cast<UINT>(top+cropSize),1};
+ thirdMeterReadback.readback.Queue(device,context,source,box,++thirdMeterReadback.frameId);
+ normalizedValue=thirdMeterReadback.value;
+ return thirdMeterReadback.hasValue;
+}
+
 void OnPresent(void* opaque) noexcept{
  if(!registrationRequested.load(std::memory_order_acquire))return;
  callbackInvoked.store(true,std::memory_order_release);
  const std::uint64_t nowMs=GetTickCount64();
  const std::uint64_t publishedAt=statePublishedAtMs.load(std::memory_order_acquire);
  if(!IsOverlayStateFresh(nowMs,publishedAt,kMaximumOverlayStateAgeMs)||
-    !visible.load(std::memory_order_acquire)||!opaque)return;
+    !visible.load(std::memory_order_acquire)||!opaque) {
+  if(thirdMeterReadback.cropSize!=0)ResetThirdMeterReadback();
+  return;
+ }
  auto* chain=static_cast<IDXGISwapChain*>(opaque); DXGI_SWAP_CHAIN_DESC sd{};
  if(FAILED(chain->GetDesc(&sd))||!sd.OutputWindow||!sd.BufferDesc.Width||!sd.BufferDesc.Height)return;
  ComPtr<ID3D11Device> device;
  if(FAILED(chain->GetDevice(__uuidof(ID3D11Device),reinterpret_cast<void**>(device.GetAddressOf())))||!device)return;
- if(rendererDevice.Get()!=device.Get()){renderer.Reset();rendererDevice=device;initAttempted=false;}
+ if(rendererDevice.Get()!=device.Get()){
+  renderer.Reset();rendererDevice=device;initAttempted=false;ResetThirdMeterReadback();
+ }
  ComPtr<ID3D11DeviceContext> context;device->GetImmediateContext(context.GetAddressOf());if(!context)return;
  if(!renderer.IsInitialized()){
   if(initAttempted)return;
@@ -60,12 +199,19 @@ void OnPresent(void* opaque) noexcept{
  // User-provided gameplay minimap_mask: align L/B, pos .020/.032, size .111/.159.
  constexpr double x=.020,y=.032,w=.111,h=.159;
  const double cx=(x+w*.5)*vp.Width,cy=(1.0-y-h*.5)*vp.Height;
- const double radius=std::min(w*vp.Width,h*vp.Height)*.5*kDiscToMapRadiusScale;
- if(!std::isfinite(radius)||radius<12.0)return;
+ const double mapRadius=std::min(w*vp.Width,h*vp.Height)*.5;
+ const double radius=mapRadius*kDiscToMapRadiusScale;
+ if(!std::isfinite(mapRadius)||!std::isfinite(radius)||radius<12.0)return;
  radar::RingBandGeometry band{};if(!radar::BuildRingBandGeometry(kMeterFieldRadius,kMeterFieldRadius,band))return;
  const double hv=double(healthRatio.load(std::memory_order_relaxed))/10000.0;
  const double av=double(armorRatio.load(std::memory_order_relaxed))/10000.0;
- const double tv=double(thirdSegmentRatio.load(std::memory_order_relaxed))/10000.0;
+ const radar::Rgba8 thirdCandidate=Unpack(abilityColor.load(std::memory_order_relaxed));
+ double sampledThird=0.0;
+ const bool hasThirdSample=UpdateThirdMeterSample(
+  device.Get(),context.Get(),back.Get(),vp.TopLeftX+cx,vp.TopLeftY+cy,
+  mapRadius,thirdCandidate,sampledThird);
+ const double tv=hasThirdSample?sampledThird:
+  double(thirdSegmentRatio.load(std::memory_order_relaxed))/10000.0;
  // The third segment is air underwater; special ability remains unresolved.
  radar::RingRenderPlan plan{};
  if(!radar::BuildRingRenderPlan(band,{hv,av,tv},{1.0,1.0,1.0},.022,plan))return;
@@ -91,7 +237,7 @@ bool RegisterRadarOverlayCallback(const ScriptHookVApi& api) noexcept{
 }
 void UnregisterRadarOverlayCallback(const ScriptHookVApi& api) noexcept{
  if(registrationRequested.exchange(false,std::memory_order_acq_rel))api.UnregisterPresentCallback(&OnPresent);
- renderer.Reset();rendererDevice.Reset();initAttempted=false;
+ renderer.Reset();rendererDevice.Reset();initAttempted=false;ResetThirdMeterReadback();
  {std::lock_guard<std::mutex> lock(maskImageMutex);maskImage={};}
  discArtworkAvailable.store(false,std::memory_order_release);
  visible.store(false,std::memory_order_release);

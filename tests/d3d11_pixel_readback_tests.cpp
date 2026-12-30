@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <iostream>
 #include <thread>
+#include <vector>
 
 namespace
 {
@@ -946,6 +947,88 @@ namespace
             "cropped meter pixels produce the expected half-width sample");
     }
 
+    bool TestScaleformStageMeterReadback(ID3D11Device* device,
+        ID3D11DeviceContext* context)
+    {
+        constexpr UINT stageSize = 142;
+        constexpr std::size_t rowPitch = stageSize * 4;
+        std::vector<std::uint8_t> sourcePixels(stageSize * stageSize * 4, 0);
+        for (std::size_t y = 68; y < 72; ++y)
+        {
+            for (std::size_t x = 40; x < 62; ++x)
+            {
+                std::uint8_t* pixel = sourcePixels.data() + y * rowPitch + x * 4;
+                pixel[0] = 255;
+                pixel[1] = 220;
+                pixel[2] = 0;
+                pixel[3] = 255;
+            }
+        }
+
+        D3D11_TEXTURE2D_DESC desc{};
+        desc.Width = stageSize;
+        desc.Height = stageSize;
+        desc.MipLevels = 1;
+        desc.ArraySize = 1;
+        desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        desc.SampleDesc.Count = 1;
+        desc.Usage = D3D11_USAGE_DEFAULT;
+
+        D3D11_SUBRESOURCE_DATA initialData{};
+        initialData.pSysMem = sourcePixels.data();
+        initialData.SysMemPitch = static_cast<UINT>(rowPitch);
+        initialData.SysMemSlicePitch = static_cast<UINT>(sourcePixels.size());
+
+        ComPtr<ID3D11Texture2D> texture;
+        if (!Check(SUCCEEDED(device->CreateTexture2D(
+            &desc, &initialData, texture.GetAddressOf())),
+            "WARP creates a synthetic 142x142 minimap Scaleform stage"))
+        {
+            return false;
+        }
+
+        D3D11PixelReadback readback;
+        const D3D11_BOX fullStage{ 0, 0, 0, stageSize, stageSize, 1 };
+        if (!Check(readback.Queue(device, context, texture.Get(),
+            fullStage, 1),
+            "full Scaleform stage is queued for asynchronous readback"))
+        {
+            return false;
+        }
+        context->Flush();
+
+        std::vector<std::uint8_t> copiedPixels(sourcePixels.size());
+        D3D11ReadbackResult readbackResult{};
+        if (!Check(WaitForReadback(readback, context, copiedPixels.data(),
+            rowPitch, copiedPixels.size(), readbackResult),
+            "full Scaleform stage is copied from the GPU staging texture"))
+        {
+            return false;
+        }
+
+        const PixelBufferView image{
+            copiedPixels.data(), readbackResult.width, readbackResult.height,
+            readbackResult.rowPitchBytes, readbackResult.channelOrder
+        };
+        const MeterColorCandidate candidate[]{ { Rgba8{ 255, 220, 0, 255 } } };
+        const MeterPixelSampleConfig config{
+            PixelRect{ 0, 0, stageSize, stageSize }, 43, 2, 12
+        };
+        MeterPixelSample sample{};
+        if (!Check(SampleHorizontalMeter(image, config, candidate, 1, sample),
+            "full-stage scan locates the original Scaleform ability fill"))
+        {
+            return false;
+        }
+
+        return Check(sample.valid && sample.fillStartColumn == 40 &&
+            sample.fillStartRow == 68 && sample.fillHeight == 4 &&
+            sample.rawRunWidth == 22 && sample.filledColumns == 22 &&
+            std::abs(sample.normalizedValue - (22.0 / 43.0)) < 0.001 &&
+            sample.confidence > 0.99,
+            "0.43 width contract and sampled pixel bounds produce the expected live meter percentage");
+    }
+
     bool TestMultisampleResolve(ID3D11Device* device,
         ID3D11DeviceContext* context)
     {
@@ -1106,6 +1189,7 @@ int main()
         !TestDeferredContextRejected(device.Get()) ||
         !TestSingleThreadedContextStateGuard() ||
         !TestRgbaCropAndMeterSampling(device.Get(), context.Get()) ||
+        !TestScaleformStageMeterReadback(device.Get(), context.Get()) ||
         !TestBgraChannelOrder(device.Get(), context.Get()) ||
         !TestMultisampleResolve(device.Get(), context.Get()))
     {
