@@ -1,6 +1,6 @@
 # In-game verification gate
 
-Status: **no user test requested yet**. The next in-game test package will be prepared only after the runtime path and its safety conditions are implemented and covered by automated checks.
+Status: **first controlled prototype test candidate**. This is not a feature-complete radar release. It is intended to validate the optional D3D11 overlay callback, small-gameplay-radar placement, geometry-only ring fallback, and pause-map exclusion while leaving all original HUD meters and map rendering untouched.
 
 ## Previous diagnostic — historical, do not repeat
 
@@ -28,6 +28,18 @@ It did **not** establish that the handle controlled the active game-owned gamepl
 - Present callback registration requests and actual callback invocation are tracked separately; `present_callback_invoked=1` is written later by the script thread when the callback has run.
 - The optional D3D11 Present overlay and its gameplay-only timing still require in-game validation.
 - The ActionScript parameter lists for the four meter methods are known, but their engine-side native argument types and order remain unverified.
+
+## Scope of the first prototype test
+
+The first test is deliberately narrow:
+
+- Verify that Script Hook V loads the ASI and the optional Present callback is actually invoked.
+- Verify that the generated ring geometry appears around the **small gameplay HUD radar** at the expected screen position.
+- Verify that the ring overlay is absent from the pause-menu map.
+- Verify that the original rectangular map, original health/armor/ability/air bars, satnav, and other minimap elements remain present and unchanged.
+- Verify that the ring can render without a custom `radardisc.png`; in that case the runtime uses an opaque 1x1 geometry-only fallback.
+
+This test does **not** validate the final circular map mask, blip/GPS clipping, expanded-radar layout, whole-radar positioning, special-ability percentage, underwater-air percentage, original meter suppression, or low-health warning colour. The third ring segment is intentionally empty in this prototype. Do not describe a successful prototype test as completion of those features.
 
 ## Requirements for the next user test
 
