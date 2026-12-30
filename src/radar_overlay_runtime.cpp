@@ -126,7 +126,7 @@ bool UpdateThirdMeterSample(
  const std::size_t requiredBytes=cropSize*cropSize*4;
  if(thirdMeterReadback.pixels.size()!=requiredBytes) {
   try { thirdMeterReadback.pixels.resize(requiredBytes); }
-  catch(...) { return thirdMeterReadback.hasValue; }
+  catch(...) { return returnCurrentValue(); }
  }
 
  radar::D3D11ReadbackResult readbackResult{};

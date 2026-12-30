@@ -1,8 +1,8 @@
 # Script Hook V presentation and texture overlay research
 
-> **Architecture boundary:** The D3D11/WARP ring renderer described below is a test-only experiment for validating geometry, shader output, and pixel readback. It is not the project's selected in-game meter renderer. GTa4StyleRadar's primary design requirement is to preserve GTA V's original health, armor, special-ability, and oxygen meter mechanisms wherever possible, including the game's live value flow and state/transition behavior. Investigate adapting the original minimap/HUD meter presentation first. A custom arc renderer is only a fallback for presentation details that cannot be achieved through a verified original mechanism; it must not silently replace the original meter system.
+> **Architecture boundary:** The D3D11 ring renderer is currently wired into the experimental Present callback and is exercised by WARP tests for geometry, shader output, and pixel readback. It is not yet a production-verified in-game presentation path. GTa4StyleRadar's primary requirement remains preserving the original game's health, armor, special-ability, and oxygen update mechanisms, including live values and contextual transitions. The current prototype uses the ASI-owned ring as an experimental presentation layer while sampling the original ability/air fill; it does not replace the original game's value-update logic. Continue investigating whether the original minimap/HUD presentation can be adapted more directly.
 
-Status: the source now contains an **experimental optional D3D11 Present callback and ASI-owned ring renderer**. When the optional Script Hook V Present callback exports are available, the runtime registers the callback; the Script Hook V script thread samples health, armor, underwater air and HUD palette colours, then publishes a snapshot for the callback. The callback attempts to draw the ring only when the runtime's current gameplay-radar checks pass and the external alpha-mask texture is loaded. This path is implemented in source and covered by build/tests, but it has **not been validated in game**. Callback availability, ordering relative to the complete HUD, gameplay-only timing, actual placement, alpha appearance, resize/device-reset behavior and pause-map exclusion remain unverified. It does not clip the original map, blips, off-screen indicators or GPS, and it does not suppress the original Scaleform meter artwork. The special-ability percentage remains unresolved. The custom arc renderer is an experimental fallback, not the selected production meter architecture; adapting the original Scaleform meter mechanisms remains the priority.
+Status: the source contains an **experimental D3D11 Present callback and ASI-owned ring renderer**. When the optional Script Hook V Present callback exports are available, the runtime registers the callback outside `DllMain`; the Script Hook V script thread samples health, armor, underwater context and HUD palette colours, then publishes a snapshot. The Present callback asynchronously reads a minimap-stage crop to sample the original ability/air fill and draws the ring when the current gameplay-radar checks pass and the external alpha-mask texture is loaded. The air ratio comes from the original rendered fill, not underwater seconds; no native special-ability percentage getter is assumed. The runtime submits only `SET_HEALTH_ARMOUR_BAR_VISIBLE(false)`; the ability and air clips remain visible because they supply the third-meter sample. This path is implemented in source and covered by build/tests, but it has **not been validated in game**. Callback ordering relative to the complete HUD, gameplay-only timing, actual placement, alpha appearance, resize/device-reset behavior, visible health/armour suppression and pause-map exclusion remain unverified. It does not clip the original map, blips, off-screen indicators or GPS.
 
 ## 1. Script Hook V SDK rendering APIs
 
@@ -25,7 +25,7 @@ The SDK header also documents a separate `PresentCallback` API:
 
 The header comments identify the callback as an `IDXGISwapChain::Present` callback, called immediately before the actual `Present` method. Render-test calls do not trigger it. The opaque callback parameter is shown in the header's example signature as an `IDXGISwapChain*`. The header explicitly warns that native calls must not be made inside the callback. Registration is documented for DLL attach and unregistration for DLL detach.
 
-This callback is a candidate for custom Direct3D drawing only after the actual callback parameter, game device/context, thread, and graphics-state lifecycle have been verified. It is not required merely to call `drawTexture`, and the project must not register it until the Script Hook V runtime dependency and lifecycle are integrated safely.
+The runtime now registers this callback when the optional Script Hook V exports resolve, after the bootstrap worker has left `DllMain`. The callback receives the swap chain and performs only D3D11 work; all game-native sampling remains on the Script Hook V script thread. The actual target-game callback order, device/context, thread, graphics-state lifecycle and visible result still require in-game verification. The project does not use `drawTexture` for the current ring renderer.
 
 Source evidence:
 - Public Script Hook V SDK header reproduction, including original SDK copyright and API comments: https://github.com/DevBlocky/ScriptHookV_Template/blob/master/inc/main.h
@@ -44,10 +44,10 @@ The public SDK header establishes the following separation:
 | `drawTexture` | Same thread as native calls | Update texture instances from the registered script thread |
 | Native calls | Script Hook V script/native context | Never call from the Present callback |
 | Present callback | Immediately before swap-chain Present | Use only for graphics work that has been independently validated |
-| Callback registration | DLL attach | Register only after the runtime dependency/lifecycle is explicitly integrated |
-| Callback unregistration | DLL detach | Unregister before plugin teardown |
+| Callback registration | SDK header describes DLL attach | Project registers after export resolution from the bootstrap worker, outside `DllMain` |
+| Callback unregistration | SDK header describes DLL detach | Project unregisters during runtime teardown before renderer resources are released |
 
-The existing project starts a read-only worker from DllMain. That worker is not the Script Hook V script thread and must not call `createTexture`, `drawTexture`, or game natives. The current bootstrap remains inert until the Script Hook V SDK interface is added and validated.
+The existing project starts a bootstrap worker from `DllMain` and defers Script Hook V registration until it is safe to leave the loader lock. That worker is not the Script Hook V script thread and must not call `createTexture`, `drawTexture`, or game natives. The script thread performs native sampling; the Present callback performs D3D11 work only.
 
 Any state needed by a Present callback must be sampled on the script thread and transferred through a small, race-safe snapshot. The callback must not invoke natives or wait for the script thread.
 
@@ -57,7 +57,7 @@ Any state needed by a Present callback must be sampled on the script thread and 
 |---|---|---|
 | Draw ASI-owned `radardisc.png` | `createTexture` + repeated `drawTexture` calls | Documented candidate; not implemented |
 | Draw a static pre-rendered segment texture | `drawTexture` with RGBA tint | Documented candidate; variable fill semantics and asset strategy still unresolved |
-| Draw arbitrary dynamic ring geometry | Custom graphics work from Present callback, or another verified renderer | Possible in principle; not yet implemented or validated |
+| Draw arbitrary dynamic ring geometry | Custom graphics work from Present callback | Implemented in the experimental runtime and WARP-tested; in-game output remains unverified |
 | Clip original map tiles to a circle | Not provided by these APIs | Unsolved |
 | Clip original blips/off-screen markers | Not provided by these APIs | Unsolved |
 | Clip original GPS route | Not provided by these APIs | Unsolved |
@@ -101,11 +101,11 @@ References:
 
 ## 6. Next implementation research
 
-1. Integrate the Script Hook V SDK dependency without vendoring proprietary runtime binaries or copying unrelated mod code.
-2. Confirm the exact runtime exports and supported Legacy build compatibility.
-3. Build a script-thread-only, read-only state sampler; do not activate any overlay until its visibility policy is safe.
-4. Add a non-invasive texture API adapter for `createTexture` / `drawTexture`, initially behind a disabled feature gate.
-5. Separately solve original map/blip/GPS clipping and original meter-art suppression. Neither may be approximated by a late overlay.
+1. Validate the integrated Script Hook V exports and Present callback on the supported Legacy builds.
+2. Verify callback ordering, viewport alignment, resize/device-reset handling, state restoration and gameplay-only timing in game.
+3. Improve the third-meter readback against actual small and expanded radar layouts, including colour collisions and zero-fill behavior.
+4. Establish a standalone Legacy map/blip/GPS clipping path; do not substitute Cfx-only APIs or a late opaque overlay.
+5. Establish a way to suppress original ability/air artwork without losing the live values required by the ring.
 
 No game-specific address, signature, offset, or internal renderer symbol is proposed here.
 
@@ -118,7 +118,7 @@ Only 8-bit `R8G8B8A8` and `B8G8R8A8` UNORM/SRGB formats are accepted. The channe
 
 All methods must be called on the same render thread and immediate context. No native calls, file I/O, heap allocation, or waits occur inside this helper. The caller must handle unsupported formats, device changes, swap-chain resize, crop-coordinate selection, callback lifecycle, and gameplay-only gating.
 
-The CPU sampler has unit tests for synthetic RGBA/BGRA images. A Windows CI test now creates a D3D11 WARP device and exercises a real single-sample texture crop, asynchronous staging readback, frame/dimension metadata, RGBA and BGRA channel-order reporting, and the hand-off from readback pixels to the CPU meter sampler. The test also creates a 4x multisampled RGBA8 render target, resolves it to a single-sample texture, and verifies the cropped pixel values. This validates the helper's resolve path on a software D3D11 device; it does not validate the game's swap chain, Present timing, resize/device-reset lifecycle, or actual HUD pixel coordinates. The component is not registered or enabled in the game yet.
+The CPU sampler has unit tests for synthetic RGBA/BGRA images. A Windows CI test now creates a D3D11 WARP device and exercises a real single-sample texture crop, asynchronous staging readback, frame/dimension metadata, RGBA and BGRA channel-order reporting, and the hand-off from readback pixels to the CPU meter sampler. The test also creates a 4x multisampled RGBA8 render target, resolves it to a single-sample texture, and verifies the cropped pixel values. This validates the helper's resolve path on a software D3D11 device; it does not validate the game's swap chain, Present timing, resize/device-reset lifecycle, or actual HUD pixel coordinates. The component is registered in the experimental Present callback and enabled for the third-meter sample; WARP tests validate the helper, but actual HUD coordinates and target-game behavior remain unverified.
 
 
 Microsoft API contracts used by the WARP test:
@@ -154,9 +154,9 @@ References:
 - Microsoft `ID3D11Device1::CreateDeviceContextState`: https://learn.microsoft.com/en-us/windows/win32/api/d3d11_1/nf-d3d11_1-id3d11device1-createdevicecontextstate
 
 
-## WARP-only experimental D3D11 ring renderer
+## D3D11 ring renderer — WARP-tested and wired into the experimental runtime
 
-A test renderer converts the existing `RingRenderPlan` into coloured D3D11 triangle geometry and draws it into a caller-supplied render-target view. This exists solely to exercise geometry and pixel output in an isolated test target; it is not the intended production path for GTA V's status meters. It uses caller-supplied meter colours and outline colour; it contains no hardcoded game palette values. The health, armor and special-ability fill amounts come from the supplied plan, while the existing radial wave-fill geometry determines the animated terminal edge.
+The runtime renderer converts the existing `RingRenderPlan` into coloured D3D11 triangle geometry and draws it into the game's Present backbuffer through the optional callback. The same renderer is exercised against an off-screen WARP target for deterministic geometry and pixel-output tests. Its in-game path is experimental and not yet visually verified. It uses caller-supplied meter colours and outline colour; it contains no hardcoded game palette values. The health, armor and special-ability fill amounts come from the supplied plan, while the existing radial wave-fill geometry determines the animated terminal edge.
 
 The renderer:
 - accepts an existing immediate D3D11 device/context and a caller-selected render target;
@@ -175,9 +175,9 @@ A WARP test renders a 128×128 ring target using synthetic colours and verifies 
 - an empty special-ability segment;
 - the outer outline.
 
-This validates the off-screen D3D11 draw path and state restoration on a software device. It does not identify or access GTA V's backbuffer, prove the correct in-game viewport/position, establish Present callback order, or provide gameplay-only gating. The renderer is not registered with the game and is not active in the ASI runtime.
+This validates the off-screen D3D11 draw path and state restoration on a software device. The renderer is wired to the game's optional Present callback, but WARP tests do not prove the actual GTA V backbuffer, correct in-game viewport/position, callback order, or gameplay-only gating.
 
-The renderer draws only the ring presentation. It does not clip the game's original map, blips or GPS, suppress the original Scaleform meter art, sample live game values, or alter the pause-map presentation.
+The renderer draws only the ASI-owned ring presentation. It does not clip the game's original map, blips or GPS, and it does not alter the pause-map presentation. The script thread samples health/armour and palette state; the Present callback samples the original third-meter fill. Only the health/armour Scaleform visibility setter is submitted; ability/air artwork remains visible.
 
 
 ## WARP ring-fill triangulation regression
