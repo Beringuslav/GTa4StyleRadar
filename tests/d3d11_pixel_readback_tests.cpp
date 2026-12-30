@@ -637,13 +637,10 @@ namespace
         {
             return false;
         }
+        // Sample inside the white field but away from the three divider strokes,
+        // which meet at the center and are intentionally opaque.
         const std::uint8_t* preservedAlphaPixel =
-            preservedAlphaPixels.data() + 64 * preservedAlphaResult.rowPitchBytes + 64 * 4;
-        std::cerr << "Disc alpha diagnostic RGBA="
-            << static_cast<unsigned int>(preservedAlphaPixel[0]) << ','
-            << static_cast<unsigned int>(preservedAlphaPixel[1]) << ','
-            << static_cast<unsigned int>(preservedAlphaPixel[2]) << ','
-            << static_cast<unsigned int>(preservedAlphaPixel[3]) << '\\n';
+            preservedAlphaPixels.data() + 64 * preservedAlphaResult.rowPitchBytes + 75 * 4;
         if (!Check(preservedAlphaPixel[0] < 10 &&
             preservedAlphaPixel[1] < 10 && preservedAlphaPixel[2] < 10 &&
             preservedAlphaPixel[3] >= 120 && preservedAlphaPixel[3] <= 135,
