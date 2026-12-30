@@ -8,6 +8,7 @@
 #include <dxgi.h>
 #include <wrl/client.h>
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <mutex>
@@ -42,7 +43,7 @@ struct ThirdMeterReadbackState {
  std::vector<std::uint8_t> pixels;
  std::uint64_t frameId=0,lastAcceptedFrameId=0;
  std::size_t cropSize=0,cropLeft=0,cropTop=0;
- std::uint32_t candidateKey=0;
+ std::uint64_t candidateKey=0;
  bool hasCandidate=false;
  bool hasAnchor=false;
  std::size_t anchorColumn=0,anchorRow=0;
@@ -71,7 +72,8 @@ void ResetThirdMeterReadback() noexcept {
 
 bool UpdateThirdMeterSample(
  ID3D11Device* device,ID3D11DeviceContext* context,ID3D11Texture2D* source,
- double centerX,double centerY,double mapRadius,const radar::Rgba8& candidateColor,
+ double centerX,double centerY,double mapRadius,
+ const radar::MeterColorCandidate* candidates,std::size_t candidateCount,
  double& normalizedValue) noexcept {
  normalizedValue=0.0;
  const auto returnCurrentValue=[&]() noexcept {
@@ -82,7 +84,10 @@ bool UpdateThirdMeterSample(
   return thirdMeterReadback.hasValue;
  };
  if(!device||!context||!source||!std::isfinite(centerX)||!std::isfinite(centerY)||
-    !std::isfinite(mapRadius)||mapRadius<=0.0||candidateColor.a==0)return returnCurrentValue();
+    !std::isfinite(mapRadius)||mapRadius<=0.0||candidates==nullptr||
+    candidateCount==0||candidateCount>8)return returnCurrentValue();
+ for(std::size_t i=0;i<candidateCount;++i)
+  if(candidates[i].color.a==0)return returnCurrentValue();
  D3D11_TEXTURE2D_DESC desc{};source->GetDesc(&desc);
  const double diameter=mapRadius*2.0;
  if(!std::isfinite(diameter)||diameter<16.0||
@@ -112,7 +117,15 @@ bool UpdateThirdMeterSample(
   thirdMeterReadback.value=0.0;
   thirdMeterReadback.hasValue=false;
  }
- const std::uint32_t key=Pack(candidateColor);
+ // Key the entire candidate palette. Underwater air uses both its
+ // normal light-blue fill and the original low-air red warning fill.
+ std::uint64_t key=14695981039346656037ULL;
+ key^=static_cast<std::uint64_t>(candidateCount);
+ key*=1099511628211ULL;
+ for(std::size_t i=0;i<candidateCount;++i) {
+  key^=Pack(candidates[i].color);
+  key*=1099511628211ULL;
+ }
  if(!thirdMeterReadback.hasCandidate||thirdMeterReadback.candidateKey!=key) {
   thirdMeterReadback.candidateKey=key;
   thirdMeterReadback.hasCandidate=true;
@@ -138,7 +151,6 @@ bool UpdateThirdMeterSample(
   const radar::PixelBufferView image{
    thirdMeterReadback.pixels.data(),readbackResult.width,readbackResult.height,
    readbackResult.rowPitchBytes,readbackResult.channelOrder};
-  const radar::MeterColorCandidate candidate{candidateColor};
   const std::size_t maximumFillWidth=std::clamp<std::size_t>(
    static_cast<std::size_t>(std::llround(43.0*static_cast<double>(cropSize)/142.0)),
    1,cropSize);
@@ -146,7 +158,7 @@ bool UpdateThirdMeterSample(
   const radar::MeterPixelSampleConfig config{
    {0,0,cropSize,cropSize},maximumFillWidth,minimumMatches,20,2};
   radar::MeterPixelSample sample{};
-  if(radar::SampleHorizontalMeter(image,config,&candidate,1,sample)) {
+  if(radar::SampleHorizontalMeter(image,config,candidates,candidateCount,sample)) {
    if(sample.matchedPixelCount==0) {
     if(thirdMeterReadback.hasAnchor&&thirdMeterReadback.stableFrames>=3) {
      if(radar::AdvanceMissingMeterSampleCount(thirdMeterReadback.missingFrames,3)) {
@@ -232,18 +244,20 @@ void OnPresent(void* opaque) noexcept{
  radar::RingBandGeometry band{};if(!radar::BuildRingBandGeometry(kMeterFieldRadius,kMeterFieldRadius,band))return;
  const double hv=double(healthRatio.load(std::memory_order_relaxed))/10000.0;
  const double av=double(armorRatio.load(std::memory_order_relaxed))/10000.0;
- const radar::Rgba8 thirdCandidate=Unpack(abilityColor.load(std::memory_order_relaxed));
+ const bool airContext=underwaterMeterActive.load(std::memory_order_acquire);
+ const radar::Rgba8 baseThirdColor=Unpack(abilityColor.load(std::memory_order_relaxed));
+ const radar::Rgba8 airWarning=Unpack(airWarningColor.load(std::memory_order_relaxed));
+ const std::array<radar::MeterColorCandidate,2> thirdCandidates{{
+  {baseThirdColor},{airWarning}}};
+ const std::size_t thirdCandidateCount=airContext?2:1;
  double sampledThird=0.0;
  const bool hasThirdSample=UpdateThirdMeterSample(
   device.Get(),context.Get(),back.Get(),vp.TopLeftX+cx,vp.TopLeftY+cy,
-  mapRadius,thirdCandidate,sampledThird);
+  mapRadius,thirdCandidates.data(),thirdCandidateCount,sampledThird);
  const double tv=hasThirdSample?sampledThird:
   double(thirdSegmentRatio.load(std::memory_order_relaxed))/10000.0;
- const bool airContext=underwaterMeterActive.load(std::memory_order_acquire);
- const radar::Rgba8 baseThirdColor=Unpack(abilityColor.load(std::memory_order_relaxed));
  const radar::Rgba8 renderedThirdColor=airContext&&hasThirdSample
-  ?radar::SelectAirMeterColor(tv,baseThirdColor,
-    Unpack(airWarningColor.load(std::memory_order_relaxed)))
+  ?radar::SelectAirMeterColor(tv,baseThirdColor,airWarning)
   :baseThirdColor;
  radar::RingRenderPlan plan{};
  if(!radar::BuildRingRenderPlan(band,{hv,av,tv},{1.0,1.0,1.0},.022,plan))return;
