@@ -8,6 +8,7 @@
 
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <iostream>
 #include <thread>
@@ -393,20 +394,65 @@ namespace
         };
 
         const std::uint8_t* center = pixelAt(64, 64);
-        const std::uint8_t* health = pixelAt(87, 50);
-        const std::uint8_t* armor = pixelAt(78, 87);
-        const std::uint8_t* emptyAbility = pixelAt(41, 50);
         const std::uint8_t* outerContour = pixelAt(64, 34);
 
+        std::size_t healthPixels = 0;
+        std::size_t armorPixels = 0;
+        std::size_t abilityPixels = 0;
+        for (std::size_t y = 0; y < targetHeight; ++y)
+        {
+            for (std::size_t x = 0; x < targetWidth; ++x)
+            {
+                const std::uint8_t* pixel = pixelAt(x, y);
+                const double dx = static_cast<double>(x) + 0.5 - 64.0;
+                const double dy = static_cast<double>(y) + 0.5 - 64.0;
+                const double radius = std::sqrt(dx * dx + dy * dy);
+                if (radius < 24.5 || radius > 29.5)
+                {
+                    continue;
+                }
+
+                double angle = std::atan2(dx, -dy) * 180.0 / 3.14159265358979323846;
+                if (angle < 0.0)
+                {
+                    angle += 360.0;
+                }
+
+                if (pixel[0] > 200 && pixel[1] < 80 &&
+                    pixel[2] < 80 && pixel[3] > 240 &&
+                    angle > 5.0 && angle < 115.0)
+                {
+                    ++healthPixels;
+                }
+                if (pixel[1] > 150 && pixel[0] < 80 &&
+                    pixel[2] < 100 && pixel[3] > 240 &&
+                    angle > 125.0 && angle < 175.0)
+                {
+                    ++armorPixels;
+                }
+                if (pixel[2] > 150 && pixel[0] < 80 &&
+                    pixel[1] < 120 && pixel[3] > 240 &&
+                    angle > 245.0 && angle < 355.0)
+                {
+                    ++abilityPixels;
+                }
+            }
+        }
+
         const bool centerTransparent = center[3] == 0;
-        const bool healthRed = health[0] > 200 && health[1] < 80 &&
-            health[2] < 80 && health[3] > 240;
-        const bool armorGreen = armor[1] > 150 && armor[0] < 80 &&
-            armor[2] < 100 && armor[3] > 240;
-        const bool emptyAbilityTransparent = emptyAbility[3] == 0;
+        const bool healthRed = healthPixels > 100;
+        const bool armorGreen = armorPixels > 40;
+        const bool emptyAbilityTransparent = abilityPixels == 0;
         const bool contourBlack = outerContour[0] < 10 &&
             outerContour[1] < 10 && outerContour[2] < 10 &&
             outerContour[3] > 240;
+
+        if (!healthRed || !armorGreen || !emptyAbilityTransparent)
+        {
+            std::cerr << "Ring pixel counts: health=" << healthPixels
+                << " armor=" << armorPixels
+                << " ability=" << abilityPixels << '\\n';
+        }
 
         return Check(centerTransparent,
             "ring renderer leaves the center transparent") &&
