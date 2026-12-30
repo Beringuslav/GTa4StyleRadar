@@ -176,7 +176,8 @@ namespace
         const bool gameMatches =
             HIWORD(gameVersion.dwFileVersionMS) == 1 &&
             LOWORD(gameVersion.dwFileVersionMS) == 0 &&
-            HIWORD(gameVersion.dwFileVersionLS) == 3889 &&
+            (HIWORD(gameVersion.dwFileVersionLS) == 3725 ||
+             HIWORD(gameVersion.dwFileVersionLS) == 3889) &&
             LOWORD(gameVersion.dwFileVersionLS) == 0;
 
         const bool scriptHookMatches =
@@ -204,6 +205,17 @@ namespace gt4sr::runtime
             SetScaleformProbeApproval(false);
             return 0;
         }
+
+        // The ASI can receive DLL_PROCESS_ATTACH before ScriptHookV.dll has
+        // finished loading. Wait outside the loader lock, then resolve exports
+        // and register the script thread from this worker thread.
+        for (unsigned attempt = 0;
+             attempt < 300 && GetModuleHandleW(L"ScriptHookV.dll") == nullptr;
+             ++attempt)
+        {
+            Sleep(100);
+        }
+        const bool scriptHookRegistrationStarted = RegisterScaleformProbe(self);
 
         std::ostringstream log;
         log << "\r\n[GTa4StyleRadar] runtime diagnostics start\r\n";
@@ -260,16 +272,17 @@ namespace gt4sr::runtime
             break;
         }
 
-        const bool scaleformProbeApproved =
-            gameVersionAvailable &&
-            scriptHookStatus == ModuleProbeStatus::VersionAvailable &&
-            IsApprovedScaleformProbePair(fileVersion, scriptHookVersion);
+        const bool scaleformProbeApproved = approvedPair;
         SetScaleformProbeApproval(scaleformProbeApproved);
         log << "scaleform_probe_profile="
             << (scaleformProbeApproved
-                ? "legacy_1.0.3889.0_shv_1.0.1158.13"
+                ? (HIWORD(fileVersion.dwFileVersionLS) == 3725
+                    ? "legacy_1.0.3725.0_shv_1.0.1158.13"
+                    : "legacy_1.0.3889.0_shv_1.0.1158.13")
                 : "disabled_unapproved_pair")
             << "\r\n";
+        log << "scripthookv_registration_attempted="
+            << (scriptHookRegistrationStarted ? 1 : 0) << "\r\n";
 
         const ScaleformProbeStatus scaleformStatus = GetScaleformProbeStatus();
         log << "scripthookv_exports="
