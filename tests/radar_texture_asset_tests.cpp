@@ -51,6 +51,22 @@ int main()
         return 1;
     }
 
+    gt4sr::assets::Rgba8Image lowAlphaWhiteField;
+    lowAlphaWhiteField.width = 2;
+    lowAlphaWhiteField.height = 1;
+    lowAlphaWhiteField.pixels = {
+        255, 255, 255, 35, 0, 0, 0, 0
+    };
+    if (!Check(lowAlphaWhiteField.HasUsableAlphaMask(),
+        "low-alpha white field retains a usable artwork silhouette") ||
+        !Check(lowAlphaWhiteField.HasUsableWhiteMeterField(),
+            "white RGB field with source alpha 35 remains detectable") ||
+        !Check(lowAlphaWhiteField.HasUsableDiscMask(),
+            "the actual radardisc low-alpha white-field pattern passes validation"))
+    {
+        return 1;
+    }
+
     gt4sr::assets::Rgba8Image alphaOnly;
     alphaOnly.width = 2;
     alphaOnly.height = 1;
