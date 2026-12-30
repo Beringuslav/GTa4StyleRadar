@@ -8,7 +8,10 @@
 #endif
 #include <Windows.h>
 
+#include <string>
+
 namespace gt4sr::runtime
 {
     DWORD WINAPI RuntimeDiagnosticsThread(LPVOID moduleParameter);
+    void AppendRuntimeLog(HMODULE module, const std::string& message);
 }

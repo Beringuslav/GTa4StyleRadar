@@ -1,0 +1,33 @@
+#pragma once
+
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <Windows.h>
+
+namespace gt4sr::runtime
+{
+    struct ScaleformProbeStatus
+    {
+        bool scriptHookModuleFound = false;
+        bool requiredExportsResolved = false;
+        bool scriptThreadRegistered = false;
+        bool approvalResolved = false;
+        bool approvedBuild = false;
+        bool movieRequestCompleted = false;
+        int movieHandle = 0;
+        bool movieLoaded = false;
+        bool loadTimedOut = false;
+    };
+
+    // Registers a Script Hook V script thread. It waits for the runtime's
+    // approved build gate, then requests the original "minimap" Scaleform.
+    // It does not call movie methods, draw a movie, or change HUD visibility.
+    bool RegisterScaleformProbe(HMODULE owner) noexcept;
+    void UnregisterScaleformProbe(HMODULE owner) noexcept;
+    void SetScaleformProbeApproval(bool approved) noexcept;
+    ScaleformProbeStatus GetScaleformProbeStatus() noexcept;
+}

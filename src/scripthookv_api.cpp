@@ -1,0 +1,101 @@
+#include "gt4sr/scripthookv_api.hpp"
+
+#include <cstring>
+
+namespace gt4sr::runtime
+{
+    namespace
+    {
+        template <typename Function>
+        Function ResolveFunction(HMODULE module, const char* name) noexcept
+        {
+            if (module == nullptr || name == nullptr)
+            {
+                return nullptr;
+            }
+
+            const FARPROC address = GetProcAddress(module, name);
+            if (address == nullptr)
+            {
+                return nullptr;
+            }
+
+            static_assert(sizeof(Function) == sizeof(FARPROC));
+            Function function = nullptr;
+            std::memcpy(&function, &address, sizeof(function));
+            return function;
+        }
+    }
+
+    bool ScriptHookVApi::Resolve(HMODULE module) noexcept
+    {
+        *this = {};
+
+        if (module == nullptr)
+        {
+            return false;
+        }
+
+        scriptWait = ResolveFunction<ScriptWaitFn>(module, "scriptWait");
+        scriptRegister = ResolveFunction<ScriptRegisterFn>(module, "scriptRegister");
+        scriptUnregister = ResolveFunction<ScriptUnregisterFn>(module, "scriptUnregister");
+        nativeInit = ResolveFunction<NativeInitFn>(module, "nativeInit");
+        nativePush64 = ResolveFunction<NativePush64Fn>(module, "nativePush64");
+        nativeCall = ResolveFunction<NativeCallFn>(module, "nativeCall");
+
+        return IsComplete();
+    }
+
+    bool ScriptHookVApi::IsComplete() const noexcept
+    {
+        return scriptWait != nullptr &&
+            scriptRegister != nullptr &&
+            scriptUnregister != nullptr &&
+            nativeInit != nullptr &&
+            nativePush64 != nullptr &&
+            nativeCall != nullptr;
+    }
+
+    void ScriptHookVApi::Register(HMODULE owner, ScriptMain main) const noexcept
+    {
+        if (scriptRegister != nullptr && owner != nullptr && main != nullptr)
+        {
+            scriptRegister(owner, main);
+        }
+    }
+
+    void ScriptHookVApi::Unregister(HMODULE owner) const noexcept
+    {
+        if (scriptUnregister != nullptr && owner != nullptr)
+        {
+            scriptUnregister(owner);
+        }
+    }
+
+    void ScriptHookVApi::Wait(DWORD milliseconds) const noexcept
+    {
+        if (scriptWait != nullptr)
+        {
+            scriptWait(milliseconds);
+        }
+    }
+
+    std::uint64_t ScriptHookVApi::Invoke(
+        std::uint64_t hash,
+        std::initializer_list<std::uint64_t> arguments) const noexcept
+    {
+        if (nativeInit == nullptr || nativePush64 == nullptr || nativeCall == nullptr)
+        {
+            return 0;
+        }
+
+        nativeInit(hash);
+        for (const std::uint64_t argument : arguments)
+        {
+            nativePush64(argument);
+        }
+
+        PUINT64 result = nativeCall();
+        return result != nullptr ? result[0] : 0;
+    }
+}

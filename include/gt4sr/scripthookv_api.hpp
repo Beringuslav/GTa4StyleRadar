@@ -1,0 +1,46 @@
+#pragma once
+
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <Windows.h>
+
+#include <cstdint>
+#include <initializer_list>
+
+namespace gt4sr::runtime
+{
+    // Function signatures from the Script Hook V SDK API. Resolve them at runtime
+    // so the ASI remains inert when Script Hook V is absent or incompatible.
+    struct ScriptHookVApi
+    {
+        using ScriptMain = void (*)();
+        using ScriptWaitFn = void (*)(DWORD);
+        using ScriptRegisterFn = void (*)(HMODULE, ScriptMain);
+        using ScriptUnregisterFn = void (*)(HMODULE);
+        using NativeInitFn = void (*)(UINT64);
+        using NativePush64Fn = void (*)(UINT64);
+        using NativeCallFn = PUINT64 (*)();
+
+        ScriptWaitFn scriptWait = nullptr;
+        ScriptRegisterFn scriptRegister = nullptr;
+        ScriptUnregisterFn scriptUnregister = nullptr;
+        NativeInitFn nativeInit = nullptr;
+        NativePush64Fn nativePush64 = nullptr;
+        NativeCallFn nativeCall = nullptr;
+
+        bool Resolve(HMODULE module) noexcept;
+        bool IsComplete() const noexcept;
+
+        void Register(HMODULE owner, ScriptMain main) const noexcept;
+        void Unregister(HMODULE owner) const noexcept;
+        void Wait(DWORD milliseconds) const noexcept;
+
+        std::uint64_t Invoke(
+            std::uint64_t hash,
+            std::initializer_list<std::uint64_t> arguments) const noexcept;
+    };
+}

@@ -3,9 +3,11 @@
 #include "gt4sr/build_identity.hpp"
 #include "gt4sr/radar_asset_paths.hpp"
 #include "gt4sr/scripthookv_runtime_probe.hpp"
+#include "gt4sr/scaleform_runtime_probe.hpp"
 
 #include <cstdint>
 #include <iomanip>
+#include <mutex>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -14,6 +16,8 @@
 
 namespace
 {
+    std::mutex g_logMutex;
+
     std::wstring GetModulePath(HMODULE module)
     {
         std::vector<wchar_t> buffer(512);
@@ -70,6 +74,7 @@ namespace
 
     void WriteLog(HMODULE module, const std::string& message)
     {
+        std::lock_guard<std::mutex> lock(g_logMutex);
         const std::wstring path = BuildLogPath(module);
         if (path.empty())
         {
@@ -163,15 +168,40 @@ namespace
             << "\r\n";
         return output.str();
     }
+
+    bool IsApprovedScaleformProbePair(
+        const VS_FIXEDFILEINFO& gameVersion,
+        const gt4sr::runtime::FileVersion& scriptHookVersion)
+    {
+        const bool gameMatches =
+            HIWORD(gameVersion.dwFileVersionMS) == 1 &&
+            LOWORD(gameVersion.dwFileVersionMS) == 0 &&
+            HIWORD(gameVersion.dwFileVersionLS) == 3889 &&
+            LOWORD(gameVersion.dwFileVersionLS) == 0;
+
+        const bool scriptHookMatches =
+            scriptHookVersion.major == 1 &&
+            scriptHookVersion.minor == 0 &&
+            scriptHookVersion.build == 1158 &&
+            scriptHookVersion.revision == 13;
+
+        return gameMatches && scriptHookMatches;
+    }
 }
 
 namespace gt4sr::runtime
 {
+    void AppendRuntimeLog(HMODULE module, const std::string& message)
+    {
+        WriteLog(module, message);
+    }
+
     DWORD WINAPI RuntimeDiagnosticsThread(LPVOID moduleParameter)
     {
         HMODULE self = static_cast<HMODULE>(moduleParameter);
         if (self == nullptr)
         {
+            SetScaleformProbeApproval(false);
             return 0;
         }
 
@@ -183,6 +213,7 @@ namespace gt4sr::runtime
         {
             log << "main_pe_identity=unavailable_or_not_x64\r\n";
             log << "runtime_hooks=disabled\r\n";
+            SetScaleformProbeApproval(false);
             WriteLog(self, log.str());
             return 0;
         }
@@ -190,7 +221,8 @@ namespace gt4sr::runtime
         log << FormatIdentity(identity);
 
         VS_FIXEDFILEINFO fileVersion{};
-        if (ReadMainModuleFileVersion(fileVersion))
+        const bool gameVersionAvailable = ReadMainModuleFileVersion(fileVersion);
+        if (gameVersionAvailable)
         {
             log << FormatFileVersion(fileVersion);
         }
@@ -199,8 +231,8 @@ namespace gt4sr::runtime
             log << "main_file_version=unavailable\r\n";
         }
 
-        // No executable build has an approved gameplay-hook profile yet.
-        // Version reporting is diagnostic only; unknown/unverified builds stay inert.
+        // Only the user's confirmed Legacy + Script Hook V pair is allowed to
+        // run the non-visual Scaleform request probe. Other builds stay inert.
         log << "compatibility_profile=unverified\r\n";
 
         FileVersion scriptHookVersion{};
@@ -228,7 +260,22 @@ namespace gt4sr::runtime
             break;
         }
 
-        // Point-in-time observation only; no Script Hook V exports are resolved or called.
+        const bool scaleformProbeApproved =
+            gameVersionAvailable &&
+            scriptHookStatus == ModuleProbeStatus::VersionAvailable &&
+            IsApprovedScaleformProbePair(fileVersion, scriptHookVersion);
+        SetScaleformProbeApproval(scaleformProbeApproved);
+        log << "scaleform_probe_profile="
+            << (scaleformProbeApproved
+                ? "legacy_1.0.3889.0_shv_1.0.1158.13"
+                : "disabled_unapproved_pair")
+            << "\r\n";
+
+        const ScaleformProbeStatus scaleformStatus = GetScaleformProbeStatus();
+        log << "scripthookv_exports="
+            << (scaleformStatus.requiredExportsResolved ? "resolved" : "unavailable") << "\r\n";
+        log << "scripthookv_script_thread="
+            << (scaleformStatus.scriptThreadRegistered ? "registered" : "not_registered") << "\r\n";
 
         std::wstring radardiscPath;
         const bool radardiscFound = gt4sr::assets::ResolveRadardiscPath(self, radardiscPath);

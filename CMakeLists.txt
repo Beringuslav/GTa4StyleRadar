@@ -19,6 +19,8 @@ add_library(GTa4StyleRadar SHARED
     src/radar_mask_policy.cpp
     src/runtime_diagnostics.cpp
     src/scripthookv_runtime_probe.cpp
+    src/scripthookv_api.cpp
+    src/scaleform_runtime_probe.cpp
     src/radar_asset_paths.cpp
     src/meter_pixel_sampler.cpp
     src/d3d11_pixel_readback.cpp
@@ -77,6 +79,8 @@ if(BUILD_TESTING)
         tests/runtime_diagnostics_tests.cpp
         src/runtime_diagnostics.cpp
         src/scripthookv_runtime_probe.cpp
+        src/scripthookv_api.cpp
+        src/scaleform_runtime_probe.cpp
         src/build_identity.cpp
         src/pattern_scan.cpp
         src/radar_asset_paths.cpp
@@ -85,6 +89,14 @@ if(BUILD_TESTING)
     target_link_libraries(GTa4StyleRadarRuntimeDiagnosticsTests PRIVATE Version)
     target_compile_features(GTa4StyleRadarRuntimeDiagnosticsTests PRIVATE cxx_std_17)
     add_test(NAME GTa4StyleRadar.RuntimeDiagnostics COMMAND GTa4StyleRadarRuntimeDiagnosticsTests)
+
+    add_executable(GTa4StyleRadarScriptHookVApiTests
+        tests/scripthookv_api_tests.cpp
+        src/scripthookv_api.cpp
+    )
+    target_include_directories(GTa4StyleRadarScriptHookVApiTests PRIVATE include)
+    target_compile_features(GTa4StyleRadarScriptHookVApiTests PRIVATE cxx_std_17)
+    add_test(NAME GTa4StyleRadar.ScriptHookVApi COMMAND GTa4StyleRadarScriptHookVApiTests)
 
     add_executable(GTa4StyleRadarMeterPixelSamplerTests
         tests/meter_pixel_sampler_tests.cpp
