@@ -44,7 +44,7 @@ Send the resulting `GTa4StyleRadar.log` and one clear gameplay screenshot showin
 
 - `present_callback_invoked=1`;
 - `gameplay_ring_overlay=radial_three_segment_visual_test_candidate`;
-- `segment_layout=health_left_armor_bottom_ability_right`;
+- `segment_layout=health_right_armor_bottom_ability_left`;
 - `armor_wave_direction=left_to_right`;
 - `special_ability_source=unresolved` and `underwater_air_source=unresolved`.
 

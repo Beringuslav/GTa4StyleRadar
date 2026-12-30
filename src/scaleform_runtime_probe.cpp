@@ -81,7 +81,7 @@ void RunRadarStateSampler() {
   }
   PublishRadarOverlayState(visible,h,a,0.0,healthColor,blue,thirdColor,black);
   if(visible&&!logged) {
-   AppendRuntimeLog(g_owner,"[GTa4StyleRadar] gameplay_ring_overlay=radial_three_segment_visual_test_candidate segment_layout=health_left_armor_bottom_ability_right fill_mode=radial wave_profile=48_columns_two_sine_components armor_wave_direction=left_to_right disc_radius_scale=1.25 health_source=GET_ENTITY_HEALTH armor_source=GET_PED_ARMOUR special_ability_source=unresolved underwater_air_source=unresolved low_health_warning_color=HUD_COLOUR_RED_at_normalized_25 original_meters_unchanged=1 pause_gate=IS_PAUSE_MENU_ACTIVE+GET_PAUSE_MENU_STATE+fresh_script_snapshot\r\n");
+   AppendRuntimeLog(g_owner,"[GTa4StyleRadar] gameplay_ring_overlay=radial_three_segment_visual_test_candidate segment_layout=health_right_armor_bottom_ability_left fill_mode=radial wave_profile=48_columns_two_sine_components armor_wave_direction=left_to_right disc_radius_scale=1.25 health_source=GET_ENTITY_HEALTH armor_source=GET_PED_ARMOUR special_ability_source=unresolved underwater_air_source=unresolved low_health_warning_color=HUD_COLOUR_RED_at_normalized_25 original_meters_unchanged=1 pause_gate=IS_PAUSE_MENU_ACTIVE+GET_PAUSE_MENU_STATE+fresh_script_snapshot\r\n");
    logged=true;
   }
   g_api.Wait(0);
