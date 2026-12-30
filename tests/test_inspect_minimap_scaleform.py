@@ -53,6 +53,31 @@ class com.rockstargames.gtav.minimap.MINIMAP extends MovieClip
         AIR._width = newAirValue;
     }
 
+    function SHOW_HEALTH_ARMOUR()
+    {
+        HEALTH_ARMOUR_BAR_MC._visible = true;
+    }
+
+    function HIDE_HEALTH_ARMOUR()
+    {
+        HEALTH_ARMOUR_BAR_MC._visible = false;
+    }
+
+    function SET_HEALTH_ARMOUR_BAR_VISIBLE(_vis)
+    {
+        HEALTH_ARMOUR_BAR_MC._visible = Boolean(_vis);
+    }
+
+    function SET_ABILITY_BAR_VISIBLE(isVisible)
+    {
+        ABILITY_BAR_MC._visible = isVisible;
+    }
+
+    function HIDE_AIR_BAR()
+    {
+        AIR_BAR_MC._visible = false;
+    }
+
     function INITIALISE()
     {
         CONTENT.setMask(TIMELINE.mapMask);
@@ -106,6 +131,42 @@ class MinimapScaleformInspectorTests(unittest.TestCase):
         self.assertTrue(report["features"]["golf_layout_branch"])
         self.assertTrue(report["features"]["satnav_reattached"])
         self.assertTrue(report["features"]["air_meter_method"])
+
+    def test_reports_original_meter_visibility_controls_and_assignments(self):
+        report = analyze_source(SAMPLE)
+        self.assertTrue(report["features"]["health_armour_show_method"])
+        self.assertTrue(report["features"]["health_armour_hide_method"])
+        self.assertTrue(report["features"]["health_armour_visibility_method"])
+        self.assertTrue(report["features"]["ability_visibility_method"])
+        self.assertTrue(report["features"]["air_hide_method"])
+        self.assertEqual(
+            report["visibility_methods"]["SHOW_HEALTH_ARMOUR"]["visibility_assignments"],
+            [{"clip": "HEALTH_ARMOUR_BAR_MC", "expression": "true"}],
+        )
+        self.assertEqual(
+            report["visibility_methods"]["SET_HEALTH_ARMOUR_BAR_VISIBLE"]["visibility_assignments"],
+            [{"clip": "HEALTH_ARMOUR_BAR_MC", "expression": "Boolean(_vis)"}],
+        )
+        self.assertEqual(
+            report["visibility_methods"]["SET_ABILITY_BAR_VISIBLE"]["visibility_assignments"],
+            [{"clip": "ABILITY_BAR_MC", "expression": "isVisible"}],
+        )
+        self.assertEqual(
+            report["visibility_methods"]["HIDE_AIR_BAR"]["visibility_assignments"],
+            [{"clip": "AIR_BAR_MC", "expression": "false"}],
+        )
+
+    def test_detects_modified_health_armour_visibility_behavior(self):
+        modified = SAMPLE.replace(
+            "HEALTH_ARMOUR_BAR_MC._visible = true;",
+            "HEALTH_ARMOUR_BAR_MC._visible = false;",
+            1,
+        )
+        report = analyze_source(modified)
+        self.assertEqual(
+            report["visibility_methods"]["SHOW_HEALTH_ARMOUR"]["visibility_assignments"],
+            [{"clip": "HEALTH_ARMOUR_BAR_MC", "expression": "false"}],
+        )
 
     def test_reports_blip_presentation_and_mask_methods(self):
         report = analyze_source(SAMPLE)

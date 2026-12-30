@@ -24,6 +24,21 @@ REQUIRED_METHODS = (
     "SET_AIR_BAR",
 )
 
+VISIBILITY_METHODS = (
+    "SHOW_HEALTH_ARMOUR",
+    "HIDE_HEALTH_ARMOUR",
+    "SET_HEALTH_ARMOUR_BAR_VISIBLE",
+    "SET_ABILITY_BAR_VISIBLE",
+    "HIDE_AIR_BAR",
+)
+
+_VISIBILITY_ASSIGNMENT_RE = re.compile(
+    r"\b(?P<clip>HEALTH_ARMOUR_BAR_MC|ABILITY_BAR_MC|AIR_BAR_MC|"
+    r"HEALTH_ARMOUR_ABILITY)\s*\.\s*_visible\s*=\s*"
+    r"(?P<expression>[^;]+);",
+    re.IGNORECASE,
+)
+
 _POSITION_METHOD_RE = re.compile(
     r"(?:BLIP.*(?:POSITION|COORD|CLAMP|LIMIT)|(?:POSITION|COORD|CLAMP|LIMIT).*BLIP)",
     re.IGNORECASE,
@@ -127,6 +142,17 @@ def extract_methods(source: str) -> dict[str, dict[str, Any]]:
     return methods
 
 
+def _extract_visibility_assignments(body: str) -> list[dict[str, str]]:
+    """Report direct visibility assignments for the original meter clips."""
+    return [
+        {
+            "clip": match.group("clip"),
+            "expression": match.group("expression").strip(),
+        }
+        for match in _VISIBILITY_ASSIGNMENT_RE.finditer(body)
+    ]
+
+
 def analyze_source(source: str, source_path: str = "<memory>") -> dict[str, Any]:
     """Return a build-specific report without assuming fixed signatures."""
     methods = extract_methods(source)
@@ -147,6 +173,11 @@ def analyze_source(source: str, source_path: str = "<memory>") -> dict[str, Any]
         ),
         "status_container_referenced": "HEALTH_ARMOUR_ABILITY" in setup_body,
         "air_meter_method": "SET_AIR_BAR" in methods,
+        "health_armour_show_method": "SHOW_HEALTH_ARMOUR" in methods,
+        "health_armour_hide_method": "HIDE_HEALTH_ARMOUR" in methods,
+        "health_armour_visibility_method": "SET_HEALTH_ARMOUR_BAR_VISIBLE" in methods,
+        "ability_visibility_method": "SET_ABILITY_BAR_VISIBLE" in methods,
+        "air_hide_method": "HIDE_AIR_BAR" in methods,
         "map_content_mask_applied": bool(
             re.search(r"CONTENT\s*\.\s*setMask\s*\(", initialise_body, re.IGNORECASE)
         ),
@@ -167,11 +198,22 @@ def analyze_source(source: str, source_path: str = "<memory>") -> dict[str, Any]
         }
         for name in REQUIRED_METHODS
     }
+    visibility_method_report = {
+        name: {
+            "present": name in methods,
+            "arguments": methods.get(name, {}).get("arguments", []),
+            "visibility_assignments": _extract_visibility_assignments(
+                methods.get(name, {}).get("body", "")
+            ),
+        }
+        for name in VISIBILITY_METHODS
+    }
 
     return {
         "source": source_path,
         "class": class_match.group("name") if class_match else None,
         "methods": method_report,
+        "visibility_methods": visibility_method_report,
         "features": features,
         "blip_presentation_methods": blip_methods,
         "blip_position_method_candidates": blip_position_candidates,
