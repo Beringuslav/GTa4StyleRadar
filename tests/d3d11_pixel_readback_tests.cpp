@@ -599,6 +599,54 @@ namespace
             return false;
         }
 
+        // The black disc tint must retain the authored texture alpha. The
+        // meter mask is normalized independently, so it cannot make the artwork
+        // itself more opaque than the source radardisc pixel.
+        RingRenderPlan emptyDiscPlan{};
+        if (!Check(BuildRingRenderPlan(
+            band,
+            std::array<double, 3>{ 0.0, 0.0, 0.0 },
+            meterMaxima,
+            0.05,
+            emptyDiscPlan),
+            "alpha-preservation plan contains no meter fill"))
+        {
+            return false;
+        }
+        context->ClearRenderTargetView(target.Get(), clearColor);
+        if (!Check(translucentMaskRenderer.Render(
+            target.Get(), emptyDiscPlan, style, settings),
+            "black translucent disc renders without meter overlays"))
+        {
+            return false;
+        }
+        context->Flush();
+        D3D11PixelReadback preservedAlphaReadback;
+        if (!Check(preservedAlphaReadback.Queue(
+            device, context, texture.Get(), fullTarget, 101),
+            "source-alpha disc target is queued for pixel verification"))
+        {
+            return false;
+        }
+        std::array<std::uint8_t, targetWidth * targetHeight * 4> preservedAlphaPixels{};
+        D3D11ReadbackResult preservedAlphaResult{};
+        if (!Check(WaitForReadback(preservedAlphaReadback, context,
+            preservedAlphaPixels.data(), targetWidth * 4,
+            preservedAlphaPixels.size(), preservedAlphaResult),
+            "source-alpha disc target is read back from WARP"))
+        {
+            return false;
+        }
+        const std::uint8_t* preservedAlphaPixel =
+            preservedAlphaPixels.data() + 64 * preservedAlphaResult.rowPitchBytes + 64 * 4;
+        if (!Check(preservedAlphaPixel[0] < 10 &&
+            preservedAlphaPixel[1] < 10 && preservedAlphaPixel[2] < 10 &&
+            preservedAlphaPixel[3] >= 85 && preservedAlphaPixel[3] <= 95,
+            "black disc tint preserves the source alpha instead of promoting the white mask"))
+        {
+            return false;
+        }
+
         // Geometry-only fallback must not draw the opaque white 1x1 mask
         // as a visible disc. The ring remains available without disc artwork.
         D3D11RingRenderStyle geometryOnlyStyle = style;
