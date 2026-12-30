@@ -39,7 +39,7 @@ The first test is deliberately narrow:
 - Verify that the original rectangular map, original health/armor/ability/air bars, satnav, and other minimap elements remain present and unchanged.
 - Verify that the ring can render without a custom `radardisc.png`; in that case the runtime uses an opaque 1x1 geometry-only fallback.
 
-This test does **not** validate the final circular map mask, blip/GPS clipping, expanded-radar layout, whole-radar positioning, special-ability percentage, underwater-air percentage, original meter suppression, or low-health warning colour. The third ring segment is intentionally empty in this prototype. Do not describe a successful prototype test as completion of those features.
+This test does **not** validate the final circular map mask, blip/GPS clipping, expanded-radar layout, whole-radar positioning, special-ability percentage, underwater-air percentage, original meter suppression, or the original Scaleform health flash/damage animations. The ring applies the source-confirmed low-health threshold (red at normalized health 25 or lower), but its GET_ENTITY_HEALTH-derived input still requires in-game comparison with the original meter. The third ring segment is intentionally empty in this prototype. Do not describe a successful prototype test as completion of those features.
 
 ## Requirements for the next user test
 

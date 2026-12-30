@@ -2,6 +2,7 @@
 #include "gt4sr/runtime_diagnostics.hpp"
 #include "gt4sr/scripthookv_api.hpp"
 #include "gt4sr/radar_overlay_runtime.hpp"
+#include "gt4sr/radar_meter_color.hpp"
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -41,10 +42,10 @@ bool ReadHudColor(int index,radar::Rgba8& color) noexcept {
  return true;
 }
 void RunRadarStateSampler() {
- radar::Rgba8 green{},blue{},yellow{};
+ radar::Rgba8 green{},blue{},yellow{},red{};
  const bool paletteReady=ReadHudColor(18,green)&&ReadHudColor(9,blue)&&
-  ReadHudColor(12,yellow);
- green.a=blue.a=yellow.a=255;
+  ReadHudColor(12,yellow)&&ReadHudColor(6,red);
+ green.a=blue.a=yellow.a=red.a=255;
  const radar::Rgba8 black{0,0,0,255};
  double h=0.0,a=0.0;radar::Rgba8 healthColor=green,thirdColor=yellow;
  ULONGLONG lastMeterSample=0;bool logged=false,callbackInvocationLogged=false;
@@ -71,15 +72,16 @@ void RunRadarStateSampler() {
        std::isfinite(maxArmor)&&maxHealth>100.0) {
      h=std::clamp((health-100.0)/(maxHealth-100.0),0.0,1.0);
      a=maxArmor>0.0?std::clamp(armor/maxArmor,0.0,1.0):0.0;
-     // Do not approximate the original low-health warning with a fixed threshold.
-     healthColor=green;
+     // User-supplied MINIMAP.as switches to HUD_COLOUR_RED at normalized
+     // values <= 25. h is the runtime's normalized 0..1 adaptation.
+     healthColor=radar::SelectHealthMeterColor(h,green,red);
     }
     lastMeterSample=now;
    }
   }
   PublishRadarOverlayState(visible,h,a,0.0,healthColor,blue,thirdColor,black);
   if(visible&&!logged) {
-   AppendRuntimeLog(g_owner,"[GTa4StyleRadar] gameplay_ring_overlay=prototype health_source=GET_ENTITY_HEALTH armor_source=GET_PED_ARMOUR special_ability_source=unresolved underwater_air_source=unresolved low_health_warning_color=unresolved original_meters_unchanged=1 pause_gate=IS_PAUSE_MENU_ACTIVE+GET_PAUSE_MENU_STATE+fresh_script_snapshot\r\n");
+   AppendRuntimeLog(g_owner,"[GTa4StyleRadar] gameplay_ring_overlay=prototype health_source=GET_ENTITY_HEALTH armor_source=GET_PED_ARMOUR special_ability_source=unresolved underwater_air_source=unresolved low_health_warning_color=HUD_COLOUR_RED_at_normalized_25 original_meters_unchanged=1 pause_gate=IS_PAUSE_MENU_ACTIVE+GET_PAUSE_MENU_STATE+fresh_script_snapshot\r\n");
    logged=true;
   }
   g_api.Wait(0);

@@ -134,6 +134,13 @@ if(BUILD_TESTING)
     target_compile_features(GTa4StyleRadarMeterPixelSamplerTests PRIVATE cxx_std_17)
     add_test(NAME GTa4StyleRadar.MeterPixelSampler COMMAND GTa4StyleRadarMeterPixelSamplerTests)
 
+    add_executable(GTa4StyleRadarHealthMeterColorTests
+        tests/radar_meter_color_tests.cpp
+    )
+    target_include_directories(GTa4StyleRadarHealthMeterColorTests PRIVATE include)
+    target_compile_features(GTa4StyleRadarHealthMeterColorTests PRIVATE cxx_std_17)
+    add_test(NAME GTa4StyleRadar.HealthMeterColor COMMAND GTa4StyleRadarHealthMeterColorTests)
+
     add_executable(GTa4StyleRadarAssetPathTests
         tests/radar_asset_paths_tests.cpp
         src/radar_asset_paths.cpp

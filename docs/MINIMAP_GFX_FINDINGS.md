@@ -19,6 +19,8 @@ The class `com.rockstargames.gtav.minimap.MINIMAP` is the central Scaleform-side
 - `SET_PLAYER_HEALTH(newHealthValue, wasAdded, capacity, showDamage)` accepts a health value and can normalize it against a supplied capacity (when capacity is at most 100).
 - The displayed bar width follows the normalized value.
 - At health values of 25 or lower, the health bar and trough use the red low-health state; above 25, the normal health colour is restored, subject to the existing flash state.
+
+The D3D11 ring adapts this confirmed normalized 0–100 threshold to its normalized 0–1 health ratio: `h <= 0.25` selects `HUD_COLOUR_RED` (palette index 6), otherwise `HUD_COLOUR_GREEN` (index 18). This reproduces the threshold, not the original Scaleform flash/damage animations. The source does not establish that the engine's original method input is identical to the runtime's `GET_ENTITY_HEALTH`-derived ratio; that mapping remains unverified.
 - The class also contains damage visibility, flash, and red-health animation handling.
 
 ### Armour
