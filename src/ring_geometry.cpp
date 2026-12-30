@@ -421,9 +421,8 @@ namespace gt4sr::radar
             double boundary = baseBoundary;
             if (waveAmplitude > 0.0)
             {
-                const double across = verticalDrain ? point.x : point.y;
-                const double horizontal = std::clamp(
-                    (across + band.outerRadius) / (2.0 * band.outerRadius), 0.0, 1.0);
+                const double horizontal = NormalizeDirectionalWaveCoordinate(
+                    segment, point, band.outerRadius);
                 const double primaryPhase =
                     horizontal * twoPi * primaryFrequency -
                     elapsedSeconds * primarySpeed + phaseOffset;
@@ -513,6 +512,39 @@ namespace gt4sr::radar
         default:
             return { 0.0, 0.0 };
         }
+    }
+
+    double NormalizeDirectionalWaveCoordinate(
+        RingSegment segment,
+        const RingVertex& point,
+        double outerRadius) noexcept
+    {
+        if (!std::isfinite(point.x) || !std::isfinite(point.y) ||
+            !std::isfinite(outerRadius) || outerRadius <= 0.0)
+        {
+            return 0.0;
+        }
+
+        double coordinate = 0.0;
+        switch (segment)
+        {
+        case RingSegment::Health:
+            // Right sector: its local horizontal span is x = 0 .. +R.
+            coordinate = point.x / outerRadius;
+            break;
+        case RingSegment::Armor:
+            // Bottom sector: the rotated wave axis is y = 0.5R .. R.
+            coordinate = (point.y - outerRadius * 0.5) /
+                (outerRadius * 0.5);
+            break;
+        case RingSegment::SpecialAbility:
+            // Left sector: its local horizontal span is x = -R .. 0.
+            coordinate = (point.x + outerRadius) / outerRadius;
+            break;
+        default:
+            return 0.0;
+        }
+        return std::clamp(coordinate, 0.0, 1.0);
     }
 
     double NormalizeMeterValue(double value, double maximum) noexcept

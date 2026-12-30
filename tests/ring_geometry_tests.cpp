@@ -99,6 +99,28 @@ int main()
         ability.startDegrees), "armor touches special ability at the lower-left boundary");
     Check(NearlyEqual(ability.startDegrees + ability.sweepDegrees,
         kFullCircleDegrees), "special ability closes the ring at the top boundary");
+
+    Check(NearlyEqual(NormalizeDirectionalWaveCoordinate(
+        RingSegment::Health, RingVertex{ 0.0, 0.0 }, 1.0), 0.0) &&
+        NearlyEqual(NormalizeDirectionalWaveCoordinate(
+            RingSegment::Health, RingVertex{ 1.0, 0.0 }, 1.0), 1.0),
+        "health wave spans the complete local right-sector width");
+    Check(NearlyEqual(NormalizeDirectionalWaveCoordinate(
+        RingSegment::Armor, RingVertex{ 0.0, 0.5 }, 1.0), 0.0) &&
+        NearlyEqual(NormalizeDirectionalWaveCoordinate(
+            RingSegment::Armor, RingVertex{ 0.0, 1.0 }, 1.0), 1.0),
+        "armor wave spans the complete local lower-sector height");
+    Check(NearlyEqual(NormalizeDirectionalWaveCoordinate(
+        RingSegment::SpecialAbility, RingVertex{ -1.0, 0.0 }, 1.0), 0.0) &&
+        NearlyEqual(NormalizeDirectionalWaveCoordinate(
+            RingSegment::SpecialAbility, RingVertex{ 0.0, 0.0 }, 1.0), 1.0),
+        "ability wave spans the complete local left-sector width");
+    Check(NearlyEqual(NormalizeDirectionalWaveCoordinate(
+        RingSegment::Health, RingVertex{ 2.0, 0.0 }, 1.0), 1.0) &&
+        NearlyEqual(NormalizeDirectionalWaveCoordinate(
+            RingSegment::Armor, RingVertex{ 0.0, 0.0 }, 1.0), 0.0),
+        "local wave coordinates clamp at sector bounds");
+
     Check(NearlyEqual(
         health.sweepDegrees + armor.sweepDegrees + ability.sweepDegrees,
         kFullCircleDegrees), "three segments cover exactly 360 degrees");

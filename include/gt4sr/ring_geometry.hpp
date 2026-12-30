@@ -109,6 +109,15 @@ namespace gt4sr::radar
     inline constexpr double kFullCircleDegrees = 360.0;
 
     ArcRange GetSegmentArc(RingSegment segment) noexcept;
+
+    // Normalizes the wave's across-axis coordinate to the local bounds of a
+    // specific 120-degree sector, matching the source indicator's full-width
+    // 48-column wave rather than compressing it into the full disc width.
+    double NormalizeDirectionalWaveCoordinate(
+        RingSegment segment,
+        const RingVertex& point,
+        double outerRadius) noexcept;
+
     double NormalizeMeterValue(double value, double maximum) noexcept;
     ArcRange GetSegmentFillArc(
         RingSegment segment,
