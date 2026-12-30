@@ -1,147 +1,139 @@
 #include "gt4sr/scaleform_runtime_probe.hpp"
-
 #include "gt4sr/runtime_diagnostics.hpp"
 #include "gt4sr/scripthookv_api.hpp"
-#include "gt4sr/radar_overlay_runtime.hpp"\n#include "gt4sr/meter_pixel_sampler.hpp"
-
-#include <atomic>\n#include <algorithm>\n#include <cmath>
+#include "gt4sr/radar_overlay_runtime.hpp"
+#include <algorithm>
+#include <atomic>
+#include <cmath>
 #include <cstdint>
-#include <sstream>
-#include <string>
-
-namespace gt4sr::runtime
-{
-    namespace
-    {
-        constexpr std::uint64_t kRequestScaleformMovie = 0x11FE353CF9733E6FULL;
-        constexpr std::uint64_t kHasScaleformMovieLoaded = 0x85F01B8D5B90570EULL;
-        constexpr std::uint64_t kIsPauseMenuActive = 0xB0034A223497FFCBULL;
-        constexpr std::uint64_t kIsRadarHidden = 0x157F93B036700462ULL;
-        constexpr std::uint64_t kIsMinimapRendering = 0xAF754F20EB5CD51AULL;
-        constexpr char kMinimapMovieName[] = "minimap";
-        constexpr unsigned kMaximumProbeEnableWaitFrames = 600;
-        constexpr unsigned kMaximumLoadWaitFrames = 600;
-
-        ScriptHookVApi g_api;
-        HMODULE g_owner = nullptr;
-        HMODULE g_scriptHookModule = nullptr;
-        std::atomic<bool> g_running{ false };
-        std::atomic<bool> g_registrationAttempted{ false };
-        std::atomic<bool> g_scriptRegisterCallCompleted{ false };
-        std::atomic<bool> g_scriptMainEntered{ false };
-        std::atomic<bool> g_probeEnableDecisionResolved{ false };
-        std::atomic<bool> g_probeEnabled{ false };
-        std::atomic<bool> g_movieRequestCompleted{ false };
-        std::atomic<int> g_movieHandle{ 0 };
-        std::atomic<bool> g_movieLoaded{ false };
-        std::atomic<bool> g_loadTimedOut{ false };
-
-        bool IsGameplayRadarContext()
-        {
-            return g_api.Invoke(kIsPauseMenuActive,{})==0 &&
-                g_api.Invoke(kIsRadarHidden,{})==0 &&
-                g_api.Invoke(kIsMinimapRendering,{})!=0;
-        }
-
-        bool ReadHudColor(int index,radar::Rgba8& color)
-        {
-            int r=0,g=0,b=0,a=0;
-            g_api.Invoke(0x7C9C91AB74A0360FULL,{
-                std::uint64_t(index),
-                std::uint64_t(reinterpret_cast<std::uintptr_t>(&r)),
-                std::uint64_t(reinterpret_cast<std::uintptr_t>(&g)),
-                std::uint64_t(reinterpret_cast<std::uintptr_t>(&b)),
-                std::uint64_t(reinterpret_cast<std::uintptr_t>(&a))});
-            if(r<0||r>255||g<0||g>255||b<0||b>255||a<0||a>255)return false;
-            color={std::uint8_t(r),std::uint8_t(g),std::uint8_t(b),std::uint8_t(a)};
-            return true;
-        }
-
-        void RunRadarStateSampler()
-        {
-            constexpr std::uint64_t playerIdHash=0x4F8644AF03D0E0D6ULL;
-            constexpr std::uint64_t playerPedHash=0x43A66C31C68491C0ULL;
-            constexpr std::uint64_t healthHash=0xEEF059FAD016D209ULL;
-            constexpr std::uint64_t maxHealthHash=0x15D757606D170C3CULL;
-            constexpr std::uint64_t armorHash=0x9483AF821605B1D8ULL;
-            constexpr std::uint64_t maxArmorHash=0x92659B4CE1863CB3ULL;
-            radar::Rgba8 green{},blue{},yellow{},red{},white{};
-            const bool paletteReady=ReadHudColor(18,green)&&ReadHudColor(9,blue)&&
-                ReadHudColor(12,yellow)&&ReadHudColor(6,red)&&ReadHudColor(0,white);
-            bool logged=false;
-            while(g_running.load(std::memory_order_acquire))
-            {
-                bool show=false;double h=0.0,a=0.0;radar::Rgba8 hc=green;
-                if(paletteReady&&IsGameplayRadarContext())
-                {
-                    const auto player=g_api.Invoke(playerIdHash,{});
-                    const auto ped=g_api.Invoke(playerPedHash,{player});
-                    if(ped!=0)
-                    {
-                        const double health=double(std::int32_t(g_api.Invoke(healthHash,{ped})));
-                        const double maxHealth=double(std::int32_t(g_api.Invoke(maxHealthHash,{ped})));
-                        const double armor=double(std::int32_t(g_api.Invoke(armorHash,{ped})));
-                        const double maxArmor=double(std::int32_t(g_api.Invoke(maxArmorHash,{player})));
-                        if(std::isfinite(health)&&std::isfinite(maxHealth)&&std::isfinite(armor)&&
-                           std::isfinite(maxArmor)&&maxHealth>0.0)
-                        {
-                            h=std::clamp(health/maxHealth,0.0,1.0);
-                            a=maxArmor>0.0?std::clamp(armor/maxArmor,0.0,1.0):0.0;
-                            hc=health<=25.0?red:green;show=true;
-                        }
-                    }
-                }
-                PublishRadarOverlayState(show,h,a,hc,blue,yellow,white);
-                if(show&&!logged)
-                {
-                    AppendRuntimeLog(g_owner,
-                        "[GTa4StyleRadar] gameplay_ring_overlay=active health_source=GET_ENTITY_HEALTH armor_source=GET_PED_ARMOUR ability_source=unresolved pause_menu_excluded=1\\r\\n");
-                    logged=true;
-                }
-                g_api.Wait(50);
-            }
-        }
-
-        void ScriptMain()
-        {
-            if (!g_running.load(std::memory_order_acquire))
-            {
-                return;
-            }
-
-            if (!g_scriptMainEntered.exchange(true, std::memory_order_acq_rel))
-            {
-                AppendRuntimeLog(
-                    g_owner,
-                    "[GTa4StyleRadar] scripthookv_script_main=entered\r\n");
-            }
-
-            bool probeEnableDecisionResolved = false;
-            for (unsigned frame = 0;
-                 frame < kMaximumProbeEnableWaitFrames &&
-                 g_running.load(std::memory_order_acquire);
-                 ++frame)
-            {
-                probeEnableDecisionResolved = g_probeEnableDecisionResolved.load(std::memory_order_acquire);
-                if (probeEnableDecisionResolved)
-                {
-                    break;
-                }
-                g_api.Wait(0);
-            }
-
-            if (!g_running.load(std::memory_order_acquire))
-            {
-                return;
-            }
-
-            if (!probeEnableDecisionResolved ||
-                !g_probeEnabled.load(std::memory_order_acquire))
-            {
-                AppendRuntimeLog(
-                    g_owner,
-                    "[GTa4StyleRadar] minimap_scaleform_probe=runtime_probe_not_enabled; hud_unchanged=1\r\n");
-                return;
-            }
-
-            RunRadarStateSampler();\n
+namespace gt4sr::runtime {
+namespace {
+constexpr std::uint64_t kPause=0xB0034A223497FFCBULL;
+constexpr std::uint64_t kRadarHidden=0x157F93B036700462ULL;
+constexpr std::uint64_t kMinimapRendering=0xAF754F20EB5CD51AULL;
+constexpr std::uint64_t kPlayerId=0x4F8644AF03D0E0D6ULL;
+constexpr std::uint64_t kGetPlayerPed=0x43A66C31C68491C0ULL;
+constexpr std::uint64_t kHealth=0xEEF059FAD016D209ULL;
+constexpr std::uint64_t kMaxHealth=0x15D757606D170C3CULL;
+constexpr std::uint64_t kArmor=0x9483AF821605B1D8ULL;
+constexpr std::uint64_t kMaxArmor=0x92659B4CE1863CB3ULL;
+constexpr std::uint64_t kHudColor=0x7C9C91AB74A0360FULL;
+constexpr unsigned kMaximumEnableWaitFrames=600;
+ScriptHookVApi g_api;
+HMODULE g_owner=nullptr,g_scriptHookModule=nullptr;
+std::atomic<bool> g_running{false},g_registrationAttempted{false};
+std::atomic<bool> g_scriptRegisterCallCompleted{false},g_scriptMainEntered{false};
+std::atomic<bool> g_probeEnableDecisionResolved{false},g_probeEnabled{false};
+bool IsGameplayRadarContext() noexcept {
+ return g_api.Invoke(kPause,{})==0&&g_api.Invoke(kRadarHidden,{})==0&&g_api.Invoke(kMinimapRendering,{})!=0;
+}
+bool ReadHudColor(int index,radar::Rgba8& color) noexcept {
+ int r=0,g=0,b=0,a=0;
+ g_api.Invoke(kHudColor,{std::uint64_t(index),
+  std::uint64_t(reinterpret_cast<std::uintptr_t>(&r)),
+  std::uint64_t(reinterpret_cast<std::uintptr_t>(&g)),
+  std::uint64_t(reinterpret_cast<std::uintptr_t>(&b)),
+  std::uint64_t(reinterpret_cast<std::uintptr_t>(&a))});
+ if(r<0||r>255||g<0||g>255||b<0||b>255||a<=0||a>255)return false;
+ color={std::uint8_t(r),std::uint8_t(g),std::uint8_t(b),std::uint8_t(a)};
+ return true;
+}
+void RunRadarStateSampler() {
+ radar::Rgba8 green{},blue{},yellow{},red{},white{};
+ const bool paletteReady=ReadHudColor(18,green)&&ReadHudColor(9,blue)&&
+  ReadHudColor(12,yellow)&&ReadHudColor(6,red)&&ReadHudColor(0,white);
+ double h=0.0,a=0.0;radar::Rgba8 healthColor=green;
+ ULONGLONG lastMeterSample=0;bool logged=false;
+ while(g_running.load(std::memory_order_acquire)) {
+  const bool visible=paletteReady&&IsGameplayRadarContext();
+  const ULONGLONG now=GetTickCount64();
+  if(visible&&now-lastMeterSample>=50) {
+   const auto player=g_api.Invoke(kPlayerId,{});
+   const auto ped=g_api.Invoke(kGetPlayerPed,{player});
+   if(ped!=0) {
+    const double health=double(std::int32_t(g_api.Invoke(kHealth,{ped})));
+    const double maxHealth=double(std::int32_t(g_api.Invoke(kMaxHealth,{ped})));
+    const double armor=double(std::int32_t(g_api.Invoke(kArmor,{ped})));
+    const double maxArmor=double(std::int32_t(g_api.Invoke(kMaxArmor,{player})));
+    if(std::isfinite(health)&&std::isfinite(maxHealth)&&std::isfinite(armor)&&
+       std::isfinite(maxArmor)&&maxHealth>0.0) {
+     h=std::clamp(health/maxHealth,0.0,1.0);
+     a=maxArmor>0.0?std::clamp(armor/maxArmor,0.0,1.0):0.0;
+     healthColor=health<=25.0?red:green;lastMeterSample=now;
+    }
+   }
+  }
+  PublishRadarOverlayState(visible,h,a,healthColor,blue,yellow,white);
+  if(visible&&!logged) {
+   AppendRuntimeLog(g_owner,"[GTa4StyleRadar] gameplay_ring_overlay=active health_source=GET_ENTITY_HEALTH armor_source=GET_PED_ARMOUR ability_source=unresolved pause_menu_excluded=1\r\n");
+   logged=true;
+  }
+  g_api.Wait(0);
+ }
+}
+void ScriptMain() {
+ if(!g_running.load(std::memory_order_acquire))return;
+ if(!g_scriptMainEntered.exchange(true,std::memory_order_acq_rel))
+  AppendRuntimeLog(g_owner,"[GTa4StyleRadar] scripthookv_script_main=entered\r\n");
+ bool resolved=false;
+ for(unsigned i=0;i<kMaximumEnableWaitFrames&&g_running.load(std::memory_order_acquire);++i) {
+  resolved=g_probeEnableDecisionResolved.load(std::memory_order_acquire);
+  if(resolved)break;
+  g_api.Wait(0);
+ }
+ if(!g_running.load(std::memory_order_acquire))return;
+ if(!resolved||!g_probeEnabled.load(std::memory_order_acquire)) {
+  AppendRuntimeLog(g_owner,"[GTa4StyleRadar] gameplay_ring_overlay=disabled_runtime_not_enabled\r\n");
+  return;
+ }
+ RunRadarStateSampler();
+}
+}
+bool RegisterScaleformProbe(HMODULE owner,bool fromDllAttach) noexcept {
+ if(!owner)return false;
+ if(g_registrationAttempted.load(std::memory_order_acquire))
+  return g_scriptRegisterCallCompleted.load(std::memory_order_acquire);
+ HMODULE module=GetModuleHandleW(L"ScriptHookV.dll");
+ if(!module)return false;
+ bool expected=false;
+ if(!g_registrationAttempted.compare_exchange_strong(expected,true,std::memory_order_acq_rel))
+  return g_scriptRegisterCallCompleted.load(std::memory_order_acquire);
+ g_owner=owner;g_scriptHookModule=module;
+ if(!g_api.Resolve(module)) {
+  g_registrationAttempted.store(false,std::memory_order_release);
+  g_owner=nullptr;g_scriptHookModule=nullptr;g_api={};return false;
+ }
+ if(fromDllAttach)RegisterRadarOverlayCallback(g_api);
+ g_running.store(true,std::memory_order_release);
+ g_api.Register(owner,&ScriptMain);
+ g_scriptRegisterCallCompleted.store(true,std::memory_order_release);
+ return true;
+}
+void UnregisterScaleformProbe(HMODULE owner) noexcept {
+ if(!owner||owner!=g_owner)return;
+ g_running.store(false,std::memory_order_release);
+ UnregisterRadarOverlayCallback(g_api);
+ if(g_scriptRegisterCallCompleted.exchange(false,std::memory_order_acq_rel)&&
+    g_scriptHookModule&&GetModuleHandleW(L"ScriptHookV.dll")==g_scriptHookModule)
+  g_api.Unregister(owner);
+ g_scriptMainEntered.store(false,std::memory_order_release);
+ g_registrationAttempted.store(false,std::memory_order_release);
+ g_owner=nullptr;g_scriptHookModule=nullptr;g_api={};
+}
+void SetScaleformProbeEnabled(bool enabled) noexcept {
+ g_probeEnabled.store(enabled,std::memory_order_release);
+ g_probeEnableDecisionResolved.store(true,std::memory_order_release);
+}
+ScaleformProbeStatus GetScaleformProbeStatus() noexcept {
+ ScaleformProbeStatus s{};
+ s.scriptHookModuleFound=g_scriptHookModule!=nullptr;
+ s.requiredExportsResolved=g_api.IsComplete();
+ s.resolvedExportMask=g_api.ResolvedExportMask();
+ s.scriptRegisterCallCompleted=g_scriptRegisterCallCompleted.load(std::memory_order_acquire);
+ s.scriptMainEntered=g_scriptMainEntered.load(std::memory_order_acquire);
+ s.presentCallbackRegistered=IsRadarOverlayCallbackRegistered();
+ s.probeEnableDecisionResolved=g_probeEnableDecisionResolved.load(std::memory_order_acquire);
+ s.probeEnabled=g_probeEnabled.load(std::memory_order_acquire);
+ return s;
+}
+}
