@@ -278,49 +278,67 @@ namespace gt4sr::radar
                 segmentArc.startDegrees + segmentArc.sweepDegrees);
         };
 
-        const std::size_t slices =
+        const std::size_t radialSlices =
             static_cast<std::size_t>(subdivisionsAcrossBand);
+        // A wide annular sector is concave when represented by one quad.
+        // Split the angular span into convex cells before triangulating each
+        // radial strip; otherwise the diagonal can cross outside the fill.
+        constexpr double maxDegreesPerAngularCell = 45.0;
+        const std::size_t angularSlices = static_cast<std::size_t>(
+            std::max(1.0, std::ceil(nominalSweep / maxDegreesPerAngularCell)));
         const std::size_t maxSlices = vertices.max_size() / 6;
-        if (slices > maxSlices)
+        if (angularSlices == 0 || radialSlices > maxSlices / angularSlices)
         {
             return false;
         }
 
         std::vector<RingVertex> generated;
-        generated.reserve(slices * 6);
+        generated.reserve(radialSlices * angularSlices * 6);
 
-        for (std::size_t index = 0; index < slices; ++index)
+        for (std::size_t radialIndex = 0; radialIndex < radialSlices; ++radialIndex)
         {
             const double innerFraction =
-                static_cast<double>(index) / static_cast<double>(slices);
+                static_cast<double>(radialIndex) / static_cast<double>(radialSlices);
             const double outerFraction =
-                static_cast<double>(index + 1) / static_cast<double>(slices);
+                static_cast<double>(radialIndex + 1) / static_cast<double>(radialSlices);
 
             const double innerRadius =
                 band.innerRadius + band.thickness * innerFraction;
             const double outerRadius =
                 band.innerRadius + band.thickness * outerFraction;
 
-            const double innerTerminal =
-                terminalAngleAt(innerFraction);
-            const double outerTerminal =
-                terminalAngleAt(outerFraction);
+            const double innerTerminal = terminalAngleAt(innerFraction);
+            const double outerTerminal = terminalAngleAt(outerFraction);
+            const double innerSweep = innerTerminal - segmentArc.startDegrees;
+            const double outerSweep = outerTerminal - segmentArc.startDegrees;
 
-            const RingVertex innerStart =
-                PointOnCircle(innerRadius, segmentArc.startDegrees);
-            const RingVertex innerEnd =
-                PointOnCircle(innerRadius, innerTerminal);
-            const RingVertex outerStart =
-                PointOnCircle(outerRadius, segmentArc.startDegrees);
-            const RingVertex outerEnd =
-                PointOnCircle(outerRadius, outerTerminal);
+            for (std::size_t angularIndex = 0; angularIndex < angularSlices; ++angularIndex)
+            {
+                const double angularStartFraction =
+                    static_cast<double>(angularIndex) / static_cast<double>(angularSlices);
+                const double angularEndFraction =
+                    static_cast<double>(angularIndex + 1) / static_cast<double>(angularSlices);
 
-            generated.push_back(innerStart);
-            generated.push_back(innerEnd);
-            generated.push_back(outerEnd);
-            generated.push_back(innerStart);
-            generated.push_back(outerEnd);
-            generated.push_back(outerStart);
+                const RingVertex innerStart = PointOnCircle(
+                    innerRadius,
+                    segmentArc.startDegrees + innerSweep * angularStartFraction);
+                const RingVertex innerEnd = PointOnCircle(
+                    innerRadius,
+                    segmentArc.startDegrees + innerSweep * angularEndFraction);
+                const RingVertex outerStart = PointOnCircle(
+                    outerRadius,
+                    segmentArc.startDegrees + outerSweep * angularStartFraction);
+                const RingVertex outerEnd = PointOnCircle(
+                    outerRadius,
+                    segmentArc.startDegrees + outerSweep * angularEndFraction);
+
+                generated.push_back(innerStart);
+                generated.push_back(innerEnd);
+                generated.push_back(outerEnd);
+                generated.push_back(innerStart);
+                generated.push_back(outerEnd);
+                generated.push_back(outerStart);
+            }
         }
 
         vertices.swap(generated);

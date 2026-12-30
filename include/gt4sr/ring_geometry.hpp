@@ -82,7 +82,8 @@ namespace gt4sr::radar
     // ring thickness, while the segment's start and end boundaries remain
     // fixed. elapsedSeconds and phaseOffset are supplied by the caller so
     // this geometry helper remains deterministic and renderer-independent.
-    // subdivisionsAcrossBand controls tessellation across the radial width.
+    // subdivisionsAcrossBand controls radial tessellation; angular cells are
+    // added automatically so each triangle pair remains within a convex span.
     // A zero meter produces an empty mesh; full meters retain the subtle wave
     // from the reference mechanic while clamping it to the segment boundary.
     bool BuildRingWaveFillTriangleVertices(

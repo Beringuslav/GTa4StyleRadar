@@ -192,8 +192,8 @@ int main()
     Check(BuildRingWaveFillTriangleVertices(
         band, health, 0.5, 1.0, 0.0, 8, waveVertices),
         "half-full animated ring fill is generated");
-    Check(waveVertices.size() == 8u * 6u,
-        "wave mesh emits six vertices for each radial subdivision");
+    Check(waveVertices.size() == 8u * 2u * 6u,
+        "half-filled 60-degree wave mesh is split into convex angular cells");
 
     const std::vector<RingVertex> firstWave = waveVertices;
     Check(BuildRingWaveFillTriangleVertices(
@@ -260,8 +260,8 @@ int main()
     Check(BuildRingWaveFillTriangleVertices(
         band, health, 1.0, 1.0, 0.0, 8, waveVertices),
         "full meter wave fill is generated");
-    Check(waveVertices.size() == 8u * 6u,
-        "full meter retains a complete triangle-list mesh");
+    Check(waveVertices.size() == 8u * 3u * 6u,
+        "full 120-degree meter is split into three convex angular cells per radial subdivision");
 
     Check(BuildRingWaveFillTriangleVertices(
         band, health, 1.5, 1.0, 0.0, 8, waveVertices),
