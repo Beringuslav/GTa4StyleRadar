@@ -169,38 +169,7 @@ namespace
         return output.str();
     }
 
-    constexpr bool IsApprovedScriptHookFileVersion(
-        const gt4sr::runtime::FileVersion& version) noexcept
-    {
-        // Script Hook V 1.0.1158.13 reports its Windows file version as
-        // 3889.0.1158.13. The leading 3889 is the file-version major field,
-        // not the API release's "1.0" label.
-        return version.major == 3889 &&
-            version.minor == 0 &&
-            version.build == 1158 &&
-            version.revision == 13;
-    }
 
-    static_assert(IsApprovedScriptHookFileVersion(
-        gt4sr::runtime::FileVersion{3889, 0, 1158, 13}));
-    static_assert(!IsApprovedScriptHookFileVersion(
-        gt4sr::runtime::FileVersion{1, 0, 1158, 13}));
-    static_assert(!IsApprovedScriptHookFileVersion(
-        gt4sr::runtime::FileVersion{3889, 0, 1158, 12}));
-
-    bool IsApprovedScaleformProbePair(
-        const VS_FIXEDFILEINFO& gameVersion,
-        const gt4sr::runtime::FileVersion& scriptHookVersion)
-    {
-        const bool gameMatches =
-            HIWORD(gameVersion.dwFileVersionMS) == 1 &&
-            LOWORD(gameVersion.dwFileVersionMS) == 0 &&
-            (HIWORD(gameVersion.dwFileVersionLS) == 3725 ||
-             HIWORD(gameVersion.dwFileVersionLS) == 3889) &&
-            LOWORD(gameVersion.dwFileVersionLS) == 0;
-
-        return gameMatches && IsApprovedScriptHookFileVersion(scriptHookVersion);
-    }
 }
 
 namespace gt4sr::runtime
@@ -280,29 +249,15 @@ namespace gt4sr::runtime
             break;
         }
 
-        // User-confirmed compatibility: SHV 1.0.1158.13 works on Legacy
-        // 1.0.3725.0 as well as 1.0.3889.0. Keep all other pairs inert.
-        const bool approvedPair =
-            gameVersionAvailable &&
-            scriptHookStatus == ModuleProbeStatus::VersionAvailable &&
-            IsApprovedScaleformProbePair(fileVersion, scriptHookVersion);
-        log << "compatibility_profile="
-            << (approvedPair
-                ? (HIWORD(fileVersion.dwFileVersionLS) == 3725
-                    ? "legacy_1.0.3725.0_shv_1.0.1158.13"
-                    : "legacy_1.0.3889.0_shv_1.0.1158.13")
-                : "unverified")
-            << "\r\n";
+        // Game and Script Hook V file versions are diagnostic metadata only.
+        // Never block the runtime probe because a version pair is unknown.
+        log << "compatibility_policy=version_agnostic_runtime_detection\\r\\n";
+        log << "compatibility_profile=not_version_gated\\r\\n";
 
-        const bool scaleformProbeApproved = approvedPair;
-        SetScaleformProbeApproval(scaleformProbeApproved);
-        log << "scaleform_probe_profile="
-            << (scaleformProbeApproved
-                ? (HIWORD(fileVersion.dwFileVersionLS) == 3725
-                    ? "legacy_1.0.3725.0_shv_1.0.1158.13"
-                    : "legacy_1.0.3889.0_shv_1.0.1158.13")
-                : "disabled_unapproved_pair")
-            << "\r\n";
+        // The script callback performs live API and Scaleform checks. A version
+        // string is not evidence of API compatibility and is not an approval gate.
+        SetScaleformProbeApproval(true);
+        log << "scaleform_probe_profile=runtime_api_validation\\r\\n";
         const ScaleformProbeStatus scaleformStatus = GetScaleformProbeStatus();
         log << "scripthookv_exports="
             << (scaleformStatus.requiredExportsResolved ? "resolved" : "unavailable") << "\r\n";
