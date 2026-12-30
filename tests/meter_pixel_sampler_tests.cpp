@@ -370,6 +370,16 @@ int main()
         candidates, 2, rejected),
         "zero matching-pixel threshold is rejected");
 
+    unsigned missingFrames = 0;
+    Check(!AdvanceMissingMeterSampleCount(missingFrames, 3) && missingFrames == 1,
+        "first missing meter sample is debounced");
+    Check(!AdvanceMissingMeterSampleCount(missingFrames, 3) && missingFrames == 2,
+        "second missing meter sample is debounced");
+    Check(AdvanceMissingMeterSampleCount(missingFrames, 3) && missingFrames == 3,
+        "third consecutive missing meter sample is accepted as empty");
+    Check(AdvanceMissingMeterSampleCount(missingFrames, 3) && missingFrames == 3,
+        "missing meter sample counter remains bounded");
+
     Check(IsMeterPixelSampleFresh(10, 10, 30),
         "current meter readback is fresh");
     Check(IsMeterPixelSampleFresh(40, 10, 30),

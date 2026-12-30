@@ -69,6 +69,10 @@ namespace gt4sr::radar
     // helper contains no game palette constants or assumptions about
     // meter position. A valid empty region returns a zero fill.
     // Returns false for future-dated samples and samples older than maxAgeFrames.
+    bool AdvanceMissingMeterSampleCount(
+        unsigned& missingFrames,
+        unsigned requiredMissingFrames) noexcept;
+
     bool IsMeterPixelSampleFresh(
         std::uint64_t currentFrameId,
         std::uint64_t sampleFrameId,

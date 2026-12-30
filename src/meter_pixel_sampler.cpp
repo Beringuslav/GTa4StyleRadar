@@ -275,6 +275,23 @@ namespace gt4sr::radar
             std::clamp(sample.confidence, 0.0, 1.0);
         return true;
     }
+    bool AdvanceMissingMeterSampleCount(
+        unsigned& missingFrames,
+        unsigned requiredMissingFrames) noexcept
+    {
+        if (requiredMissingFrames == 0)
+        {
+            return true;
+        }
+
+        if (missingFrames < requiredMissingFrames)
+        {
+            ++missingFrames;
+        }
+
+        return missingFrames >= requiredMissingFrames;
+    }
+
     bool IsMeterPixelSampleFresh(
         std::uint64_t currentFrameId,
         std::uint64_t sampleFrameId,

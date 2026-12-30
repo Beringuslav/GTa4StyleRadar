@@ -149,8 +149,7 @@ bool UpdateThirdMeterSample(
   if(radar::SampleHorizontalMeter(image,config,&candidate,1,sample)) {
    if(sample.matchedPixelCount==0) {
     if(thirdMeterReadback.hasAnchor&&thirdMeterReadback.stableFrames>=3) {
-     if(thirdMeterReadback.missingFrames<3)++thirdMeterReadback.missingFrames;
-     if(thirdMeterReadback.missingFrames>=3) {
+     if(radar::AdvanceMissingMeterSampleCount(thirdMeterReadback.missingFrames,3)) {
       thirdMeterReadback.value=0.0;
       thirdMeterReadback.hasValue=true;
       thirdMeterReadback.lastAcceptedFrameId=readbackResult.frameId;
