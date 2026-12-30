@@ -81,6 +81,15 @@ GTA V/
 
 The PNG is optional. When present and valid, it is decoded as a square RGBA8 alpha mask and sampled by the ring pixel shader. Its alpha limits the visibility of the ASI-owned ring geometry in both wave-enabled and static-fill modes. When absent or invalid, the runtime uses an opaque 1x1 fallback so the generated ring geometry can still render without texture masking. The PNG does not replace or modify the user-identified `radarmasksm` / `radarmasklg` mask references in `graphics.ytd`, and it does not clip the original game's map, blips or GPS. The correct standalone GTA V Legacy mechanism that applies the map masks to the live gameplay radar must still be verified. Do not use a black overlay to hide rectangular radar remnants. The final PNG bytes, if supplied, still need visual validation in game.
 
+## Install the prototype
+
+Download the `GTa4StyleRadar-x64` artifact from the latest successful GitHub Actions run. Copy **both** files from the ZIP into the GTA V Legacy game root, beside Script Hook V:
+
+- `GTa4StyleRadar.asi`
+- `GTa4StyleRadar.ini`
+
+The build generates `GTa4StyleRadar.ini` from the tracked default template and packages it beside the ASI. The active option is `[Radar] EnableWaveEffect=1`; set it to `0` for a static ring fill. The alpha-mask texture is independent of this setting. A whole-radar `Position` option is not exposed yet because moving the complete radar has not been implemented.
+
 ## Build
 
 The native ASI is built with CMake and Visual Studio (MSVC), targeting Windows x64. See docs/SDK_RESEARCH.md, docs/RADAR_RENDERING_MODEL.md and docs/ARCHITECTURE.md.

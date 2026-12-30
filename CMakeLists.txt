@@ -176,6 +176,14 @@ set_target_properties(GTa4StyleRadar PROPERTIES
     SUFFIX ".asi"
 )
 
+add_custom_command(TARGET GTa4StyleRadar POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_CURRENT_SOURCE_DIR}/GTa4StyleRadar.ini.example"
+        "$<TARGET_FILE_DIR:GTa4StyleRadar>/GTa4StyleRadar.ini"
+    COMMENT "Copying default GTa4StyleRadar.ini beside the ASI"
+    VERBATIM
+)
+
 if(MSVC)
     target_compile_options(GTa4StyleRadar PRIVATE /W4 /permissive- /EHsc)
 endif()
