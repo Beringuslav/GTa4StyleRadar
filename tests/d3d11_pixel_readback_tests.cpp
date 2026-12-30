@@ -326,7 +326,7 @@ namespace
         context->RSSetViewports(1, &viewport);
 
         RingBandGeometry band{};
-        if (!Check(BuildRingBandGeometry(30.0, 6.0, band),
+        if (!Check(BuildRingBandGeometry(18.0, 18.0, band),
             "ring band geometry is prepared for the D3D11 renderer"))
         {
             return false;
@@ -354,6 +354,7 @@ namespace
         settings.centerX = 64.0;
         settings.centerY = 64.0;
         settings.pixelsPerUnit = 1.0;
+        settings.discTextureRadius = 30.0;
         settings.elapsedSeconds = 0.25;
         settings.phaseOffset = 0.0;
         settings.subdivisionsAcrossBand = 64;
@@ -399,10 +400,10 @@ namespace
             return pixels.data() + y * result.rowPitchBytes + x * 4;
         };
 
-        const std::uint8_t* center = pixelAt(64, 64);
+        const std::uint8_t* discArtworkPixel = pixelAt(89, 64);
         // The texture supplies the perimeter. Sample the 12-o'clock divider
-        // stroke instead of expecting the renderer to create an outer contour.
-        const std::uint8_t* topDivider = pixelAt(64, 37);
+        // stroke inside the white meter field, not an outer contour.
+        const std::uint8_t* topDivider = pixelAt(64, 47);
 
         std::size_t healthPixels = 0;
         std::size_t armorPixels = 0;
@@ -415,7 +416,7 @@ namespace
                 const double dx = static_cast<double>(x) + 0.5 - 64.0;
                 const double dy = static_cast<double>(y) + 0.5 - 64.0;
                 const double radius = std::sqrt(dx * dx + dy * dy);
-                if (radius < 24.5 || radius > 29.5)
+                if (radius < 13.0 || radius > 17.5)
                 {
                     continue;
                 }
@@ -447,9 +448,9 @@ namespace
             }
         }
 
-        const bool centerIsTranslucentBlack = center[0] < 10 &&
-            center[1] < 10 && center[2] < 10 &&
-            center[3] >= 170 && center[3] <= 190;
+        const bool discIsTranslucentBlack = discArtworkPixel[0] < 10 &&
+            discArtworkPixel[1] < 10 && discArtworkPixel[2] < 10 &&
+            discArtworkPixel[3] >= 170 && discArtworkPixel[3] <= 190;
         const bool healthRed = healthPixels > 100;
         const bool armorGreen = armorPixels > 40;
         const bool emptyAbilityTransparent = abilityPixels == 0;
@@ -457,8 +458,8 @@ namespace
             topDivider[1] < 10 && topDivider[2] < 10 &&
             topDivider[3] > 240;
 
-        if (!Check(centerIsTranslucentBlack,
-            "ring renderer samples black texture RGB and applies translucent disc alpha") ||
+        if (!Check(discIsTranslucentBlack,
+            "ring renderer keeps the outer artwork black and translucent") ||
             !Check(healthRed,
                 "full health segment is rasterized with its supplied colour") ||
             !Check(armorGreen,
@@ -509,7 +510,7 @@ namespace
             return false;
         }
         const std::uint8_t* opaqueMeterPixel =
-            translucentPixels.data() + 64 * translucentResult.rowPitchBytes + 36 * 4;
+            translucentPixels.data() + 64 * translucentResult.rowPitchBytes + 48 * 4;
         if (!Check(opaqueMeterPixel[0] > 200 && opaqueMeterPixel[1] < 80 &&
             opaqueMeterPixel[2] < 80 && opaqueMeterPixel[3] > 240,
             "translucent disc artwork does not fade the health fill"))
@@ -544,10 +545,10 @@ namespace
         {
             return false;
         }
-        const std::uint8_t* geometryOnlyCenter =
-            geometryOnlyPixels.data() + 64 * geometryOnlyResult.rowPitchBytes + 64 * 4;
-        if (!Check(geometryOnlyCenter[3] == 0,
-            "geometry-only fallback leaves the minimap center untouched"))
+        const std::uint8_t* geometryOnlyOuterArtwork =
+            geometryOnlyPixels.data() + 64 * geometryOnlyResult.rowPitchBytes + 89 * 4;
+        if (!Check(geometryOnlyOuterArtwork[3] == 0,
+            "geometry-only fallback leaves the outer artwork area untouched"))
         {
             return false;
         }
@@ -616,8 +617,8 @@ namespace
         {
             return maskedPixels.data() + y * maskedResult.rowPitchBytes + x * 4;
         };
-        const std::uint8_t* maskedAbilityPixel = maskedPixelAt(82, 45);
-        const std::uint8_t* unmaskedArmorPixel = maskedPixelAt(45, 82);
+        const std::uint8_t* maskedAbilityPixel = maskedPixelAt(75, 53);
+        const std::uint8_t* unmaskedArmorPixel = maskedPixelAt(53, 75);
 
         if (!Check(maskedAbilityPixel[3] < 16,
             "transparent radardisc alpha removes the matching right ability-fill pixels") ||
@@ -660,8 +661,8 @@ namespace
         {
             return staticPixels.data() + y * staticResult.rowPitchBytes + x * 4;
         };
-        const std::uint8_t* staticMaskedAbilityPixel = staticPixelAt(82, 45);
-        const std::uint8_t* staticUnmaskedArmorPixel = staticPixelAt(45, 82);
+        const std::uint8_t* staticMaskedAbilityPixel = staticPixelAt(75, 53);
+        const std::uint8_t* staticUnmaskedArmorPixel = staticPixelAt(53, 75);
 
         return Check(staticMaskedAbilityPixel[3] < 16,
             "transparent radardisc alpha clips static right ability fill") &&

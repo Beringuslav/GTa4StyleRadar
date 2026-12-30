@@ -14,7 +14,7 @@ namespace gt4sr::radar
             return std::isfinite(band.innerRadius) &&
                 std::isfinite(band.outerRadius) &&
                 std::isfinite(band.thickness) &&
-                band.innerRadius > 0.0 &&
+                band.innerRadius >= 0.0 &&
                 band.outerRadius > band.innerRadius &&
                 band.thickness > 0.0 &&
                 std::fabs((band.outerRadius - band.innerRadius) -
@@ -41,7 +41,7 @@ namespace gt4sr::radar
 
         if (!std::isfinite(outerRadius) || !std::isfinite(ringThickness) ||
             outerRadius <= 0.0 || ringThickness <= 0.0 ||
-            ringThickness >= outerRadius)
+            ringThickness > outerRadius)
         {
             return false;
         }
@@ -49,7 +49,7 @@ namespace gt4sr::radar
         geometry.outerRadius = outerRadius;
         geometry.thickness = ringThickness;
         geometry.innerRadius = outerRadius - ringThickness;
-        return geometry.innerRadius > 0.0;
+        return geometry.innerRadius >= 0.0;
     }
 
     bool BuildRingSeparatorGeometry(

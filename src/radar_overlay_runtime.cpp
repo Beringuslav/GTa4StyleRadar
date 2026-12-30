@@ -26,6 +26,7 @@ bool initAttempted=false;
 constexpr double kDiscToMapRadiusScale = 1.38;
 constexpr double kDiscHorizontalScale = 1.12;
 constexpr double kDiscRightOffset = 0.045;
+constexpr double kMeterFieldRadius = 0.61;
 std::uint32_t Pack(const radar::Rgba8& c) noexcept{return std::uint32_t(c.r)|(std::uint32_t(c.g)<<8)|(std::uint32_t(c.b)<<16)|(std::uint32_t(c.a)<<24);}
 radar::Rgba8 Unpack(std::uint32_t c) noexcept{return {std::uint8_t(c),std::uint8_t(c>>8),std::uint8_t(c>>16),std::uint8_t(c>>24)};}
 void OnPresent(void* opaque) noexcept{
@@ -59,7 +60,7 @@ void OnPresent(void* opaque) noexcept{
  const double cx=(x+w*.5)*vp.Width,cy=(1.0-y-h*.5)*vp.Height;
  const double radius=std::min(w*vp.Width,h*vp.Height)*.5*kDiscToMapRadiusScale;
  if(!std::isfinite(radius)||radius<12.0)return;
- radar::RingBandGeometry band{};if(!radar::BuildRingBandGeometry(1.0,.115,band))return;
+ radar::RingBandGeometry band{};if(!radar::BuildRingBandGeometry(kMeterFieldRadius,kMeterFieldRadius,band))return;
  const double hv=double(healthRatio.load(std::memory_order_relaxed))/10000.0;
  const double av=double(armorRatio.load(std::memory_order_relaxed))/10000.0;
  const double tv=double(thirdSegmentRatio.load(std::memory_order_relaxed))/10000.0;
@@ -72,7 +73,8 @@ void OnPresent(void* opaque) noexcept{
  style.discTint={0,0,0,discArtworkAvailable.load(std::memory_order_acquire)?std::uint8_t(180):std::uint8_t(0)};
  radar::D3D11RingRenderSettings settings{};
  settings.centerX=cx+radius*kDiscRightOffset;settings.centerY=cy;
- settings.pixelsPerUnit=radius;settings.horizontalScale=kDiscHorizontalScale;
+ settings.pixelsPerUnit=radius;settings.discTextureRadius=1.0;
+ settings.horizontalScale=kDiscHorizontalScale;
  settings.elapsedSeconds=double(GetTickCount64())/1000.0;
  settings.enableWaveEffect=waveEffectEnabled.load(std::memory_order_acquire);
  settings.subdivisionsAcrossBand=48;settings.subdivisionsPerFullCircle=256;

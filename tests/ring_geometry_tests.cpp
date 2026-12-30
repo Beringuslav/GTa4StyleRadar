@@ -58,8 +58,20 @@ int main()
 
     Check(!BuildRingBandGeometry(1.0, 0.0, band),
         "zero ring thickness is rejected");
-    Check(!BuildRingBandGeometry(1.0, 1.0, band),
-        "ring thickness equal to outer radius is rejected");
+    RingBandGeometry fullDisc{};
+    Check(BuildRingBandGeometry(1.0, 1.0, fullDisc),
+        "full-disc sector geometry is created");
+    Check(BuildRingSeparatorGeometry(fullDisc, 0.01, separators) &&
+          NearlyEqual(separators[0].innerRadius, 0.0),
+        "three separators extend from the center of the disc");
+    std::vector<RingVertex> fullDiscFill;
+    Check(BuildRingDirectionalFillTriangleVertices(
+        fullDisc, RingSegment::Health, 0.5, false, 0.0, 0.0, 48, fullDiscFill) &&
+        !fullDiscFill.empty(),
+        "directional health fill clips correctly across a full disc");
+    Check(BuildRingBandGeometry(1.0, 1.0, band) &&
+          NearlyEqual(band.innerRadius, 0.0),
+        "full-disc geometry is accepted with a zero inner radius");
     Check(!BuildRingBandGeometry(1.0, 1.1, band),
         "ring thickness larger than outer radius is rejected");
     Check(!BuildRingBandGeometry(

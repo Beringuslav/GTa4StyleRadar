@@ -33,6 +33,8 @@ namespace gt4sr::radar
         bool enableWaveEffect = true;
         unsigned int subdivisionsAcrossBand = 32;
         unsigned int subdivisionsPerFullCircle = 256;
+        // Source-texture radius is independent of the smaller white meter field.
+        double discTextureRadius = 0.0;
         // Horizontal-only artwork/layout stretch; UVs remain in source space.
         double horizontalScale = 1.0;
     };

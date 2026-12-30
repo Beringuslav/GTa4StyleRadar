@@ -60,19 +60,22 @@ namespace gt4sr::radar
             {
                 float4 texel = alphaMaskTexture.Sample(
                     alphaMaskSampler, input.uv);
-                if (input.sampleTextureColor > 0.5f)
-                {
-                    return float4(texel.rgb * input.color.rgb,
-                        texel.a * input.color.a);
-                }
-                // The authored white field is the meter stencil. Alpha keeps
-                // its transparent exterior; RGB white selects only the intended
-                // fill region. Normalize the disc's translucent alpha separately
-                // so it does not wash out the original HUD palette colors.
                 const float whiteLevel = dot(texel.rgb,
                     float3(0.2126f, 0.7152f, 0.0722f));
                 const float whiteField = smoothstep(0.72f, 0.96f, whiteLevel);
-                const float silhouette = smoothstep(0.02f, 0.70f, texel.a);
+                if (input.sampleTextureColor > 0.5f)
+                {
+                    // The white field is intentionally low-alpha in the source
+                    // artwork. Promote it to the authored translucent black disc
+                    // instead of letting the white center disappear.
+                    const float artworkAlpha = max(texel.a, whiteField);
+                    return float4(texel.rgb * input.color.rgb,
+                        artworkAlpha * input.color.a);
+                }
+                // Meter fills are clipped to the white interior field. A nonzero
+                // source alpha confirms that the pixel belongs to the artwork;
+                // it is not used as a fractional fill opacity.
+                const float silhouette = step(0.0039f, texel.a);
                 const float maskAlpha = whiteField * silhouette;
                 return float4(input.color.rgb, input.color.a * maskAlpha);
             }
@@ -130,6 +133,9 @@ namespace gt4sr::radar
                 std::isfinite(settings.centerY) &&
                 std::isfinite(settings.pixelsPerUnit) &&
                 settings.pixelsPerUnit > 0.0 &&
+                std::isfinite(settings.discTextureRadius) &&
+                settings.discTextureRadius >= 0.0 &&
+                settings.discTextureRadius <= 4.0 &&
                 std::isfinite(settings.horizontalScale) &&
                 settings.horizontalScale > 0.0 &&
                 settings.horizontalScale <= 2.0 &&
@@ -422,7 +428,7 @@ namespace gt4sr::radar
             !std::isfinite(separator.innerRadius) ||
             !std::isfinite(separator.outerRadius) ||
             !std::isfinite(separator.strokeWidth) ||
-            separator.innerRadius <= 0.0 ||
+            separator.innerRadius < 0.0 ||
             separator.outerRadius <= separator.innerRadius ||
             separator.strokeWidth <= 0.0 ||
             vertices_.size() > kMaximumVertexCount - 6)
@@ -505,7 +511,8 @@ namespace gt4sr::radar
             return false;
         }
 
-        maskUvRadius_ = plan.band.outerRadius;
+        maskUvRadius_ = std::max(plan.band.outerRadius,
+            settings.discTextureRadius);
         for (const RingSeparatorGeometry& separator : plan.separators)
         {
             maskUvRadius_ = std::max(
