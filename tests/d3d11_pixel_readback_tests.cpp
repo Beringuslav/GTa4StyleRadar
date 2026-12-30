@@ -400,6 +400,60 @@ namespace
             return pixels.data() + y * result.rowPitchBytes + x * 4;
         };
 
+        D3D11RingRenderStyle emptyStyle = style;
+        emptyStyle.emptyMeterColors = {
+            Rgba8{ 25, 45, 65, 255 },
+            Rgba8{ 35, 55, 25, 255 },
+            Rgba8{ 55, 25, 55, 255 }
+        };
+        RingRenderPlan emptyPlan{};
+        if (!Check(BuildRingRenderPlan(
+            band, std::array<double, 3>{ 0.0, 0.0, 0.0 },
+            meterMaxima, 0.05, emptyPlan),
+            "empty trough plan contains no active fill"))
+        {
+            return false;
+        }
+        context->ClearRenderTargetView(target.Get(), clearColor);
+        if (!Check(renderer.Render(target.Get(), emptyPlan, emptyStyle, settings),
+            "renderer draws independent empty trough layers beneath empty meters"))
+        {
+            return false;
+        }
+        context->Flush();
+        D3D11PixelReadback emptyReadback;
+        if (!Check(emptyReadback.Queue(device, context, texture.Get(),
+            fullTarget, 102),
+            "empty trough target is queued for pixel verification"))
+        {
+            return false;
+        }
+        std::array<std::uint8_t, targetWidth * targetHeight * 4> emptyPixels{};
+        D3D11ReadbackResult emptyResult{};
+        if (!Check(WaitForReadback(emptyReadback, context, emptyPixels.data(),
+            targetWidth * 4, emptyPixels.size(), emptyResult),
+            "empty trough target is read back from WARP"))
+        {
+            return false;
+        }
+        const auto emptyPixelAt = [&](std::size_t x, std::size_t y) -> const std::uint8_t*
+        {
+            return emptyPixels.data() + y * emptyResult.rowPitchBytes + x * 4;
+        };
+        const std::uint8_t* healthTrough = emptyPixelAt(80, 64);
+        const std::uint8_t* armorTrough = emptyPixelAt(64, 80);
+        const std::uint8_t* abilityTrough = emptyPixelAt(48, 64);
+        if (!Check(healthTrough[0] == 25 && healthTrough[1] == 45 &&
+            healthTrough[2] == 65 &&
+            armorTrough[0] == 35 && armorTrough[1] == 55 &&
+            armorTrough[2] == 25 &&
+            abilityTrough[0] == 55 && abilityTrough[1] == 25 &&
+            abilityTrough[2] == 55,
+            "health, armor and ability trough layers retain separate colours"))
+        {
+            return false;
+        }
+
         const std::uint8_t* discArtworkPixel = pixelAt(89, 64);
         // The texture supplies the perimeter. Sample the 12-o'clock divider
         // stroke inside the white meter field, not an outer contour.

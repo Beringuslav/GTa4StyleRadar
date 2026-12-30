@@ -560,6 +560,35 @@ namespace gt4sr::radar
             RingSegment::Armor,
             RingSegment::SpecialAbility
         };
+
+        // Draw the empty troughs first, underneath each active meter fill.
+        // Production colours remain disabled until their exact original
+        // Scaleform/GFX values are recovered; never synthesize them here.
+        for (std::size_t index = 0; index < segments.size(); ++index)
+        {
+            const Rgba8& emptyColor = style.emptyMeterColors[index];
+            if (emptyColor.a == 0)
+            {
+                continue;
+            }
+
+            mesh.clear();
+            if (!BuildRingDirectionalFillTriangleVertices(
+                plan.band,
+                segments[index],
+                1.0,
+                false,
+                settings.elapsedSeconds,
+                settings.phaseOffset,
+                settings.subdivisionsAcrossBand,
+                settings.subdivisionsPerFullCircle,
+                mesh) ||
+                !AppendMesh(mesh, emptyColor, viewport, settings))
+            {
+                return false;
+            }
+        }
+
         for (std::size_t index = 0; index < segments.size(); ++index)
         {
             const double normalizedValue =

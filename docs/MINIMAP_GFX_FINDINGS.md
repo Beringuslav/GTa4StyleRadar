@@ -169,6 +169,10 @@ These are cross-build references, not proof of identical behavior in the target 
 
 The current ASI submits the target's individual visibility methods on each gameplay frame: `SET_HEALTH_ARMOUR_BAR_VISIBLE(false)`, `SET_ABILITY_BAR_VISIBLE(false)`, and `HIDE_AIR_BAR()` while underwater (plus the just-surfaced cleanup call). This mirrors the supplied source's separation of meter visibility from value updates and counters the game's recurring show/update path. Acceptance of a Scaleform call is not proof that the visible HUD clips are hidden; visual confirmation in the target game remains outstanding.
 
+## Empty-meter colour evidence boundary
+
+The supplied source material identifies the trough symbols `healthTrough`, `armourTrough`, `abilityTrough` and `airTrough`, but the available text does not include their timeline fill records or numeric colour transforms. The numeric empty-state colours therefore remain unresolved. The renderer now has separate per-meter trough layers, but production alpha stays zero until those exact values are extracted from the target GFX; no guessed or synthesized trough colours are permitted.
+
 ## Consolidated JPEXS symbol and asset inventory supplied by the user
 
 This section consolidates the user's December 29 JPEXS inspection notes (Parts B–F and follow-up observations). These findings were already supplied in the project conversation and must be treated as existing research; do not ask the user to repeat the symbol search or resend the same inventory.
