@@ -275,4 +275,12 @@ namespace gt4sr::radar
             std::clamp(sample.confidence, 0.0, 1.0);
         return true;
     }
+    bool IsMeterPixelSampleFresh(
+        std::uint64_t currentFrameId,
+        std::uint64_t sampleFrameId,
+        std::uint64_t maxAgeFrames) noexcept
+    {
+        return sampleFrameId <= currentFrameId &&
+            currentFrameId - sampleFrameId <= maxAgeFrames;
+    }
 }

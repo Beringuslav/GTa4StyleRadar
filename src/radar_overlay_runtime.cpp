@@ -40,13 +40,13 @@ radar::Rgba8 Unpack(std::uint32_t c) noexcept{return {std::uint8_t(c),std::uint8
 struct ThirdMeterReadbackState {
  radar::D3D11PixelReadback readback;
  std::vector<std::uint8_t> pixels;
- std::uint64_t frameId=0;
- std::size_t cropSize=0;
+ std::uint64_t frameId=0,lastAcceptedFrameId=0;
+ std::size_t cropSize=0,cropLeft=0,cropTop=0;
  std::uint32_t candidateKey=0;
  bool hasCandidate=false;
  bool hasAnchor=false;
  std::size_t anchorColumn=0,anchorRow=0;
- unsigned stableFrames=0;
+ unsigned stableFrames=0,missingFrames=0;
  double value=0.0;
  bool hasValue=false;
 };
@@ -56,12 +56,15 @@ void ResetThirdMeterReadback() noexcept {
  thirdMeterReadback.readback.Reset();
  thirdMeterReadback.pixels.clear();
  thirdMeterReadback.frameId=0;
+ thirdMeterReadback.lastAcceptedFrameId=0;
  thirdMeterReadback.cropSize=0;
+ thirdMeterReadback.cropLeft=thirdMeterReadback.cropTop=0;
  thirdMeterReadback.candidateKey=0;
  thirdMeterReadback.hasCandidate=false;
  thirdMeterReadback.hasAnchor=false;
  thirdMeterReadback.anchorColumn=thirdMeterReadback.anchorRow=0;
  thirdMeterReadback.stableFrames=0;
+ thirdMeterReadback.missingFrames=0;
  thirdMeterReadback.value=0.0;
  thirdMeterReadback.hasValue=false;
 }
@@ -70,30 +73,42 @@ bool UpdateThirdMeterSample(
  ID3D11Device* device,ID3D11DeviceContext* context,ID3D11Texture2D* source,
  double centerX,double centerY,double mapRadius,const radar::Rgba8& candidateColor,
  double& normalizedValue) noexcept {
- normalizedValue=thirdMeterReadback.value;
+ normalizedValue=0.0;
+ const auto returnCurrentValue=[&]() noexcept {
+  const bool fresh=thirdMeterReadback.hasValue&&radar::IsMeterPixelSampleFresh(
+   thirdMeterReadback.frameId,thirdMeterReadback.lastAcceptedFrameId,30);
+  if(!fresh)thirdMeterReadback.hasValue=false;
+  normalizedValue=thirdMeterReadback.hasValue?thirdMeterReadback.value:0.0;
+  return thirdMeterReadback.hasValue;
+ };
  if(!device||!context||!source||!std::isfinite(centerX)||!std::isfinite(centerY)||
-    !std::isfinite(mapRadius)||mapRadius<=0.0||candidateColor.a==0)return false;
+    !std::isfinite(mapRadius)||mapRadius<=0.0||candidateColor.a==0)return returnCurrentValue();
  D3D11_TEXTURE2D_DESC desc{};source->GetDesc(&desc);
  const double diameter=mapRadius*2.0;
  if(!std::isfinite(diameter)||diameter<16.0||
-    diameter>static_cast<double>(std::numeric_limits<UINT>::max()))return thirdMeterReadback.hasValue;
+    diameter>static_cast<double>(std::numeric_limits<UINT>::max()))return returnCurrentValue();
  const std::size_t cropSize=static_cast<std::size_t>(std::llround(diameter));
  if(cropSize==0||cropSize>desc.Width||cropSize>desc.Height||
-    cropSize>std::numeric_limits<std::size_t>::max()/cropSize/4)return thirdMeterReadback.hasValue;
+    cropSize>std::numeric_limits<std::size_t>::max()/cropSize/4)return returnCurrentValue();
  const double leftValue=centerX-static_cast<double>(cropSize)*0.5;
  const double topValue=centerY-static_cast<double>(cropSize)*0.5;
- if(leftValue<0.0||topValue<0.0)return thirdMeterReadback.hasValue;
+ if(leftValue<0.0||topValue<0.0)return returnCurrentValue();
  const std::size_t left=static_cast<std::size_t>(std::floor(leftValue));
  const std::size_t top=static_cast<std::size_t>(std::floor(topValue));
- if(left>desc.Width-cropSize||top>desc.Height-cropSize)return thirdMeterReadback.hasValue;
+ if(left>desc.Width-cropSize||top>desc.Height-cropSize)return returnCurrentValue();
 
- if(thirdMeterReadback.cropSize!=cropSize) {
+ if(thirdMeterReadback.cropSize!=cropSize||
+    thirdMeterReadback.cropLeft!=left||thirdMeterReadback.cropTop!=top) {
   thirdMeterReadback.readback.Reset();
   thirdMeterReadback.pixels.clear();
   thirdMeterReadback.cropSize=cropSize;
+  thirdMeterReadback.cropLeft=left;
+  thirdMeterReadback.cropTop=top;
   thirdMeterReadback.frameId=0;
+  thirdMeterReadback.lastAcceptedFrameId=0;
   thirdMeterReadback.hasAnchor=false;
   thirdMeterReadback.stableFrames=0;
+  thirdMeterReadback.missingFrames=0;
   thirdMeterReadback.value=0.0;
   thirdMeterReadback.hasValue=false;
  }
@@ -103,6 +118,8 @@ bool UpdateThirdMeterSample(
   thirdMeterReadback.hasCandidate=true;
   thirdMeterReadback.hasAnchor=false;
   thirdMeterReadback.stableFrames=0;
+  thirdMeterReadback.missingFrames=0;
+  thirdMeterReadback.lastAcceptedFrameId=0;
   thirdMeterReadback.value=0.0;
   thirdMeterReadback.hasValue=false;
  }
@@ -132,28 +149,36 @@ bool UpdateThirdMeterSample(
   if(radar::SampleHorizontalMeter(image,config,&candidate,1,sample)) {
    if(sample.matchedPixelCount==0) {
     if(thirdMeterReadback.hasAnchor&&thirdMeterReadback.stableFrames>=3) {
-     thirdMeterReadback.value=0.0;
-     thirdMeterReadback.hasValue=true;
+     if(thirdMeterReadback.missingFrames<3)++thirdMeterReadback.missingFrames;
+     if(thirdMeterReadback.missingFrames>=3) {
+      thirdMeterReadback.value=0.0;
+      thirdMeterReadback.hasValue=true;
+      thirdMeterReadback.lastAcceptedFrameId=readbackResult.frameId;
+     }
     }
-   } else if(sample.fillHeight>=2&&sample.confidence>=0.45&&
-             sample.rawRunWidth<=maximumFillWidth+4) {
-    const auto withinTwo=[](std::size_t a,std::size_t b) noexcept {
-     return a>b?a-b<=2:b-a<=2;
-    };
-    const bool sameAnchor=thirdMeterReadback.hasAnchor&&
-     withinTwo(sample.fillStartColumn,thirdMeterReadback.anchorColumn)&&
-     withinTwo(sample.fillStartRow,thirdMeterReadback.anchorRow);
-    if(sameAnchor) {
-     if(thirdMeterReadback.stableFrames<1000)++thirdMeterReadback.stableFrames;
-    } else {
-     thirdMeterReadback.anchorColumn=sample.fillStartColumn;
-     thirdMeterReadback.anchorRow=sample.fillStartRow;
-     thirdMeterReadback.hasAnchor=true;
-     thirdMeterReadback.stableFrames=1;
-    }
-    if(thirdMeterReadback.stableFrames>=3) {
-     thirdMeterReadback.value=sample.normalizedValue;
-     thirdMeterReadback.hasValue=true;
+   } else {
+    thirdMeterReadback.missingFrames=0;
+    if(sample.fillHeight>=2&&sample.confidence>=0.45&&
+       sample.rawRunWidth<=maximumFillWidth+4) {
+     const auto withinTwo=[](std::size_t a,std::size_t b) noexcept {
+      return a>b?a-b<=2:b-a<=2;
+     };
+     const bool sameAnchor=thirdMeterReadback.hasAnchor&&
+      withinTwo(sample.fillStartColumn,thirdMeterReadback.anchorColumn)&&
+      withinTwo(sample.fillStartRow,thirdMeterReadback.anchorRow);
+     if(sameAnchor) {
+      if(thirdMeterReadback.stableFrames<1000)++thirdMeterReadback.stableFrames;
+     } else {
+      thirdMeterReadback.anchorColumn=sample.fillStartColumn;
+      thirdMeterReadback.anchorRow=sample.fillStartRow;
+      thirdMeterReadback.hasAnchor=true;
+      thirdMeterReadback.stableFrames=1;
+     }
+     if(thirdMeterReadback.stableFrames>=3) {
+      thirdMeterReadback.value=sample.normalizedValue;
+      thirdMeterReadback.hasValue=true;
+      thirdMeterReadback.lastAcceptedFrameId=readbackResult.frameId;
+     }
     }
    }
   }
@@ -163,8 +188,7 @@ bool UpdateThirdMeterSample(
   static_cast<UINT>(left),static_cast<UINT>(top),0,
   static_cast<UINT>(left+cropSize),static_cast<UINT>(top+cropSize),1};
  thirdMeterReadback.readback.Queue(device,context,source,box,++thirdMeterReadback.frameId);
- normalizedValue=thirdMeterReadback.value;
- return thirdMeterReadback.hasValue;
+ return returnCurrentValue();
 }
 
 void OnPresent(void* opaque) noexcept{

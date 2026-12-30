@@ -68,6 +68,12 @@ namespace gt4sr::radar
     // Candidate colours are supplied by the caller; this
     // helper contains no game palette constants or assumptions about
     // meter position. A valid empty region returns a zero fill.
+    // Returns false for future-dated samples and samples older than maxAgeFrames.
+    bool IsMeterPixelSampleFresh(
+        std::uint64_t currentFrameId,
+        std::uint64_t sampleFrameId,
+        std::uint64_t maxAgeFrames) noexcept;
+
     bool SampleHorizontalMeter(
         const PixelBufferView& image,
         const MeterPixelSampleConfig& config,

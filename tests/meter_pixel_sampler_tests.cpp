@@ -370,6 +370,15 @@ int main()
         candidates, 2, rejected),
         "zero matching-pixel threshold is rejected");
 
+    Check(IsMeterPixelSampleFresh(10, 10, 30),
+        "current meter readback is fresh");
+    Check(IsMeterPixelSampleFresh(40, 10, 30),
+        "meter readback remains fresh at the configured age boundary");
+    Check(!IsMeterPixelSampleFresh(41, 10, 30),
+        "meter readback older than the configured frame age is rejected");
+    Check(!IsMeterPixelSampleFresh(10, 11, 30),
+        "future-dated meter readback is rejected");
+
     if (failures != 0)
     {
         std::cerr << failures << " meter pixel sampler test(s) failed.\n";
