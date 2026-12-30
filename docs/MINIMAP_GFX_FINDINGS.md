@@ -100,63 +100,36 @@ Do not spend time collecting more one-off blip colour classes unless a later fin
 - Do not modify pause-menu maps; the project scope remains the gameplay HUD radar only.
 - Treat this document as analysis evidence, not approval for runtime hooks. Any runtime integration still requires build-matched verification and fail-safe handling for unknown builds.
 
-## User-provided modified MINIMAP.as: original meter suppression
+## Original vs modified `MINIMAP.as`: meter visibility comparison
 
-The user has now supplied the MINIMAP.as class from a modified minimap.gfx. The user reports that this modified movie is the only changed game file and that the gameplay map, blips, and GPS remain visible while the original radar presentation—including health, armour, special-ability, and air indicators—is hidden.
+The user supplied the original `MINIMAP.as` first and then the modified version. The relevant comparison concerns visibility control for the original meter artwork; it does not imply that the minimap content, blips, or GPS are disabled.
 
-This is evidence about the reported behavior of that modified movie, not yet a binary diff against the matching original movie. The exact changed lines and the complete suppression mechanism therefore remain to be isolated.
+### Confirmed method-level difference
 
-### Directly visible suppression logic
+- In the original class, `SHOW_HEALTH_ARMOUR()` restores the health/armour bar clip by setting `HEALTH_ARMOUR_BAR_MC._visible = true` when it is hidden.
+- In the modified class, the same method instead assigns `HEALTH_ARMOUR_BAR_MC._visible = false`. Consequently, a normal call intended to show the health/armour bars keeps that clip hidden.
+- `HIDE_HEALTH_ARMOUR()` hides the same clip in both versions.
 
-The supplied class contains:
+This is a deliberate-looking visibility override in the modified source and is the clearest confirmed difference relevant to suppressing the original health/armour artwork.
 
-- HIDE_HEALTH_ARMOUR(), which sets HEALTH_ARMOUR_BAR_MC._visible = false.
-- SHOW_HEALTH_ARMOUR(), which also sets HEALTH_ARMOUR_BAR_MC._visible = false when the clip is currently hidden.
+### Other meter visibility paths in the modified source
 
-The second method is especially significant: despite its name, it does not restore the health/armour clip. This is a plausible deliberate modification that prevents the normal health/armour bar group from reappearing when the game's normal Scaleform flow requests it. It is not yet proven to be the only edit or the complete explanation for all four hidden indicators.
+The modified class still contains separate display clips for:
 
-### Separate meter clips must not be conflated
+- `HEALTH_ARMOUR_BAR_MC` — health and armour bars/troughs.
+- `ABILITY_BAR_MC` — special-ability bar and glow effects.
+- `AIR_BAR_MC` — air/oxygen bar and warning animation.
+- `HEALTH_ARMOUR_ABILITY` — parent layout clip containing these elements.
 
-The class exposes distinct display objects:
+The modified source retains the existing methods that update these clips, including `SET_HEALTH_ARMOUR_BAR_VISIBLE`, `SET_ABILITY_BAR_VISIBLE`, `SET_AIR_BAR`, and `HIDE_AIR_BAR`. Their presence means the value-update and contextual ability/air logic remains in the Scaleform controller; hiding a visual clip is not equivalent to disabling its data source.
 
-- HEALTH_ARMOUR_BAR_MC — health and armour bars/troughs.
-- ABILITY_BAR_MC — special-ability bar and its glow effects.
-- AIR_BAR_MC — air/oxygen bar and its warning animation.
-- HEALTH_ARMOUR_ABILITY — their containing layout clip.
-
-The supplied setup code assigns these references from the selected HEALTH_ARMOUR_ABILITY_SMALL or HEALTH_ARMOUR_ABILITY_BIG symbol. It initially sets the layout clip's _visible to false. Subsequent methods can change child visibility independently, so that initial assignment alone does not explain the persistent hidden state.
-
-Relevant control paths include:
-
-- SET_ABILITY_BAR_VISIBLE(isVisible) changes ABILITY_BAR_MC visibility, subject to ability-flashing state.
-- SET_ABILITY_BAR(...) updates the ability fill and can show the ability child.
-- SET_AIR_BAR(...) shows AIR_BAR_MC and hides ABILITY_BAR_MC.
-- HIDE_AIR_BAR() hides AIR_BAR_MC and restores the normal rescaling logic.
-- SET_HEALTH_ARMOUR_BAR_VISIBLE(_vis) directly controls HEALTH_ARMOUR_BAR_MC; its ability branch only explicitly sets the ability clip visible when _vis is true.
-- HEALTH_ARMOUR_ABILITY._visible = false hides the containing layout clip at setup time, but the pasted methods do not establish every later parent-visibility transition.
-
-The code therefore proves that health/armour, ability, and air have independently addressable display clips. It does not yet prove which exact edits or call-order changes in the modified movie keep all of them hidden.
+The modified `SETUP_HEALTH_ARMOUR` initially sets `HEALTH_ARMOUR_ABILITY._visible = false`. This is an observation in the supplied modified source. Do not treat it as a confirmed difference from the original unless a same-build source comparison establishes that the original assignment differs.
 
 ### Implications for GTa4StyleRadar
 
-This is a valuable new lead for the project's non-destructive runtime goal:
-
-1. The original map and navigation elements can reportedly remain visible while the original meter artwork is hidden using changes confined to the minimap movie.
-2. The ASI should aim to reproduce the specific meter-visibility result at runtime, without requiring users to install a modified minimap.gfx.
-3. Do not hide the CONTENT clip, alter mapMask, remove the healthContainer, or disable the entire radar as a substitute. Those actions could affect map imagery, blips, GPS, satnav, or other gameplay indicators.
-4. Preserve the game's existing live value-update calls. Suppressing a display clip is not the same as disabling its value source; the original Scaleform controller may still receive valid health, armour, ability, and air values.
-5. The modified movie's reported behavior is not yet a verified standalone runtime API. Do not assume the ASI can safely call these ActionScript methods from native code until the Scaleform invocation path and target-build compatibility are established.
-
-### Remaining evidence needed to isolate the exact modification
-
-The highest-value next step is a line-level comparison of the modified MINIMAP.as against the original MINIMAP.as from the same game build. In particular, compare all writes to:
-
-- HEALTH_ARMOUR_BAR_MC._visible
-- ABILITY_BAR_MC._visible
-- AIR_BAR_MC._visible
-- HEALTH_ARMOUR_ABILITY._visible
-
-Also compare the method bodies for HIDE_HEALTH_ARMOUR, SHOW_HEALTH_ARMOUR, SET_HEALTH_ARMOUR_BAR_VISIBLE, SET_ABILITY_BAR_VISIBLE, SET_AIR_BAR, HIDE_AIR_BAR, and SETUP_HEALTH_ARMOUR.
-
-Until that comparison exists, record the dual-false SHOW_HEALTH_ARMOUR() behavior as a confirmed observation in the supplied modified source and a likely suppression mechanism—not as a proven complete patch.
+1. Preserve the original map content and navigation flow. Do not hide `CONTENT`, alter `mapMask`, remove the health container, or disable the whole radar to suppress meter artwork.
+2. Treat meter visibility as a separate concern from meter value updates. The game's Scaleform calls may continue updating health, armour, ability, and air values while their visual clips are hidden.
+3. The modified `SHOW_HEALTH_ARMOUR()` behavior is a useful reference for the desired selective suppression result. The ASI should reproduce that outcome without requiring users to install a modified `minimap.gfx`.
+4. The modified ActionScript is evidence of Scaleform-side behavior only. It does not establish a native standalone API or prove that native code can safely invoke these methods.
+5. The reported preservation of map, blips, and GPS is user-observed behavior of the modified movie; it is not a binary diff or proof that every map element shares one clipping path.
 
