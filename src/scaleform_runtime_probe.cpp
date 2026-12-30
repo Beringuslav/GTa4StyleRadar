@@ -209,7 +209,7 @@ PublishRadarOverlayState(visible,h,a,third,healthColor,blue,thirdColor,separator
    const bool hasSample=GetRadarOverlayAbilitySample(sampledAbility);
    char meterLine[384]{};
    std::snprintf(meterLine,sizeof(meterLine),
-    "[GTa4StyleRadar] meter_snapshot visible=%u health=%.4f armor=%.4f third=%.4f third_source=%s ability_sample_valid=%u ability_sample=%.4f underwater=%u player_ped_available=%u\\r\\n",
+    "[GTa4StyleRadar] meter_snapshot visible=%u health=%.4f armor=%.4f third=%.4f third_source=%s ability_sample_valid=%u ability_sample=%.4f underwater=%u player_ped_available=%u\r\n",
     visible?1U:0U,h,a,third,underwaterContext?"per_dive_remaining_breath":"original_ability_pixel_sample",
     hasSample?1U:0U,sampledAbility,underwaterContext?1U:0U,playerPedAvailable?1U:0U);
    AppendRuntimeLog(g_owner,meterLine);

@@ -204,7 +204,11 @@ bool UpdateThirdMeterSample(
 }
 
 void OnPresent(void* opaque) noexcept{
- if(!registrationRequested.load(std::memory_order_acquire))return;
+ if(!registrationRequested.load(std::memory_order_acquire)) {
+  sampledAbilityValid.store(false,std::memory_order_release);
+  return;
+ }
+ sampledAbilityValid.store(false,std::memory_order_release);
  callbackInvoked.store(true,std::memory_order_release);
  const std::uint64_t nowMs=GetTickCount64();
  const std::uint64_t publishedAt=statePublishedAtMs.load(std::memory_order_acquire);
