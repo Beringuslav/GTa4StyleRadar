@@ -10,7 +10,7 @@ The preferred path is to preserve the game's own meter lifecycle and data flow: 
 
 Do not assume that reading values through natives and drawing replacement arcs is equivalent to preserving the original system. A custom renderer is a fallback only for presentation work that cannot be achieved through a verified original mechanism, and it must not become the default architecture merely because a standalone geometry test works. Any such fallback must be justified by a documented limitation of the original path and must preserve the original game's values and state transitions.
 
-The D3D11/WARP triangle renderer currently in the repository is a test-only experiment for validating geometry and pixel output. It is not the selected in-game meter renderer and is not evidence that the final HUD should be built from custom triangles.
+The repository's D3D11 triangle renderer is currently invoked from an optional Script Hook V Present callback to attempt an ASI-owned status-ring overlay. WARP-backed tests validate renderer behavior and geometry, but they do not prove that the callback runs at the correct point in GTA V's HUD composition or that the overlay is visually correct in game.
 
 ## Questions that must be answered
 
@@ -253,112 +253,68 @@ This is historical evidence only, not proof for current GTA V Legacy. It does no
 Reference: https://cgvr.cs.uni-bremen.de/teaching/vr_literatur/GTA%20V%20-%20Graphics%20Study%20-%20Adrian%20Courreges.pdf (section “UI / Mini-Map”, published 2 November 2015)
 
 
-### Script Hook V SDK texture and presentation APIs (29 December 2026)
+### Script Hook V SDK texture and presentation APIs (30 December 2026)
 
-A publicly reproduced Script Hook V SDK header bearing Alexander Blade's original SDK copyright documents more than native invocation:
+The public Script Hook V SDK header declares:
 
-- `createTexture(const char* texFileName)` loads a PNG and returns an internal texture ID; the header recommends a full path and says texture deletion occurs automatically when scripts reload.
-- `drawTexture(...)` draws or updates a texture instance. Its parameters include draw order, instance index, lifetime, normalized screen size/position, texture center, rotation, aspect-ratio correction and RGBA tint. The header notes up to 64 instances per texture and requires repeated calls to keep an instance visible.
-- Both texture functions are documented as callable only on the same thread as native calls.
-- `PresentCallback`, `presentCallbackRegister` and `presentCallbackUnregister` are also documented. The header identifies this as an `IDXGISwapChain::Present` callback immediately before the actual Present call; render-test calls do not trigger it. The callback parameter is shown as an `IDXGISwapChain*`. The header explicitly warns not to call natives inside the callback. Registration is specified for DLL attach and unregistration for DLL detach.
+- `PresentCallback` as `void(*)(void*)`;
+- `presentCallbackRegister` and `presentCallbackUnregister`;
+- `createTexture` and `drawTexture`;
+- script registration, wait, native invocation, and unregistration functions.
 
-This corrects an earlier overly narrow description of the Script Hook V SDK as native-call-only. The SDK does expose a supported candidate path for drawing ASI-owned textures and a separate Direct3D presentation callback. Neither is a radar-specific clipping API.
+The public Script Hook V implementation clarifies the callback contract. Its D3D11 hook detours `IDXGISwapChain::Present`. In the detour, it calls its drawing routine before invoking the original Present function. The drawing routine renders Script Hook V's own queued textures, then invokes each registered Present callback with the swap-chain pointer. It saves and restores the D3D11 context state around each callback. The callback therefore runs at a frame-level presentation boundary; it is not called from the game's radar projection or map/blip/GPS renderer.
 
-**Project consequences:**
-- `radardisc.png` can potentially be drawn with `createTexture` + repeated `drawTexture` calls from a registered Script Hook V script thread.
-- The existing DllMain diagnostics worker is not that script thread and must not call these APIs.
-- The Present callback must not call natives; any required game-state snapshot must be sampled on the script thread and transferred safely.
-- These APIs cannot retroactively clip original map tiles, blips, off-screen indicators or GPS route geometry.
-- Original meter art still requires a narrow runtime suppression mechanism; a texture overlay does not solve it.
-- Do not add a callback or texture calls until the Script Hook V dependency, exact runtime exports, target-build compatibility, callback lifecycle and gameplay-only gate are integrated and validated.
+**What this establishes:** the callback is a supported candidate for an ASI-owned overlay on the game's swap-chain backbuffer. The callback does not receive radar objects, world-to-radar transforms, clip geometry, or a gameplay-radar render-pass identifier. It cannot retroactively reposition or circularly clip original map tiles, blips, off-screen indicators, or GPS geometry that the game has already submitted. It must not be presented as a solution for the whole-radar `Position` feature.
+
+The current project resolves the six required script/native exports dynamically and the two Present callback exports as optional capabilities. The diagnostics worker waits for Script Hook V and performs registration after `DllMain` has returned. The script thread samples game state; the Present callback consumes the published snapshot and attempts to draw the status ring. No native calls are made from the Present callback. The runtime callback and its exact timing/visual behavior have not yet been verified in game.
+
+The current project does **not** use Script Hook V's `createTexture`/`drawTexture` API. It uses its own D3D11 triangle renderer. The external `radardisc/radardisc.png` is currently only located and reported by diagnostics; its pixels are not loaded into a shader resource, and its alpha is not yet applied as a mask. The `EnableWaveEffect` setting controls only the generated fill geometry and is independent of the still-unimplemented texture alpha mask.
 
 Sources:
-- Public Script Hook V SDK header reproduction, including original SDK copyright and API comments: https://github.com/DevBlocky/ScriptHookV_Template/blob/master/inc/main.h
-- Matching public SDK declarations: https://github.com/Give-Two/ScriptHookV/blob/master/SDK/inc/main.h
-- Official Script Hook V page and developer SDK link: https://www.dev-c.com/gtav/scripthookv/
-- Microsoft DXGI Present: https://learn.microsoft.com/en-us/windows/win32/api/dxgi/nf-dxgi-idxgiswapchain-present
-- Microsoft DXGI ResizeBuffers: https://learn.microsoft.com/en-us/windows/win32/api/dxgi/nf-dxgi-idxgiswapchain-resizebuffers
+- Script Hook V SDK header: https://github.com/Give-Two/ScriptHookV/blob/master/SDK/inc/main.h
+- Script Hook V D3D11 Present detour and callback dispatch: https://github.com/Give-Two/ScriptHookV/blob/master/ScriptHookV/DirectX/D3d11Hook.cpp
+- Script Hook V callback registration implementation: https://github.com/Give-Two/ScriptHookV/blob/master/ScriptHookV/Scripting/ScriptManager.cpp
+- Microsoft `IDXGISwapChain::Present`: https://learn.microsoft.com/en-us/windows/win32/api/dxgi/nf-dxgi-idxgiswapchain-present
+- Microsoft D3D11 pixel-shader resource binding: https://learn.microsoft.com/en-us/windows/win32/api/d3d11/nf-d3d11-id3d11devicecontext-pssetshaderresources
 
-Evidence status: public SDK-header contract; not yet verified against the exact ScriptHookV.dll version installed with the user's target Legacy build.
+Evidence status: the callback signature and dispatch ordering are documented by the public SDK header/source. This is not a guarantee that every installed ScriptHookV.dll build has identical implementation details, and it does not identify a GTA V radar render hook.
 
-### Current official Script Hook V release and SDK acquisition gate (30 December 2026)
+### Current Script Hook V release and target-build status (30 December 2026)
 
-The official Script Hook V product page currently reports version **v3889.0 / 1158.13**, released 15 July 2026, and lists supported patches **1.0.3889.0 / 1.0.1158.13**. The project's initial reference executable, **1.0.3725.0**, is not listed on that page. This does not prove that no older Script Hook V release can support 1.0.3725.0; it means the current release page does not establish that compatibility.
+The official Script Hook V product page currently reports v3889.0 / 1158.13 and lists GTA V patch 1.0.3889.0. The user has clarified that they do not have GTA V build 1.0.3889.0. The last runtime log supplied in this project reports main executable version 1.0.3725.0 with Script Hook V 3889.0 / 1158.13. Treat that log as the last observed environment, not as confirmation of the user's current installation after any later updates. Confirm the actual installed build before the next in-game test; do not ask the user to obtain 1.0.3889.0.
 
-Implementation rule: Script Hook V must not become an assumed hard dependency for the multi-build Legacy target. Before enabling any Script Hook V-dependent feature, verify the installed runtime version against the exact game build. If the required runtime is absent or does not support that build, the adapter must remain disabled and the ASI must fail safely rather than assume native access, texture drawing, or Present callbacks are available.
+The official page's current support list does not establish compatibility of every older Legacy build with the current Script Hook V release. The project's runtime policy is version-agnostic capability detection rather than a hardcoded version-pair allowlist: it resolves the required exports and attempts registration when the module/API is present. This does not guarantee that every combination works. Any unsupported or missing capability must remain inactive and be reported without rejecting a build solely because its version string is unfamiliar.
 
-The official page's **For developers / Download SDK** link was inspected. Its target URL names `ScriptHookV_SDK_1.0.617.1a.zip`; the link inspection redirected to the developer site's main page, and a direct retrieval attempt did not provide the archive. Therefore, the current official SDK package and import library have not been obtained for direct build-time linking. The present probe uses only the minimal public SDK API function signatures reproduced in the cited header, resolves their export names dynamically, and fails closed if any are absent; no SDK header/import library or third-party mod implementation code is copied into the project. This remains provisional until the exact official SDK archive or installed-runtime export table can be verified. The runtime request itself is additionally gated to the user's confirmed GTA V Legacy 1.0.3889.0 + Script Hook V 1.0.1158.13 pair.
-
-References:
-- Official Script Hook V product page and current supported-patch statement: https://www.dev-c.com/gtav/scripthookv/
-- SDK download target exposed by the official page: https://www.dev-c.com/files/ScriptHookV_SDK_1.0.617.1a.zip
-
-Evidence status: official product-page version/support statement; SDK archive availability not verified; minimal API signatures are provisionally resolved at runtime. The exact runtime compatibility with build 1.0.3725.0 remains unresolved.
-
-### User-confirmed ASI environment: GTA V Legacy 1.0.3889.0 (30 December 2026)
-
-The user reports that their ASI mods load and work with GTA V Legacy **1.0.3889.0**, matching the currently listed Script Hook V release **v3889.0 / 1158.13** and its supported patch **1.0.3889.0**. Treat this as user-confirmed evidence that the user's ASI mod environment is operational on that game build.
-
-Scope limitation: this confirms the user's ASI mod setup, not every Script Hook V API, callback, rendering interface, or GTa4StyleRadar feature. The project must still verify the specific runtime/API contract before depending on it. Keep **1.0.3725.0** as the earlier reference build and retain the multi-build Legacy compatibility goal; do not infer that either build is the only supported target.
-
-
-
-### Original minimap Scaleform meter access and visibility controls
-
-The original minimap Scaleform is the preferred owner of health, armor, special-ability and underwater-air values, state transitions, warning behavior, colors and timing. The target ActionScript supplied by the user contains the original value-update methods. A separate public build-3889 decompile also exposes individual visibility controls, including `HIDE_HEALTH_ARMOUR`, `SHOW_HEALTH_ARMOUR`, `SET_HEALTH_ARMOUR_BAR_VISIBLE`, `SET_ABILITY_BAR_VISIBLE` and `HIDE_AIR_BAR`. The read-only inspector reports these methods, their direct clip visibility assignments, and the operations inside the `healthType == 3` branch.
-
-The visibility methods are distinct from the original update methods: hiding a visual clip does not inherently stop `SET_PLAYER_HEALTH`, `SET_PLAYER_ARMOUR`, `SET_ABILITY_BAR` or `SET_AIR_BAR` from updating the movie's internal meter state. This is a candidate for preserving the original controller and its data flow. It does **not** by itself change the linear meter artwork into circular segments.
-
-The public GTA V Scaleform native sequence is:
-
-| Operation | Native | Hash |
-|---|---|---|
-| Request movie by name | `REQUEST_SCALEFORM_MOVIE` | `0x11FE353CF9733E6F` |
-| Check load completion | `HAS_SCALEFORM_MOVIE_LOADED` | `0x85F01B8D5B90570E` |
-| Begin method call | `BEGIN_SCALEFORM_MOVIE_METHOD` | `0xF6E48914C7A8694E` |
-| Push boolean argument | `SCALEFORM_MOVIE_METHOD_ADD_PARAM_BOOL` | `0xC58424BA936EB458` |
-| Push integer argument | `SCALEFORM_MOVIE_METHOD_ADD_PARAM_INT` | `0xC3D0841A0CC546A6` |
-| Finish method call | `END_SCALEFORM_MOVIE_METHOD` | `0xC6796A8FFA375E53` |
-
-A public FiveM guide describes requesting `"minimap"` and calling methods on the returned handle without drawing the movie separately. That handle-sharing claim is comparative FiveM evidence only. The standalone Legacy ASI must verify that a handle requested by `REQUEST_SCALEFORM_MOVIE("minimap")` addresses the active gameplay HUD movie before relying on it.
-
-**Do not use `SETUP_HEALTH_ARMOUR(3)` as a universal hiding switch.** The user's target ActionScript description differs from the public build-3889 decompile: the public build-3889 branch attaches a hidden golf layout and skips the standard meter setup, while the user's target description shows a different type-3 sequence. The exact target export is authoritative, and the golf branch may also affect satnav or other elements.
-
-**Rendering boundary:** these native calls can preserve and control the original Scaleform movie; they do not prove that the original movie has a circular meter layout or a public method for transforming its linear fills into radial segments. Continue investigating the original movie's existing clips, masks, transforms and layout variants. Do not select an ASI-owned meter renderer unless a specific target-build limitation of the original path is verified and documented.
-
-The Cfx-only `CALL_MINIMAP_SCALEFORM_FUNCTION` is not an alternative: Cfx defines it as a call into a minimap overlay's timeline. It is not established as an original standalone native and must not be used.
-
-A tested `ScaleformNativeCalls` helper now encapsulates original no-argument and boolean movie-method calls. It is not invoked by the runtime probe. Standalone verification must establish active movie identity, method acceptance, preservation of live updates, all three meter states, satnav, air behavior, aircraft indicators, restart behavior, pause-map isolation and absence of flicker before any visibility method is enabled.
+The official Script Hook V SDK download link was inspected previously, but the archive was not obtained in this research environment. The project therefore resolves the minimal public SDK API exports dynamically and does not link against an unverified import library. The export names and signatures are covered by a local fixture test; the installed runtime's exact behavior still requires in-game verification.
 
 References:
-- https://lsmp.gg/docs/natives/graphics/request-scaleform-movie
-- https://lsmp.gg/docs/natives/graphics/begin-scaleform-movie-method
-- https://lsmp.gg/docs/natives/graphics/scaleform-movie-method-add-param-bool
-- https://lsmp.gg/docs/natives/graphics
-- https://fam-tools.com/guides/fivem-minimap-scaleform-health-armour (comparative FiveM evidence only)
-- https://github.com/citizenfx/fivem/blob/master/ext/native-decls/CallMinimapScaleformFunction.md
+- Official Script Hook V product page and supported-patch statement: https://www.dev-c.com/gtav/scripthookv/
+- Script Hook V SDK header: https://github.com/Give-Two/ScriptHookV/blob/master/SDK/inc/main.h
 
-### Script Hook V script-thread and original minimap Scaleform request probe (30 December 2026)
+Evidence status: official product-page support statement and public SDK declarations; no claim that the current installed game build or callback behavior has been verified after the last supplied runtime log.
 
-The runtime resolves the six required Script Hook V x64 API functions dynamically from an already loaded `ScriptHookV.dll`, using their MSVC-decorated export names rather than their undecorated C++ identifiers: `?scriptWait@@YAXK@Z`, `?scriptRegister@@YAXPEAUHINSTANCE__@@P6AXXZ@Z`, `?scriptUnregister@@YAXPEAUHINSTANCE__@@@Z`, `?nativeInit@@YAX_K@Z`, `?nativePush64@@YAX_K@Z`, and `?nativeCall@@YAPEA_KXZ`. The `scriptUnregister` entry is specifically the `HMODULE` overload. If the module or any required export is missing, no script thread is registered. When `ScriptHookV.dll` is already loaded, the ASI calls `scriptRegister` during `DLL_PROCESS_ATTACH`, matching the SDK NativeTrainer sample; if the module is not present yet, the diagnostics worker waits up to 30 seconds and retries. Because `scriptRegister` returns `void`, the log distinguishes a completed registration call from the later `ScriptMain` callback entry. No third-party mod implementation code is used. A Windows test fixture exports these exact names and exercises the production resolver through `GetProcAddress`, so CI checks the actual symbol lookup rather than only manually assigning function pointers.
+### Current GTa4StyleRadar Script Hook V integration
 
-The official SDK archive link remains inaccessible in this research environment. Function signatures and decorated names were cross-checked against a public reproduction of the Script Hook V SDK header, an independent export inventory, and public ScriptHookVDotNet imports. The official product page confirms Script Hook V's ASI/native role. The production resolver is tested against a fixture DLL that exports the exact expected names. This verifies our lookup strings and function-pointer ABI against the documented x64 contract; the installed runtime must still be checked in game.
+The current runtime resolves these six required Script Hook V exports: `scriptWait`, `scriptRegister`, `scriptUnregister`, `nativeInit`, `nativePush64`, and `nativeCall`. The two Present callback exports, `presentCallbackRegister` and `presentCallbackUnregister`, are optional. If the required exports are missing, the script thread is not registered. If the optional Present pair is missing, the overlay callback is not registered.
 
-The script callback waits for either user-confirmed version pair: **GTA V Legacy 1.0.3725.0 + Script Hook V 1.0.1158.13** or **GTA V Legacy 1.0.3889.0 + Script Hook V 1.0.1158.13**. Other game/runtime pairs remain inert. On the approved pair only, the thread calls `REQUEST_SCALEFORM_MOVIE("minimap")`, then polls `HAS_SCALEFORM_MOVIE_LOADED` for up to 600 frames.
+The diagnostics worker waits briefly for `ScriptHookV.dll`, resolves the exports, registers the Present callback when available, and registers the script thread after `DllMain` has returned. The script thread samples health, armor and HUD palette colours. It checks pause-menu state, radar-hidden state and minimap-rendering state before publishing the ring as visible. The D3D11 callback reads that snapshot, obtains the swap chain's device/context/backbuffer and attempts to draw the ASI-owned ring.
 
-This is a non-visual first probe by default. The optional `GTa4StyleRadar.ini` setting `ScaleformProbe/EnableVisibilityTest=1` enables one controlled check after the movie loads: while `IS_PAUSE_MENU_ACTIVE` is false, `IS_RADAR_HIDDEN` is false, and `IS_MINIMAP_RENDERING` is true, the script thread calls the original `HIDE_HEALTH_ARMOUR`, waits up to 60 frames, and calls `SHOW_HEALTH_ARMOUR` (with `SET_HEALTH_ARMOUR_BAR_VISIBLE(true)` as a restore fallback). The setting defaults to `0`; the check is one-shot and is not production suppression.
+Current limitations:
+- The callback and its gameplay-only timing have not been verified visually in game.
+- The current visibility predicate is not a complete classifier for every frontend, expanded-radar, interior or pause-map state.
+- The ring is positioned using the supplied small-radar mask layout; expanded-radar positioning is not implemented.
+- Health and armor values are sampled through public read natives. The low-health colour transition is currently selected by a code threshold rather than read from the exact active original meter colour.
+- The special-ability percentage has no verified read-only source; its segment remains empty. Underwater air/oxygen substitution is not implemented.
+- The `radardisc.png` file is checked for presence but is not decoded or bound as a D3D11 texture. Alpha masking is not implemented.
+- The Present callback draws an overlay only. It does not reposition or clip the original radar.
+- No original minimap Scaleform movie is requested. No HIDE/SHOW or other meter-visibility method is called.
+- The runtime log's legacy `runtime_hooks=disabled` line does not accurately describe the optional Present callback registration and should be corrected in a code change.
 
-- Without that explicit setting, no movie methods are called and no HUD state changes.
-- The optional check changes only the original health/armor clip visibility briefly; it does not write player meter values, draw a Scaleform movie, install renderer hooks, or enable radar clipping.
-- It skips the check unless the gameplay radar is active and the pause menu is closed.
-- It logs the returned handle and load result, but marks `active_movie_identity=unverified`; only observing the hide/restore effect in game can confirm that the handle is the active movie.
+The current callback integration is a development step, not a game-test-ready radar replacement. Do not prepare a test package until the actual alpha mask, full-radar positioning/rendering path, meter sources, and callback lifecycle have reached their required verification gates.
 
-The next runtime verification must establish that the requested handle controls the active gameplay HUD movie, that the target movie accepts the exact meter visibility methods, and that original value updates, satnav, air behavior, aircraft indicators, movie restarts and pause-map isolation remain intact. No meter method may be enabled before that controlled verification.
+### Original minimap Scaleform research boundary
 
-References:
-- Official Script Hook V page: https://www.dev-c.com/gtav/scripthookv/
-- Public reproduction of the SDK API declarations: https://github.com/Give-Two/ScriptHookV/blob/master/SDK/inc/main.h
-- Public reproduction of the SDK's registration lifecycle sample: https://github.com/Give-Two/ScriptHookV/blob/master/SDK/samples/NativeTrainer/main.cpp
-- Original Scaleform natives: https://lsmp.gg/docs/natives/graphics/request-scaleform-movie and https://lsmp.gg/docs/natives/graphics/begin-scaleform-movie-method
+The user's ActionScript exports and public method catalogs remain useful for understanding the original meter clips and update methods. They do not prove that a Scaleform handle requested by an external ASI is the active game-owned HUD movie. The current runtime does not request `REQUEST_SCALEFORM_MOVIE("minimap")`, does not call `HIDE_HEALTH_ARMOUR` or `SHOW_HEALTH_ARMOUR`, and does not write meter values.
 
-Evidence status: script-thread registration and original minimap request/load probe are implemented behind a strict version gate. An opt-in, one-time HIDE/SHOW diagnostic is available but disabled by default. Installed-runtime export names and active movie identity still require in-game verification.
+Continue treating the original Scaleform as the preferred source of live health, armor, special-ability and underwater-air presentation data. Before any runtime Scaleform interaction is added, establish the exact target-build movie identity and prove that the intended method affects only the desired gameplay-HUD elements while preserving satnav, air behavior, aircraft indicators, movie restarts and the pause-menu map. Do not repeat the earlier HIDE/SHOW diagnostic; it is not part of the current workflow.
+
