@@ -186,7 +186,7 @@ These are ordinary GTA V Scaleform natives. The separate `CALL_MINIMAP_SCALEFORM
 
 The public examples showing `REQUEST_SCALEFORM_MOVIE("minimap")` returning a handle to the already-running gameplay HUD movie are FiveM examples. The target standalone Legacy build must also verify whether this handle addresses the live gameplay HUD movie rather than a separate instance. Do not treat FiveM behavior as proof of standalone behavior.
 
-The current runtime does not call `HIDE_HEALTH_ARMOUR()`, `SHOW_HEALTH_ARMOUR()`, `SETUP_HEALTH_ARMOUR()`, or other original meter-visibility methods. No hide/show diagnostic is part of the current workflow. The game's `minimap.gfx` remains read-only; active movie identity and any safe, selective runtime presentation mechanism remain unverified.
+The current runtime does not call `HIDE_HEALTH_ARMOUR()`, `SHOW_HEALTH_ARMOUR()`, or `SETUP_HEALTH_ARMOUR()`. It submits only `SET_HEALTH_ARMOUR_BAR_VISIBLE(false)` for the health/armour group. It deliberately leaves `SET_ABILITY_BAR_VISIBLE` and `HIDE_AIR_BAR` untouched so the original ability/air value clips remain rendered for read-only sampling. The game's `minimap.gfx` remains read-only; active movie identity and the final selective suppression mechanism remain unverified.
 
 References:
 - GTA V `REQUEST_SCALEFORM_MOVIE`: https://lsmp.gg/docs/natives/graphics/request-scaleform-movie

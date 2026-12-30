@@ -8,7 +8,7 @@ An earlier opt-in diagnostic requested the `minimap` Scaleform and called `HIDE_
 
 The recorded result established that Script Hook V loaded, ScriptMain was entered, and Scaleform accepted BEGIN requests. It did **not** establish that the handle controlled the active game-owned gameplay HUD movie, because no confirmed visual change was observed.
 
-**Do not ask the user to repeat the hide/show diagnostic. Do not re-enable or reintroduce those calls as a probe.** The runtime instead uses the target-source direct clip controls: `SET_HEALTH_ARMOUR_BAR_VISIBLE(false)`, `HIDE_AIR_BAR()` while underwater or just after surfacing, and `SET_ABILITY_BAR_VISIBLE(false)`. The calls are reapplied every 750 ms during gameplay. The ability setter fades its clip, so it is not spammed every script tick. This is separate from the previously tested HIDE/SHOW probe; neither HIDE_HEALTH_ARMOUR nor SHOW_HEALTH_ARMOUR is called.
+**Do not ask the user to repeat the hide/show diagnostic. Do not re-enable or reintroduce those calls as a probe.** The runtime now requests only `SET_HEALTH_ARMOUR_BAR_VISIBLE(false)`. It deliberately does not call `HIDE_AIR_BAR()` or `SET_ABILITY_BAR_VISIBLE(false)`, because those are the original game-fed third-meter clips that must remain visible until their real fills can be sampled. This is separate from the previously tested HIDE/SHOW probe; neither HIDE_HEALTH_ARMOUR nor SHOW_HEALTH_ARMOUR is called.
 
 ## Current implementation checkpoint
 
@@ -17,11 +17,11 @@ The recorded result established that Script Hook V loaded, ScriptMain was entere
 - Armor fills the bottom sector and depletes from right to left. The remaining colored area is left of the moving vertical boundary.
 - Special ability and underwater oxygen share the left sector and deplete from top to bottom. Oxygen never creates a fourth sector.
 - Meter colors are read from the game's HUD palette through `GET_HUD_COLOUR`: health green / low-health red, armor blue, special ability yellow, and underwater oxygen blue.
-- There is no verified continuous special-ability getter in the current native path. On land, the left segment therefore shows an explicitly labelled 68% visual placeholder, colored with the game's current ability palette color. It is not a live ability percentage.
-- Underwater, `IS_PED_SWIMMING_UNDER_WATER` selects the oxygen state. `GET_PLAYER_UNDERWATER_TIME_REMAINING` supplies remaining seconds; the overlay normalizes those seconds against the value captured at the start of the current dive. This is a functional relative estimate, not a verified copy of the original Scaleform percentage or a guessed fixed capacity.
+- The user's target `MINIMAP.as` confirms the original `SET_ABILITY_BAR(newAbilityValue, wasAdded, capacity)` method and its live fill/glow behavior. The ring does not yet consume that value: no placeholder is drawn, and the original ability clip is preserved for read-only sampling.
+- The target Scaleform's `SET_AIR_BAR(newAirValue)` already receives the game's normalized underwater-air value and performs the ability/air handoff. The ring does not yet consume that value; no seconds-based estimate is drawn, and the original air clip is preserved for read-only sampling.
 - `EnableWaveEffect` optionally animates only the depletion boundary. It does not change the direction of depletion or disable the texture alpha mask. A full meter remains completely full.
 - The `radardisc.png` texture supplies the disc artwork and its alpha masks the fills and divider strokes. The renderer does not draw an additional ring perimeter.
-- The original game meters remain unchanged. No original Scaleform visibility method is called.
+- The original health/armour artwork is currently hidden through `SET_HEALTH_ARMOUR_BAR_VISIBLE(false)`. Original ability and air clips remain visible intentionally; their suppression is not enabled until the real meter fills can be sampled.
 - The original `minimap.gfx` remains read-only. No pause-menu map asset is patched.
 - The Present callback and script-thread pause/freshness gate are in place, but the latest visual result still requires an in-game check.
 
@@ -34,8 +34,7 @@ Use GTA V Legacy Story Mode/offline only.
 3. Confirm health is on the right, armor at the bottom, and special ability on the left. Confirm there are exactly three equal sectors and three divider strokes, with no extra generated inner/outer ring contours.
 4. Take health damage and check that the colored health area disappears from the top downward, leaving the remaining fill at the bottom of the right sector.
 5. Reduce armor and check that the colored armor area disappears from the right toward the left, leaving the remaining fill on the left side of the bottom sector.
-6. On land, check that the left sector displays the 68% yellow ability preview. It is a visual placeholder, not a real ability meter.
-7. Dive underwater. Check that the same left sector switches to the game's blue palette color and its fill decreases from top to bottom as remaining breath time decreases. Surface again and confirm it returns to the yellow ability preview.
+6. Do not treat the third sector as implemented yet. It remains empty until the original `SET_ABILITY_BAR` / `SET_AIR_BAR` fills are read from the rendered Scaleform output. The original ability/air clips remain visible in this interim build.
 8. With `EnableWaveEffect=1`, check that the optional wave animates the depletion edge without changing the direction of fill or crossing the sector boundaries. Repeat with `EnableWaveEffect=0`: the edge should become static, while the texture alpha mask and sector layout remain unchanged.
 9. Open the pause-menu map and verify that the overlay is absent there.
 
@@ -50,8 +49,8 @@ Send the resulting `GTa4StyleRadar.log` and one clear gameplay screenshot showin
 - `segment_layout=health_right_armor_bottom_ability_left`;
 - `health_fill=top_to_bottom`, `armor_fill=right_to_left`, and `ability_and_oxygen_fill=top_to_bottom`;
 - `color_source=GET_HUD_COLOUR`;
-- `special_ability_source=temporary_68_percent_preview`;
-- `underwater_air_source=IS_PED_SWIMMING_UNDER_WATER+GET_PLAYER_UNDERWATER_TIME_REMAINING_relative_dive_baseline`.
+- `special_ability_source=original_SET_ABILITY_BAR_pending_read_only_frame_sample`;
+- `underwater_air_source=original_SET_AIR_BAR_pending_read_only_frame_sample`.
 
 The health input still uses the player-ped health normalization `(health - 100) / (maxHealth - 100)`; armor uses the live player armor/max-armor ratio. These still require visual comparison with the original horizontal meters.
 

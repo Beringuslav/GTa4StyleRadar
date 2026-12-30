@@ -1,6 +1,6 @@
 # Player meter data sources
 
-Research status: public native references and user-supplied target ActionScript findings. The current runtime prototype samples health/armor only; it deliberately does not read or synthesize the third segment. Remaining underwater seconds are not a normalized meter value, and no maximum-time divisor is used. The original ability/air Scaleform update path remains the preferred unresolved source.
+Research status: public native references and user-supplied target ActionScript findings. The current runtime reads health/armor only. The original target Scaleform already receives the live special-ability and underwater-air values; the remaining task is a read-only observation of those rendered fills. No third-segment placeholder or seconds-based approximation is permitted.
 
 ## Health
 
@@ -37,7 +37,11 @@ These functions expose state, not the current meter percentage. In particular:
 - `SPECIAL_ABILITY_CHARGE_NORMALIZED` (`0xA0696A65F009EE18`) changes the charge meter; it is not a getter.
 - Fill, deplete, and charge natives must not be used to try to read the meter.
 
-The public Scaleform method catalog lists `SET_ABILITY_BAR(newAbilityValue, wasAdded, capacity)`. This is a promising in-movie value-update entry point, distinct from the gameplay mutator native. The exact call path must be checked in the target Legacy `minimap.gfx` to confirm that the single-player game supplies the live value through it.
+The user's original target `MINIMAP.as` confirms `SET_ABILITY_BAR(newAbilityValue, wasAdded, capacity)` as the ability update method. It normalizes the incoming value against capacity to a 0–100 presentation value and updates the nested ability fill using `abilityBar._width = value * 0.43`. The ability clip is under the ability group (the target hierarchy includes `HEALTH_ARMOUR_ABILITY.abilityMC` / `ABILITY_BAR_MC` and its `abilityBar`, `barGlowMC`, and `abilityBarGlowPointMC` children). The method also preserves the original change feedback: decreases move the glow point to the new endpoint; increases resize and flash the glow. This is the game's own live-value path, not a native getter and not a value the mod should synthesize.
+
+The user's target `SET_AIR_BAR(newAirValue)` updates the air fill using the same `0.43` width scale, shows the air clip, and hides the ability clip. `HIDE_AIR_BAR()` hides air and runs the original rescale/handoff logic so the ability clip returns when the player is no longer underwater. Thus the original movie already owns the exact ability/air context switch. The current ASI must preserve these methods and their game-fed values.
+
+The exact game-side call site and the current fill width still need a read-only observation. The documented native catalogue does not provide a continuous ability getter; do not use `IS_SPECIAL_ABILITY_METER_FULL` as a substitute, and do not call any charge/fill/deplete setter to read it. The next implementation step is to connect the existing asynchronous D3D11 frame readback and colour-run sampler to the verified ability/air clip bounds. Until those bounds are tied to the target GFX export, no screen rectangle or percentage may be guessed.
 
 The preferred path is to preserve the game's own minimap Scaleform update flow for the ability bar, then change only its presentation into the yellow third of the ring. If that path does not expose enough information, the exact Legacy build's internal state must be researched before any custom read is implemented.
 

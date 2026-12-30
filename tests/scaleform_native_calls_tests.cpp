@@ -151,30 +151,23 @@ int main()
             std::strcmp(reinterpret_cast<const char*>(static_cast<std::uintptr_t>(
                 g_calls[index].arguments[1])), expected) == 0;
     };
-    Check(ApplyOriginalMinimapMeterVisibilityOverride(api, handle, true),
-        "original minimap visibility methods are queued while underwater");
-    Check(g_calls.size() == 8,
-        "underwater suppression queues health, air and ability methods");
+    Check(ApplyOriginalMinimapHealthArmorVisibilityOverride(api, handle),
+        "health/armour visibility can be suppressed without touching third-meter clips");
+    Check(g_calls.size() == 3,
+        "health/armour suppression emits only one Scaleform method");
     Check(methodNameAt(0, "SET_HEALTH_ARMOUR_BAR_VISIBLE"),
         "health and armour use the direct target-source visibility setter");
     Check(g_calls.size() >= 2 && g_calls[1].hash == addBoolHash &&
         g_calls[1].arguments.size() == 1 && g_calls[1].arguments[0] == 0,
         "health and armour visibility receives false");
-    Check(methodNameAt(3, "HIDE_AIR_BAR"),
-        "oxygen clip is hidden while underwater");
-    Check(methodNameAt(5, "SET_ABILITY_BAR_VISIBLE"),
-        "ability clip is hidden after air rescaling");
-    Check(g_calls.size() >= 7 && g_calls[6].hash == addBoolHash &&
-        g_calls[6].arguments.size() == 1 && g_calls[6].arguments[0] == 0,
-        "ability visibility receives false");
+    Check(g_calls.size() == 3 && methodNameAt(0, "SET_HEALTH_ARMOUR_BAR_VISIBLE"),
+        "no air or ability visibility method is submitted");
 
     g_calls.clear();
-    Check(ApplyOriginalMinimapMeterVisibilityOverride(api, handle, false),
-        "original minimap health/armour and ability clips remain suppressed on land");
-    Check(g_calls.size() == 6,
-        "land suppression avoids unnecessary air-bar rescaling");
-    Check(methodNameAt(3, "SET_ABILITY_BAR_VISIBLE"),
-        "land suppression hides ability without invoking the air method");
+    Check(ApplyOriginalMinimapHealthArmorVisibilityOverride(api, handle),
+        "health/armour suppression is independent of land/underwater third-meter state");
+    Check(g_calls.size() == 3 && methodNameAt(0, "SET_HEALTH_ARMOUR_BAR_VISIBLE"),
+        "land suppression also leaves ability and air clips untouched");
 
     g_calls.clear();
     g_beginResult = 0;

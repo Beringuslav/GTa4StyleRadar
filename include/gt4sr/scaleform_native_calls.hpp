@@ -41,10 +41,10 @@ namespace gt4sr::runtime
         static ScaleformParameter Float(float value) noexcept;
     };
 
-    // Reapply the target minimap's own health/armour, air and ability clip controls.
-    // hideAir is true while underwater and once after surfacing.
-    bool ApplyOriginalMinimapMeterVisibilityOverride(
-        const ScriptHookVApi& api, int scaleformHandle, bool hideAir) noexcept;
+    // Hide only the original health/armour artwork. Ability and air clips stay
+    // alive so their game-fed Scaleform values can be sampled without mutation.
+    bool ApplyOriginalMinimapHealthArmorVisibilityOverride(
+        const ScriptHookVApi& api, int scaleformHandle) noexcept;
 
     class ScaleformNativeCalls
     {
