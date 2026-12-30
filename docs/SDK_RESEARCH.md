@@ -287,13 +287,13 @@ The official Script Hook V product page currently reports version **v3889.0 / 11
 
 Implementation rule: Script Hook V must not become an assumed hard dependency for the multi-build Legacy target. Before enabling any Script Hook V-dependent feature, verify the installed runtime version against the exact game build. If the required runtime is absent or does not support that build, the adapter must remain disabled and the ASI must fail safely rather than assume native access, texture drawing, or Present callbacks are available.
 
-The official page's **For developers / Download SDK** link was inspected. Its target URL names `ScriptHookV_SDK_1.0.617.1a.zip`; the link inspection redirected to the developer site's main page, and a direct retrieval attempt did not provide the archive. Therefore, no current official SDK package or headers have been obtained and verified in this research step. Do not vendor the old-named archive or copy declarations from public mirrors into the project as if they were the current official SDK. The public header reproductions cited above remain corroborating research only until an accessible official SDK package can be checked.
+The official page's **For developers / Download SDK** link was inspected. Its target URL names `ScriptHookV_SDK_1.0.617.1a.zip`; the link inspection redirected to the developer site's main page, and a direct retrieval attempt did not provide the archive. Therefore, the current official SDK package and import library have not been obtained for direct build-time linking. The present probe uses only the minimal public SDK API function signatures reproduced in the cited header, resolves their export names dynamically, and fails closed if any are absent; no SDK header/import library or third-party mod implementation code is copied into the project. This remains provisional until the exact official SDK archive or installed-runtime export table can be verified. The runtime request itself is additionally gated to the user's confirmed GTA V Legacy 1.0.3889.0 + Script Hook V 1.0.1158.13 pair.
 
 References:
 - Official Script Hook V product page and current supported-patch statement: https://www.dev-c.com/gtav/scripthookv/
 - SDK download target exposed by the official page: https://www.dev-c.com/files/ScriptHookV_SDK_1.0.617.1a.zip
 
-Evidence status: official product-page version/support statement; SDK archive availability not verified. The exact runtime compatibility with build 1.0.3725.0 remains unresolved.
+Evidence status: official product-page version/support statement; SDK archive availability not verified; minimal API signatures are provisionally resolved at runtime. The exact runtime compatibility with build 1.0.3725.0 remains unresolved.
 
 ### User-confirmed ASI environment: GTA V Legacy 1.0.3889.0 (30 December 2026)
 

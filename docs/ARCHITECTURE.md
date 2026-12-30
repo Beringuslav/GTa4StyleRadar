@@ -2,7 +2,7 @@
 
 ## Current state
 
-The current native module is an x64 ASI with one-shot, read-only startup diagnostics. A worker launched after DllMain reads the main executable's PE identity, passively probes whether `ScriptHookV.dll` is already loaded (recording its file version when available), and checks for the optional external ring asset beside the ASI. The Script Hook V probe is point-in-time diagnostics only; it does not resolve exports, invoke the runtime, or establish compatibility. It does not install game hooks, read gameplay state, call game natives, change Scaleform objects, or render the radar. The Script Hook V SDK's script-thread and texture APIs, and the original minimap Scaleform layout method, are documented research candidates only; they are not yet connected.
+The current native module is an x64 ASI with startup diagnostics and a gated Script Hook V script thread. DllMain attempts to resolve the required Script Hook V exports and register the thread using the SDK's script-registration lifecycle. The diagnostics worker reads the main executable's PE identity and file version, records the Script Hook V version, and checks for the optional external ring asset. The script thread waits until the exact user-confirmed pair GTA V Legacy `1.0.3889.0` + Script Hook V `1.0.1158.13` is approved; only then does it call `REQUEST_SCALEFORM_MOVIE("minimap")` and poll `HAS_SCALEFORM_MOVIE_LOADED`. This probe does not call any movie methods, draw the movie, change HUD visibility, read gameplay meters, install renderer hooks, or render the radar. The returned handle's identity as the active game-owned HUD movie remains unverified. Other game/runtime version pairs remain inert.
 
 The design is runtime-only: do not modify, patch, replace, or redistribute a modified `minimap.gfx`. Original Scaleform movies and game assets remain untouched. The ASI must selectively hide only the original gameplay-HUD elements superseded by the new presentation, using a verified runtime mechanism. If no safe per-element runtime visibility mechanism can be proven, stop and investigate rather than silently falling back to editing the GFX.
 
@@ -77,10 +77,11 @@ See [SCALEFORM_CLASS_RESEARCH.md](SCALEFORM_CLASS_RESEARCH.md).
 - **BuildIdentity** — reads and validates the loaded main executable's PE fingerprint and bounded section views; covered by PE parser and live test-process checks.
 - **PatternScan** — generic bounded wildcard scanner with tests. It is not connected to runtime diagnostics or any game hook.
 - **RadarMaskPolicy** — pure policy that distinguishes gameplay contexts from unknown/pause/custom/hidden contexts and gates hypothetical circular clipping separately for map, blip, and GPS content; status and unrelated content are never clipped.
-- **RuntimeDiagnostics** — one-shot read-only worker that writes the PE fingerprint and optional ring-asset availability to `GTa4StyleRadar.log`; it does not scan third-party signatures or install hooks.
+- **RuntimeDiagnostics** — worker that writes the PE fingerprint, game/Script Hook V versions, approval gate, and optional ring-asset availability to `GTa4StyleRadar.log`; it does not scan third-party signatures or install renderer hooks.
+- **ScriptHookVApi / ScaleformRuntimeProbe** — fail-closed dynamic export resolver and a script thread gated to the confirmed `1.0.3889.0` / `1.0.1158.13` pair. It requests the original `minimap` Scaleform and checks load state only; no movie methods are called and the active movie identity is not yet proven.
 - **Scaleform inspector** — read-only Python tool that reports method signatures and key layout features in ActionScript exported from a target `minimap.gfx`. Covered by Python unit tests.
 
-RingGeometry, CircularClipGeometry and RadarMaskPolicy remain pure helpers not connected to the game's renderer. RuntimeDiagnostics is connected only for read-only inspection; no radar clipping, HUD suppression, or ring rendering is active.
+RingGeometry, CircularClipGeometry and RadarMaskPolicy remain pure helpers not connected to the game's renderer. The Scaleform probe only requests and checks the original movie on the approved version pair; no radar clipping, HUD suppression, meter method calls, or ring rendering is active.
 
 ## Planned modules
 

@@ -35,7 +35,7 @@ The repository includes a read-only inspector for ActionScript exported from the
 python tools/inspect_minimap_scaleform.py path\\to\\MINIMAP.as
 ```
 
-The report lists the actual method signatures found in that file and checks for the normal status layouts, satnav attachment and air-meter method. It does not edit the GFX or prove runtime compatibility. Never use a public extracted sample in place of the installed game's own file.
+The report lists the actual method signatures found in that file and checks for the normal status layouts, satnav attachment, air-meter method, and original meter visibility controls with their direct clip assignments. It does not edit the GFX or prove runtime compatibility. Never use a public extracted sample in place of the installed game's own file.
 
 ## Prepare the radar masks in graphics.ytd
 
@@ -88,7 +88,7 @@ The native ASI is built with CMake and Visual Studio (MSVC), targeting Windows x
 - GTA V Enhanced is not currently a target.
 - Intended compatibility target: supported GTA V Legacy builds, including older builds required by Liberty City Preservation Project.
 - Compatibility is not yet verified for any gameplay hook or across all Legacy builds. Each executable build requires its own fingerprint and independently validated HUD/Scaleform behavior; unknown or unverified builds must remain fail-safe with gameplay hooks disabled. See [BUILD_COMPATIBILITY.md](docs/BUILD_COMPATIBILITY.md).
-- Script Hook V may be evaluated for native/game-state access, but it is not assumed to expose the internal radar renderer.
+- Script Hook V is used for a version-gated, non-visual original minimap Scaleform load probe on the confirmed 1.0.3889.0 / 1.0.1158.13 pair; it is not assumed to expose the internal radar renderer.
 - FiveM/Cfx-only APIs are research references, not project dependencies unless independently verified for single-player ASI use.
 - Fan-made early-development recreations are visual references only, not official Rockstar assets or proof of the original implementation.
 

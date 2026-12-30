@@ -172,13 +172,15 @@ Compilation, a matching byte pattern, or a successful ASI load is not runtime pr
 
 ## 8. Current repository status
 
-The current repository has pure C++ geometry helpers, a pure radar-scope policy model, tests, bootstrap code, and read-only diagnostics. These do not connect to the GTA V renderer.
+The current repository has pure C++ geometry helpers, a pure radar-scope policy model, tests, bootstrap code, and diagnostics. A version-gated Script Hook V script thread can request the original `minimap` Scaleform and check whether it loads on GTA V Legacy 1.0.3889.0 + Script Hook V 1.0.1158.13. It does not call Scaleform meter methods or connect to the GTA V renderer.
 
 No claim is made that the current ASI:
 - clips map imagery, blips, or GPS in game;
+- identifies the requested Scaleform handle as the active game-owned gameplay HUD movie;
+- calls or changes any original Scaleform meter method;
 - suppresses original Scaleform meter visuals;
 - reads the original special-ability percentage or dynamic HUD colours;
 - integrates the original minimap Scaleform meter rendering into the circular design;
 - leaves the pause map untouched at runtime (the current absence of hooks means no such runtime modification is being made).
 
-The next implementation step is not a speculative hook. It is to gather direct evidence about the target Legacy executable's map, blip, GPS, and Scaleform paths, then choose the narrowest approach supported by that evidence.
+The next implementation step is to verify that the requested Scaleform handle addresses the active gameplay HUD movie, then validate the exact target-build meter methods and their reset/visibility behavior without disturbing the game's original value updates, satnav, air meter, aircraft indicators, or pause map. The current request/load probe is not proof of that identity.
