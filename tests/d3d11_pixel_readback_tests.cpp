@@ -429,7 +429,7 @@ namespace
 
                 if (pixel[0] > 200 && pixel[1] < 80 &&
                     pixel[2] < 80 && pixel[3] > 240 &&
-                    angle > 245.0 && angle < 355.0)
+                    angle > 5.0 && angle < 115.0)
                 {
                     ++healthPixels;
                 }
@@ -441,7 +441,7 @@ namespace
                 }
                 if (pixel[2] > 150 && pixel[0] < 80 &&
                     pixel[1] < 120 && pixel[3] > 240 &&
-                    angle > 5.0 && angle < 115.0)
+                    angle > 245.0 && angle < 355.0)
                 {
                     ++abilityPixels;
                 }

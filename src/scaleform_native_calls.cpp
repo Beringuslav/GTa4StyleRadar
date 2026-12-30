@@ -129,4 +129,17 @@ namespace gt4sr::runtime
             methodName,
             { ScaleformParameter::Boolean(value) });
     }
+    bool ApplyOriginalMinimapMeterVisibilityOverride(
+        const ScriptHookVApi& api, int scaleformHandle, bool hideAir) noexcept
+    {
+        ScaleformNativeCalls calls(api);
+        const bool healthArmourHidden = calls.CallBool(
+            scaleformHandle, "SET_HEALTH_ARMOUR_BAR_VISIBLE", false);
+        const bool airHidden = !hideAir || calls.CallNoArgs(
+            scaleformHandle, "HIDE_AIR_BAR");
+        const bool abilityHidden = calls.CallBool(
+            scaleformHandle, "SET_ABILITY_BAR_VISIBLE", false);
+        return healthArmourHidden && airHidden && abilityHidden;
+    }
+
 }

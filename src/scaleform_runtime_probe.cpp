@@ -3,6 +3,7 @@
 #include "gt4sr/scripthookv_api.hpp"
 #include "gt4sr/radar_overlay_runtime.hpp"
 #include "gt4sr/radar_meter_color.hpp"
+#include "gt4sr/scaleform_native_calls.hpp"
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -22,15 +23,32 @@ constexpr std::uint64_t kMaxArmor=0x92659B4CE1863CB3ULL;
 constexpr std::uint64_t kHudColor=0x7C9C91AB74A0360FULL;
 constexpr std::uint64_t kIsPedSwimmingUnderWater=0xC024869A53992F34ULL;
 constexpr std::uint64_t kGetPlayerUnderwaterTimeRemaining=0xA1FCF8E6AF40B731ULL;
+constexpr std::uint64_t kRequestScaleformMovie=0x11FE353CF9733E6FULL;
+constexpr std::uint64_t kHasScaleformMovieLoaded=0xDF6E5987D2B4D140ULL;
 constexpr unsigned kMaximumEnableWaitFrames=600;
 ScriptHookVApi g_api;
 HMODULE g_owner=nullptr,g_scriptHookModule=nullptr;
 std::atomic<bool> g_running{false},g_registrationAttempted{false};
 std::atomic<bool> g_scriptRegisterCallCompleted{false},g_scriptMainEntered{false};
 std::atomic<bool> g_probeEnableDecisionResolved{false},g_probeEnabled{false};
+int g_minimapScaleformHandle=0;
+ULONGLONG g_lastMinimapScaleformRequest=0;
 bool IsGameplayRadarContext() noexcept {
  return g_api.Invoke(kPause,{})==0&&g_api.Invoke(kPauseMenuState,{})==0&&
   g_api.Invoke(kRadarHidden,{})==0&&g_api.Invoke(kMinimapRendering,{})!=0;
+}
+bool IsMinimapScaleformLoaded(ULONGLONG now) noexcept {
+ if(g_minimapScaleformHandle>0&&
+    g_api.Invoke(kHasScaleformMovieLoaded,{std::uint64_t(g_minimapScaleformHandle)})!=0)
+  return true;
+ if(g_minimapScaleformHandle==0&&now-g_lastMinimapScaleformRequest>=1000) {
+  static char movieName[]="minimap";
+  g_minimapScaleformHandle=std::int32_t(g_api.Invoke(kRequestScaleformMovie,{
+   std::uint64_t(reinterpret_cast<std::uintptr_t>(movieName))}));
+  g_lastMinimapScaleformRequest=now;
+ }
+ return g_minimapScaleformHandle>0&&
+  g_api.Invoke(kHasScaleformMovieLoaded,{std::uint64_t(g_minimapScaleformHandle)})!=0;
 }
 bool ReadHudColor(int index,radar::Rgba8& color) noexcept {
  int r=0,g=0,b=0,a=0;
@@ -49,8 +67,9 @@ void RunRadarStateSampler() {
  const radar::Rgba8 separator{0,0,0,255};
  double h=0.0,a=0.0,third=0.68,diveBaselineSeconds=0.0;
  radar::Rgba8 healthColor{},thirdColor{};
- ULONGLONG lastMeterSample=0,lastPaletteSample=0;
- bool logged=false,callbackInvocationLogged=false;
+ ULONGLONG lastMeterSample=0,lastPaletteSample=0,lastVisibilityUpdate=0;
+ bool logged=false,callbackInvocationLogged=false,visibilityLogged=false;
+ bool underwaterContext=false,lastUnderwaterContext=false;
  while(g_running.load(std::memory_order_acquire)) {
   if(!callbackInvocationLogged&&WasRadarOverlayCallbackInvoked()) {
    AppendRuntimeLog(g_owner,"[GTa4StyleRadar] present_callback_invoked=1\r\n");
@@ -63,10 +82,12 @@ void RunRadarStateSampler() {
     ReadHudColor(6,red);
    lastPaletteSample=now;
   }
-  const bool visible=paletteReady&&IsGameplayRadarContext();
+  const bool gameplayContext=IsGameplayRadarContext();
+  const bool visible=paletteReady&&gameplayContext;
   if(visible&&now-lastMeterSample>=50) {
    const auto player=g_api.Invoke(kPlayerId,{});
    const auto ped=g_api.Invoke(kGetPlayerPed,{player});
+   underwaterContext=false;
    if(ped!=0) {
     const double health=double(std::int32_t(g_api.Invoke(kHealth,{ped})));
     const double maxHealth=double(std::int32_t(g_api.Invoke(kMaxHealth,{ped})));
@@ -79,7 +100,8 @@ void RunRadarStateSampler() {
      healthColor=radar::SelectHealthMeterColor(h,green,red);
     }
 
-    const bool underwater=g_api.Invoke(kIsPedSwimmingUnderWater,{ped})!=0;
+    underwaterContext=g_api.Invoke(kIsPedSwimmingUnderWater,{ped})!=0;
+    const bool underwater=underwaterContext;
     if(underwater) {
      const double remaining=double(g_api.InvokeFloat(
       kGetPlayerUnderwaterTimeRemaining,{player}));
@@ -98,9 +120,21 @@ void RunRadarStateSampler() {
     lastMeterSample=now;
    }
   }
+  if(gameplayContext&&now-lastVisibilityUpdate>=750&&
+     IsMinimapScaleformLoaded(now)) {
+   const bool hideAir=underwaterContext||lastUnderwaterContext;
+   const bool queued=ApplyOriginalMinimapMeterVisibilityOverride(
+    g_api,g_minimapScaleformHandle,hideAir);
+   lastUnderwaterContext=underwaterContext;
+   lastVisibilityUpdate=now;
+   if(queued&&!visibilityLogged) {
+    AppendRuntimeLog(g_owner,"[GTa4StyleRadar] original_minimap_meters=visibility_override_queued methods=SET_HEALTH_ARMOUR_BAR_VISIBLE(false),HIDE_AIR_BAR(underwater_or_just_surfaced),SET_ABILITY_BAR_VISIBLE(false) reapply=750ms pause_context=not_targeted\r\n");
+    visibilityLogged=true;
+   }
+  }
   PublishRadarOverlayState(visible,h,a,third,healthColor,blue,thirdColor,separator);
   if(visible&&!logged) {
-   AppendRuntimeLog(g_owner,"[GTa4StyleRadar] gameplay_ring_overlay=directional_three_segment_visual_test_candidate segment_layout=health_right_armor_bottom_ability_left health_fill=top_to_bottom armor_fill=right_to_left ability_and_oxygen_fill=top_to_bottom color_source=GET_HUD_COLOUR health_source=GET_ENTITY_HEALTH armor_source=GET_PED_ARMOUR special_ability_source=temporary_68_percent_preview underwater_air_source=IS_PED_SWIMMING_UNDER_WATER+GET_PLAYER_UNDERWATER_TIME_REMAINING_relative_dive_baseline original_meters_unchanged=1 pause_gate=IS_PAUSE_MENU_ACTIVE+GET_PAUSE_MENU_STATE+fresh_script_snapshot\r\n");
+   AppendRuntimeLog(g_owner,"[GTa4StyleRadar] gameplay_ring_overlay=directional_three_segment_visual_test_candidate segment_layout=health_right_armor_bottom_ability_left health_fill=top_to_bottom armor_fill=right_to_left ability_and_oxygen_fill=top_to_bottom color_source=GET_HUD_COLOUR health_source=GET_ENTITY_HEALTH armor_source=GET_PED_ARMOUR special_ability_source=temporary_68_percent_preview underwater_air_source=IS_PED_SWIMMING_UNDER_WATER+GET_PLAYER_UNDERWATER_TIME_REMAINING_relative_dive_baseline original_meter_visibility=scaleform_clip_override_requested pause_gate=IS_PAUSE_MENU_ACTIVE+GET_PAUSE_MENU_STATE+fresh_script_snapshot\r\n");
    logged=true;
   }
   g_api.Wait(0);
@@ -136,7 +170,7 @@ bool RegisterScaleformProbe(HMODULE owner) noexcept {
  g_owner=owner;g_scriptHookModule=module;
  if(!g_api.Resolve(module)) {
   g_registrationAttempted.store(false,std::memory_order_release);
-  g_owner=nullptr;g_scriptHookModule=nullptr;g_api={};return false;
+  g_owner=nullptr;g_scriptHookModule=nullptr;g_minimapScaleformHandle=0;g_lastMinimapScaleformRequest=0;g_api={};return false;
  }
  if(g_api.HasPresentCallbackApi())RegisterRadarOverlayCallback(g_api);
  g_running.store(true,std::memory_order_release);

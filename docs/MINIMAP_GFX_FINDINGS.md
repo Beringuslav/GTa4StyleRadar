@@ -251,3 +251,16 @@ Obtain the target-build JPEXS timeline/symbol information for the three symbols 
 5. any frame-specific transform or visibility actions affecting those clips.
 
 Record the originating game build and the exact `minimap.gfx` identity for the export. Until this evidence is available, do not hardcode meter pixel coordinates or infer them from the radar mask rectangle.
+
+
+## ASI-side selective visibility integration
+
+The ASI does not copy or modify the movie. It targets the child clips through the target-source methods already recorded in the user's supplied original/modified MINIMAP.as:
+
+- SET_HEALTH_ARMOUR_BAR_VISIBLE(false) hides the health/armour bar clip.
+- HIDE_AIR_BAR() hides the oxygen clip and runs the movie's original rescaling logic.
+- SET_ABILITY_BAR_VISIBLE(false) hides the ability parent clip, including its glow children, after any air-bar rescaling.
+
+The runtime reapplies the health/armour and ability setters every 750 ms during gameplay. It calls HIDE_AIR_BAR only while underwater and once after surfacing, because that method runs rescaleAllBars() and can reveal the ability clip. Ability visibility is set false after any air hide. The previous HIDE_HEALTH_ARMOUR() / SHOW_HEALTH_ARMOUR() probe is not repeated, and no unverified glow-method names are invoked.
+
+This is a method-level integration claim only. The returned Scaleform handle accepting calls does not prove that the active gameplay HUD clips are hidden; visual suppression and pause-map isolation still require in-game confirmation.

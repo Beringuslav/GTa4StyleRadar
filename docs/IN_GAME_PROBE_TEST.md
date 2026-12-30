@@ -1,6 +1,6 @@
 # In-game verification gate
 
-Status: **ready for a controlled visual test of the directional three-sector overlay**. This remains an experimental presentation prototype, not a feature-complete radar release. The latest checkpoint has a successful x64 build, all automated tests passing, and a packaged ASI. Actual appearance and live native behavior still require the user's in-game verification.
+Status: **not yet ready for the user's in-game test**. This remains an experimental presentation prototype, not a feature-complete radar release. The latest checkpoint has a successful x64 build, all automated tests passing, and a packaged ASI. Actual appearance and live native behavior still require the user's in-game verification.
 
 ## Previous diagnostic — historical, do not repeat
 
@@ -8,7 +8,7 @@ An earlier opt-in diagnostic requested the `minimap` Scaleform and called `HIDE_
 
 The recorded result established that Script Hook V loaded, ScriptMain was entered, and Scaleform accepted BEGIN requests. It did **not** establish that the handle controlled the active game-owned gameplay HUD movie, because no confirmed visual change was observed.
 
-**Do not ask the user to repeat the hide/show diagnostic. Do not re-enable or reintroduce those calls as a probe.** The runtime must not use `HIDE_HEALTH_ARMOUR`, `SHOW_HEALTH_ARMOUR`, or `SETUP_HEALTH_ARMOUR(3)` as a generic visibility test.
+**Do not ask the user to repeat the hide/show diagnostic. Do not re-enable or reintroduce those calls as a probe.** The runtime instead uses the target-source direct clip controls: `SET_HEALTH_ARMOUR_BAR_VISIBLE(false)`, `HIDE_AIR_BAR()` while underwater or just after surfacing, and `SET_ABILITY_BAR_VISIBLE(false)`. The calls are reapplied every 750 ms during gameplay. The ability setter fades its clip, so it is not spammed every script tick. This is separate from the previously tested HIDE/SHOW probe; neither HIDE_HEALTH_ARMOUR nor SHOW_HEALTH_ARMOUR is called.
 
 ## Current implementation checkpoint
 
@@ -39,7 +39,7 @@ Use GTA V Legacy Story Mode/offline only.
 8. With `EnableWaveEffect=1`, check that the optional wave animates the depletion edge without changing the direction of fill or crossing the sector boundaries. Repeat with `EnableWaveEffect=0`: the edge should become static, while the texture alpha mask and sector layout remain unchanged.
 9. Open the pause-menu map and verify that the overlay is absent there.
 
-The original rectangular Scaleform meters remaining visible are expected at this checkpoint. This test is **not** a validation of a real continuous special-ability percentage, exact original Scaleform oxygen percentage, original meter suppression, expanded-radar layout, whole-radar positioning, circular map/blip/GPS clipping, or the original Scaleform health flash/damage animations. Do not describe a successful visual test as completion of those features.
+The original rectangular Scaleform health, armour, ability and oxygen meters must be absent in the in-game check, while the minimap, blips, GPS and pause-menu map remain unaffected. This test is **not** a validation of a real continuous special-ability percentage, exact original Scaleform oxygen percentage, original meter suppression, expanded-radar layout, whole-radar positioning, circular map/blip/GPS clipping, or the original Scaleform health flash/damage animations. Do not describe a successful visual test as completion of those features.
 
 ## What to send back
 
