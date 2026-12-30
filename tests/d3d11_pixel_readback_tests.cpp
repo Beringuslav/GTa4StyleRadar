@@ -524,10 +524,55 @@ namespace
         const std::uint8_t* maskedHealthPixel = maskedPixelAt(83, 45);
         const std::uint8_t* unmaskedArmorPixel = maskedPixelAt(83, 83);
 
-        return Check(maskedHealthPixel[3] < 16,
-            "transparent radardisc alpha removes the matching health-fill pixels") &&
-            Check(unmaskedArmorPixel[1] > 150 && unmaskedArmorPixel[3] > 240,
-                "opaque radardisc alpha preserves fill in a different quadrant");
+        if (!Check(maskedHealthPixel[3] < 16,
+            "transparent radardisc alpha removes the matching health-fill pixels") ||
+            !Check(unmaskedArmorPixel[1] > 150 && unmaskedArmorPixel[3] > 240,
+                "opaque radardisc alpha preserves fill in a different quadrant"))
+        {
+            return false;
+        }
+
+        D3D11RingRenderSettings staticSettings = settings;
+        staticSettings.enableWaveEffect = false;
+        context->ClearRenderTargetView(target.Get(), clearColor);
+        if (!Check(maskedRenderer.Render(
+            target.Get(), plan, style, staticSettings),
+            "the same alpha mask is applied with static fill geometry"))
+        {
+            return false;
+        }
+
+        context->Flush();
+        D3D11PixelReadback staticReadback;
+        if (!Check(staticReadback.Queue(
+            device, context, texture.Get(), fullTarget, 101),
+            "static-fill alpha-masked target is queued for pixel verification"))
+        {
+            return false;
+        }
+
+        std::array<std::uint8_t, targetWidth * targetHeight * 4> staticPixels{};
+        D3D11ReadbackResult staticResult{};
+        if (!Check(WaitForReadback(
+            staticReadback, context, staticPixels.data(),
+            targetWidth * 4, staticPixels.size(), staticResult),
+            "static-fill alpha-masked target is read back from WARP"))
+        {
+            return false;
+        }
+
+        const auto staticPixelAt = [&](std::size_t x, std::size_t y) -> const std::uint8_t*
+        {
+            return staticPixels.data() + y * staticResult.rowPitchBytes + x * 4;
+        };
+        const std::uint8_t* staticMaskedHealthPixel = staticPixelAt(83, 45);
+        const std::uint8_t* staticUnmaskedArmorPixel = staticPixelAt(83, 83);
+
+        return Check(staticMaskedHealthPixel[3] < 16,
+            "transparent radardisc alpha clips static health fill") &&
+            Check(staticUnmaskedArmorPixel[1] > 150 &&
+                staticUnmaskedArmorPixel[3] > 240,
+                "opaque radardisc alpha preserves static armor fill");
     }
 
     bool TestRgbaCropAndMeterSampling(ID3D11Device* device,

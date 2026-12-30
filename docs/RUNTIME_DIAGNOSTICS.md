@@ -46,4 +46,4 @@ The PE machine, timestamp, image size, and file-version fields are diagnostic id
 
 ## Current status
 
-The ring renderer now has a runtime alpha-mask path, and WARP tests exercise the shader mask independently of wave fill. The optional Present callback and the visual ring remain unverified in game. Original map/blip/GPS clipping, whole-radar positioning, original Scaleform element suppression, a verified special-ability percentage, and underwater air/oxygen substitution are not implemented. Do not prepare a game-test package until the whole-radar integration and meter-source gates are resolved.
+The ring renderer now has a runtime alpha-mask path, and WARP tests exercise the shader mask with both animated and static fill geometry. The optional Present callback and the visual ring remain unverified in game. Original map/blip/GPS clipping, whole-radar positioning, original Scaleform element suppression, a verified special-ability percentage, and underwater air/oxygen substitution are not implemented. Do not prepare a game-test package until the whole-radar integration and meter-source gates are resolved.

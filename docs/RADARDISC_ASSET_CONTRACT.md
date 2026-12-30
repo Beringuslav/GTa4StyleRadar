@@ -27,7 +27,7 @@ The ASI resolves the texture relative to its own module path, never relative to 
 
 If the folder or PNG is missing, inaccessible, not a regular file, not a square PNG, or does not contain both fully transparent and visible pixels, report a clear diagnostic and disable only the ring overlay. Do not crash the game and do not alter the original radar.
 
-The runtime path resolver, WIC PNG decoder, RGBA8 alpha validation, D3D11 texture/SRV/sampler creation, and pixel-shader alpha sampling are implemented. WARP tests exercise transparent and opaque mask regions. The final user-supplied radardisc.png bytes have not yet been provided for validation, and no in-game visual result is claimed.
+The runtime path resolver, WIC PNG decoder, RGBA8 alpha validation, D3D11 texture/SRV/sampler creation, and pixel-shader alpha sampling are implemented. WARP tests exercise transparent and opaque mask regions with both animated and static fill geometry. The final user-supplied radardisc.png bytes have not yet been provided for validation, and no in-game visual result is claimed.
 
 ## Original mask separation
 
