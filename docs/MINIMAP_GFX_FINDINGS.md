@@ -112,6 +112,12 @@ The user supplied the original `MINIMAP.as` first and then the modified version.
 
 This is a deliberate-looking visibility override in the modified source and is the clearest confirmed difference relevant to suppressing the original health/armour artwork.
 
+### Original update methods versus visual visibility
+
+The user-provided comparison demonstrates that meter value updates and meter artwork visibility are separate concerns. The original `SHOW_HEALTH_ARMOUR()` makes the health/armour clip visible; the modified version changes that assignment to false, while the update methods remain present. Hiding a clip therefore does not, by itself, remove the game's value-update logic.
+
+A separate public build-3889 decompile exposes `SET_HEALTH_ARMOUR_BAR_VISIBLE`, `SET_ABILITY_BAR_VISIBLE`, `HIDE_HEALTH_ARMOUR`, `SHOW_HEALTH_ARMOUR`, and `HIDE_AIR_BAR`. These methods provide useful examples of original Scaleform visibility control, but their exact presence and behavior must be confirmed in the user's target export before use. The ability visibility method also participates in the original flash/queued-visibility behavior, and the air hide method calls the original rescaling logic; do not replace these with a generic parent-clip hide.
+
 ### Other meter visibility paths in the modified source
 
 The modified class still contains separate display clips for:

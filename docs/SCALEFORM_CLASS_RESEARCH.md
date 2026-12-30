@@ -106,6 +106,22 @@ This confirms the contextual third-slot handoff in the build-3889 public decompi
 The method's `newAirValue` is already a 0–100 presentation value. The decompile does **not** show how the game computes that value from the player's breath timer, nor does it establish how the original game decides every transition. Do not infer the missing native-side calculation from this ActionScript alone.
 
 Source: [GTAV-Scaleforms-Decompiled, build 3889](https://github.com/floppystudiodev/GTAV-Scaleforms-Decompiled/blob/4a4cb80d73170b2c60c3605ac1b4d7ccd5b41586/minimap.gfx/scripts/__Packages/com/rockstargames/gtav/minimap/MINIMAP.as). The repository describes itself as a decompilation of game build 3889. Treat it as read-only structural/behavioral evidence; do not copy the ActionScript into this project or ship Rockstar assets.
+### Build 3889: original meter visibility controls
+
+The same public build-3889 `MINIMAP.as` exposes separate methods for changing meter visibility without replacing the value-update methods:
+
+- `SET_HEALTH_ARMOUR_BAR_VISIBLE(_vis)` sets `HEALTH_ARMOUR_BAR_MC._visible`. When called with false, it hides the health/armour group; its ability-group branch only explicitly makes the ability group visible when the argument is true.
+- `HIDE_HEALTH_ARMOUR()` and `SHOW_HEALTH_ARMOUR()` directly hide or show the health/armour group.
+- `SET_ABILITY_BAR_VISIBLE(isVisible)` controls the ability group separately. During an ability flash it queues the requested visibility; otherwise, hiding fades the group's alpha to zero over 0.5 seconds, while showing makes it visible and restores alpha if needed.
+- `HIDE_AIR_BAR()` hides the air group, stops its red warning animation, removes its tween, restores alpha, and calls `rescaleAllBars()`. In the single-player / ability-enabled path, that existing rescale logic restores the ability group when air is no longer visible.
+
+These are presentation-visibility controls, separate from `SET_PLAYER_HEALTH`, `SET_PLAYER_ARMOUR`, `SET_ABILITY_BAR`, and `SET_AIR_BAR`, which continue to own the meter value and state updates. This is a promising route for selectively suppressing original artwork while preserving the original controller logic; it does not itself turn the linear meter artwork into circular segments.
+
+**Important build-specific conflict:** the public build-3889 decompile attaches the golf clip as a hidden replacement for the standard meter group when `healthType == 3`, and skips the normal meter-setup block for that branch. The user-provided target ActionScript previously described a different type-3 sequence, where the big group and golf clip both appear in the method body. Do not use the public build-3889 branch as a substitute for the user's target export; the exact target file remains authoritative. In particular, do not call `SETUP_HEALTH_ARMOUR(3)` as a universal hiding method.
+
+The ordinary Scaleform native sequence (`REQUEST_SCALEFORM_MOVIE`, `HAS_SCALEFORM_MOVIE_LOADED`, `BEGIN_SCALEFORM_MOVIE_METHOD`, parameter push, `END_SCALEFORM_MOVIE_METHOD`) is a candidate for invoking these methods. A public FiveM guide states that requesting `"minimap"` returns a handle to the running HUD movie, but this specific handle-sharing behavior is only comparative FiveM evidence. The standalone Legacy ASI must verify that the returned handle controls the active gameplay HUD movie before relying on it. No runtime call is enabled by this research finding.
+
+The read-only inspector now reports these visibility methods, their argument lists, and direct `_visible` assignments so the target build can be checked without assuming that a public decompile matches it.
 
 ### `minimap_main_map.gfx`: shared-context asset warning
 
