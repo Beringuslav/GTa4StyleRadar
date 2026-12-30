@@ -394,22 +394,13 @@ namespace
         };
 
         const std::uint8_t* center = pixelAt(64, 64);
-        const std::uint8_t* outerContour = pixelAt(64, 34);
+        // Sample the outer stroke at a pixel center inside its 29.6..30.4
+        // radius band; the previous cardinal sample was just inside the fill.
+        const std::uint8_t* outerContour = pixelAt(84, 42);
 
         std::size_t healthPixels = 0;
         std::size_t armorPixels = 0;
         std::size_t abilityPixels = 0;
-        std::size_t healthSectorOpaquePixels = 0;
-        std::size_t armorSectorOpaquePixels = 0;
-        std::size_t abilitySectorOpaquePixels = 0;
-        std::size_t redPixelsAnywhere = 0;
-        std::size_t greenPixelsAnywhere = 0;
-        std::size_t healthSectorNonBlackPixels = 0;
-        double minRedAngle = 360.0;
-        double maxRedAngle = 0.0;
-        std::uint8_t healthSectorMaxRed = 0;
-        std::uint8_t healthSectorMaxGreen = 0;
-        std::uint8_t healthSectorMaxBlue = 0;
         for (std::size_t y = 0; y < targetHeight; ++y)
         {
             for (std::size_t x = 0; x < targetWidth; ++x)
@@ -429,36 +420,11 @@ namespace
                     angle += 360.0;
                 }
 
-                if (pixel[3] > 240)
+                if (pixel[0] > 200 && pixel[1] < 80 &&
+                    pixel[2] < 80 && pixel[3] > 240 &&
+                    angle > 5.0 && angle < 115.0)
                 {
-                    if (angle > 5.0 && angle < 115.0) ++healthSectorOpaquePixels;
-                    if (angle > 125.0 && angle < 235.0) ++armorSectorOpaquePixels;
-                    if (angle > 245.0 && angle < 355.0) ++abilitySectorOpaquePixels;
-                }
-                if (pixel[0] > 200 && pixel[1] < 80 && pixel[2] < 80 && pixel[3] > 240)
-                {
-                    ++redPixelsAnywhere;
-                    minRedAngle = (std::min)(minRedAngle, angle);
-                    maxRedAngle = (std::max)(maxRedAngle, angle);
-                }
-                if (pixel[1] > 150 && pixel[0] < 80 && pixel[2] < 100 && pixel[3] > 240)
-                    ++greenPixelsAnywhere;
-
-                if (angle > 5.0 && angle < 115.0)
-                {
-                    if (pixel[3] > 240)
-                    {
-                        healthSectorMaxRed = (std::max)(healthSectorMaxRed, pixel[0]);
-                        healthSectorMaxGreen = (std::max)(healthSectorMaxGreen, pixel[1]);
-                        healthSectorMaxBlue = (std::max)(healthSectorMaxBlue, pixel[2]);
-                        if (pixel[0] > 10 || pixel[1] > 10 || pixel[2] > 10)
-                            ++healthSectorNonBlackPixels;
-                    }
-                    if (pixel[0] > 200 && pixel[1] < 80 && pixel[2] < 80 &&
-                        pixel[3] > 240)
-                    {
-                        ++healthPixels;
-                    }
+                    ++healthPixels;
                 }
                 if (pixel[1] > 150 && pixel[0] < 80 &&
                     pixel[2] < 100 && pixel[3] > 240 &&
