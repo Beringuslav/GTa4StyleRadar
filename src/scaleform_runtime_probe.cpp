@@ -69,7 +69,7 @@ void RunRadarStateSampler() {
  radar::Rgba8 green{},blue{},lightBlue{},yellow{},red{};
  bool paletteReady=false;
  const radar::Rgba8 separator{0,0,0,255};
- double h=0.0,a=0.0,third=0.68,diveBaselineSeconds=0.0;
+ double h=0.0,a=0.0,third=0.0,diveBaselineSeconds=0.0;
  radar::Rgba8 healthColor{},thirdColor{};
  ULONGLONG lastMeterSample=0,lastPaletteSample=0;
  bool logged=false,callbackInvocationLogged=false,visibilityLogged=false;
@@ -118,7 +118,7 @@ void RunRadarStateSampler() {
      thirdColor=radar::SelectAirMeterColor(third,lightBlue,red);
     } else {
      diveBaselineSeconds=0.0;
-     third=0.68; // Visual placeholder only; no continuous ability getter is exposed.
+     third=0.0; // No fabricated land value: the verified native path has no continuous getter.
      thirdColor=yellow;
     }
     lastMeterSample=now;
