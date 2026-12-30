@@ -22,6 +22,8 @@ std::mutex maskImageMutex;
 assets::Rgba8Image maskImage;
 ComPtr<ID3D11Device> rendererDevice;
 bool initAttempted=false;
+// Adapt the authored Bully-ish-HudUi relationship: ring radius 95 / map radius 85.
+constexpr double kDiscToMapRadiusScale = 95.0 / 85.0;
 std::uint32_t Pack(const radar::Rgba8& c) noexcept{return std::uint32_t(c.r)|(std::uint32_t(c.g)<<8)|(std::uint32_t(c.b)<<16)|(std::uint32_t(c.a)<<24);}
 radar::Rgba8 Unpack(std::uint32_t c) noexcept{return {std::uint8_t(c),std::uint8_t(c>>8),std::uint8_t(c>>16),std::uint8_t(c>>24)};}
 void OnPresent(void* opaque) noexcept{
@@ -53,7 +55,7 @@ void OnPresent(void* opaque) noexcept{
  // User-provided gameplay minimap_mask: align L/B, pos .020/.032, size .111/.159.
  constexpr double x=.020,y=.032,w=.111,h=.159;
  const double cx=(x+w*.5)*vp.Width,cy=(1.0-y-h*.5)*vp.Height;
- const double radius=std::min(w*vp.Width,h*vp.Height)*.5+2.0;
+ const double radius=std::min(w*vp.Width,h*vp.Height)*.5*kDiscToMapRadiusScale;
  if(!std::isfinite(radius)||radius<12.0)return;
  radar::RingBandGeometry band{};if(!radar::BuildRingBandGeometry(1.0,.115,band))return;
  const double hv=double(healthRatio.load(std::memory_order_relaxed))/10000.0;
