@@ -84,9 +84,9 @@ Accordingly, the extracted ActionScript is read-only research evidence only. Do 
 
 ### Implementation decision
 
-Prefer the original game's own air-meter value and visibility/update flow if the target Legacy movie confirms the same interface. That preserves the game's Lung Capacity scaling, scuba/mission overrides, depletion timing, and zero-air behavior without inventing a maximum-time formula.
+The current experimental runtime does not call `GET_PLAYER_UNDERWATER_TIME_REMAINING` and does not divide seconds by a guessed maximum. It uses `IS_PED_SWIMMING_UNDER_WATER` only to select the contextual air-versus-ability palette, then samples the original rendered Scaleform fill. The target ActionScript source establishes that `SET_AIR_BAR` receives the game's normalized 0–100 display value; observing that fill preserves the game's own Lung Capacity scaling, scuba/mission overrides, depletion timing, and zero-air behavior without inventing a maximum-time formula.
 
-Do not implement the third segment by dividing `GET_PLAYER_UNDERWATER_TIME_REMAINING` by a guessed constant. Until the target Scaleform path or an equally reliable Legacy data source is verified, keep the oxygen input as an unresolved integration requirement. The CPU ring-wave geometry can accept a normalized value, but it must not fabricate that value or decide the underwater transition itself.
+This is a visual readback, not a native scalar getter. If the original clip is absent, occluded, or the sample is low-confidence, the runtime must not synthesize a value from seconds; the third segment remains empty until a valid original fill is observed. The readback remains experimental and requires validation in the target Legacy game.
 
 ## HUD palette colour retrieval — candidate, not yet verified
 
@@ -147,18 +147,18 @@ No fabricated or approximated meter values. A segment may be implemented only wh
 - Scaleform health/armor/ability research: https://fivem-minimaps.com/guides/fivem-minimap-scaleform-health-armour
 
 
-## Diagnostic-only rendered-meter sampling candidate
+## Experimental rendered-meter sampling path
 
 The public native catalogues examined so far do not expose a continuous scalar getter for the special-ability meter. The existing Scaleform method receives the value, but there is no documented standalone getter for reading that method's current arguments. The project must not substitute undocumented third-party memory offsets or guessed game globals.
 
-A separate, read-only diagnostic candidate is to sample the original minimap meter pixels from the rendered frame. Its purpose is to observe and validate the game's existing meter output, not to replace the original meter renderer or make a custom ring renderer the default:
+The current experimental runtime samples the original minimap meter pixels from the rendered frame. This is a read-only observation of the game's existing output; the ASI-owned ring consumes the sampled third-meter fill, but the original ability/air clips must remain rendered while this acquisition path is used:
 
 1. Use the Script Hook V SDK's documented Present callback, which runs immediately before the swap-chain Present call, to access the completed frame.
 2. Copy only the small screen region containing the original health, armor and third contextual meter into a D3D11 staging texture.
 3. Use an asynchronous event query to avoid mapping the staging texture before the GPU has completed the copy. Microsoft documents `CopySubresourceRegion` as asynchronous and `D3D11_QUERY_EVENT` / `GetData` as the completion mechanism.
 4. Run a CPU-side colour-run sampler over the copied pixels. Expected palette colours are supplied by the target HUD palette or inferred from the actual rendered pixels; RGB values are not hard-coded.
 5. Convert the contiguous filled width to a normalized visual fill. This reproduces the visible Scaleform meter state without reading undocumented game memory.
-6. Use the sampled fill only as a diagnostic/reference for the original meter state. Do not draw replacement meter geometry or suppress the original bars as a consequence of this sampling path. A custom presentation remains a fallback only after a target-build limitation of the original Scaleform rendering path has been demonstrated.
+6. The current experimental ring uses the stable sampled fill as its third-segment input. The original game's ability/air update methods remain untouched. The runtime currently submits only `SET_HEALTH_ARMOUR_BAR_VISIBLE(false)`; it deliberately does not call `SET_ABILITY_BAR_VISIBLE(false)` or `HIDE_AIR_BAR()`, because those calls would remove the rendered pixels that this sampler needs. Full original-meter suppression is therefore not implemented yet.
 
 The CPU sampler is implemented and unit-tested in `meter_pixel_sampler.cpp`. It reports normalized visual fill, run start column and row, run height, raw run width, observed colour and confidence. It is connected to the Present callback through the three-slot asynchronous D3D11 readback helper. A synthetic WARP test covers a full 142x142 stage and verifies that a 22-pixel fill against the 43-unit maximum returns the expected normalized value and pixel bounds.
 
@@ -168,11 +168,11 @@ The CPU sampler is implemented and unit-tested in `meter_pixel_sampler.cpp`. It 
 - The sample measures the rendered visual fill, not the underlying raw gameplay scalar. It is suitable only if matching the visible meter is the project's intended source of truth.
 - Anti-aliasing, alpha blending, post-processing, compression/format conversion and overlapping HUD elements can reduce confidence. Low-confidence samples must be rejected rather than fabricated.
 - A zero-filled bar and a missing/unrendered bar are distinguishable only when the caller has independently verified that the expected movie/layout is active.
-- Do not assume `SETUP_HEALTH_ARMOUR(3)` hides the original bars. The target code still attaches the big meter container and a `GOLF` clip with the same major indicator groups. Its visibility effect is unverified. If a later, independently verified suppression method removes the original bar pixels, the sampler cannot read those pixels unless a safe pre-suppression capture path is established.
+- Do not assume `SETUP_HEALTH_ARMOUR(3)` hides the original bars. The target code still attaches the big meter container and a `GOLF` clip with the same major indicator groups. Its visibility effect is unverified. The current runtime hides health/armour through its separate Scaleform setter but leaves ability and air visible. If a later suppression method removes those third-meter pixels, this sampler cannot read them unless a safe pre-suppression capture path is established.
 - The Present callback must not call game natives. Any state gating and palette queries must be sampled on the Script Hook V script thread and transferred to the renderer as a thread-safe snapshot.
 - The pause-menu map remains excluded. No overlay or pixel patch may run while the pause menu is active or the active map context is uncertain.
 
-This read-only sampling path is now enabled in the experimental runtime, but it is not production-verified and has not been validated in-game. The ASI-owned ring uses the sampled original Scaleform value for the third segment; it does not replace the game's ability/air update logic. Microsoft documents the required readback primitives:
+This read-only sampling path is enabled in the experimental runtime, but it is not production-verified and has not been validated in-game. The ASI-owned ring uses the sampled original Scaleform visual fill for the third segment; it does not replace the game's ability/air update logic. When the contextual meter is air, the ring also applies the original low-air warning threshold: below 33% it uses the HUD red warning colour, and at or above 33% it returns to light blue. This colour transition is driven by the sampled visual ratio, not by underwater seconds. Microsoft documents the required readback primitives:
 - `CopySubresourceRegion`: https://learn.microsoft.com/en-us/windows/desktop/api/d3d11/nf-d3d11-id3d11devicecontext-copysubresourceregion
 - Staging resources: https://learn.microsoft.com/en-us/windows/desktop/api/d3d11/ne-d3d11-d3d11_usage
 - Event queries and completion: https://learn.microsoft.com/en-us/windows/win32/direct3d11/how-to--use-dynamic-resources
