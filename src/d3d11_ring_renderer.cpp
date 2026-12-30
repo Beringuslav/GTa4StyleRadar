@@ -20,7 +20,7 @@ namespace gt4sr::radar
             struct VertexInput
             {
                 float2 position : POSITION;
-                float4 color : COLOR;
+                float4 color : TEXCOORD0;
             };
 
             struct VertexOutput
@@ -154,7 +154,7 @@ namespace gt4sr::radar
         const D3D11_INPUT_ELEMENT_DESC inputElements[] = {
             { "POSITION", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 0,
                 D3D11_INPUT_PER_VERTEX_DATA, 0 },
-            { "COLOR", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, 8,
+            { "TEXCOORD", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, static_cast<UINT>(offsetof(Vertex, r)),
                 D3D11_INPUT_PER_VERTEX_DATA, 0 }
         };
         const bool shadersCreated =
@@ -188,6 +188,9 @@ namespace gt4sr::radar
             Reset();
             return false;
         }
+
+        static_assert(sizeof(Vertex) == sizeof(float) * 6);
+        static_assert(offsetof(Vertex, r) == sizeof(float) * 2);
 
         D3D11_BUFFER_DESC bufferDesc{};
         bufferDesc.ByteWidth = static_cast<UINT>(
