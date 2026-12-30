@@ -23,7 +23,9 @@ assets::Rgba8Image maskImage;
 ComPtr<ID3D11Device> rendererDevice;
 bool initAttempted=false;
 // Adapt the authored Bully-ish-HudUi relationship: ring radius 95 / map radius 85.
-constexpr double kDiscToMapRadiusScale = 1.25;
+constexpr double kDiscToMapRadiusScale = 1.38;
+constexpr double kDiscHorizontalScale = 1.12;
+constexpr double kDiscRightOffset = 0.045;
 std::uint32_t Pack(const radar::Rgba8& c) noexcept{return std::uint32_t(c.r)|(std::uint32_t(c.g)<<8)|(std::uint32_t(c.b)<<16)|(std::uint32_t(c.a)<<24);}
 radar::Rgba8 Unpack(std::uint32_t c) noexcept{return {std::uint8_t(c),std::uint8_t(c>>8),std::uint8_t(c>>16),std::uint8_t(c>>24)};}
 void OnPresent(void* opaque) noexcept{
@@ -67,9 +69,11 @@ void OnPresent(void* opaque) noexcept{
  radar::D3D11RingRenderStyle style{};
  style.meterColors={Unpack(healthColor.load()),Unpack(armorColor.load()),Unpack(abilityColor.load())};
  style.separatorColor=Unpack(separatorColor.load());
- style.discTint={255,255,255,discArtworkAvailable.load(std::memory_order_acquire)?std::uint8_t(180):std::uint8_t(0)};
- radar::D3D11RingRenderSettings settings{};settings.centerX=cx;settings.centerY=cy;
- settings.pixelsPerUnit=radius;settings.elapsedSeconds=double(GetTickCount64())/1000.0;
+ style.discTint={0,0,0,discArtworkAvailable.load(std::memory_order_acquire)?std::uint8_t(180):std::uint8_t(0)};
+ radar::D3D11RingRenderSettings settings{};
+ settings.centerX=cx+radius*kDiscRightOffset;settings.centerY=cy;
+ settings.pixelsPerUnit=radius;settings.horizontalScale=kDiscHorizontalScale;
+ settings.elapsedSeconds=double(GetTickCount64())/1000.0;
  settings.enableWaveEffect=waveEffectEnabled.load(std::memory_order_acquire);
  settings.subdivisionsAcrossBand=48;settings.subdivisionsPerFullCircle=256;
  renderer.Render(target.Get(),plan,style,settings);

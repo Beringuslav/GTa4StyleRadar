@@ -333,7 +333,7 @@ namespace
         }
 
         RingRenderPlan plan{};
-        const std::array<double, 3> meterValues{ 100.0, 50.0, 0.0 };
+        const std::array<double, 3> meterValues{ 100.0, 50.0, 100.0 };
         const std::array<double, 3> meterMaxima{ 100.0, 100.0, 100.0 };
         if (!Check(BuildRingRenderPlan(
             band, meterValues, meterMaxima, 1.5, plan),
@@ -362,7 +362,7 @@ namespace
         gt4sr::assets::Rgba8Image opaqueMask{};
         opaqueMask.width = 1;
         opaqueMask.height = 1;
-        opaqueMask.pixels = { 0, 0, 0, 255 };
+        opaqueMask.pixels = { 255, 255, 255, 255 };
 
         D3D11RingRenderer renderer;
         if (!Check(renderer.Initialize(device, context, opaqueMask),
@@ -428,7 +428,7 @@ namespace
 
                 if (pixel[0] > 200 && pixel[1] < 80 &&
                     pixel[2] < 80 && pixel[3] > 240 &&
-                    angle > 5.0 && angle < 115.0)
+                    angle > 245.0 && angle < 355.0)
                 {
                     ++healthPixels;
                 }
@@ -440,7 +440,7 @@ namespace
                 }
                 if (pixel[2] > 150 && pixel[0] < 80 &&
                     pixel[1] < 120 && pixel[3] > 240 &&
-                    angle > 245.0 && angle < 355.0)
+                    angle > 5.0 && angle < 115.0)
                 {
                     ++abilityPixels;
                 }
@@ -476,7 +476,7 @@ namespace
         gt4sr::assets::Rgba8Image translucentMask{};
         translucentMask.width = 1;
         translucentMask.height = 1;
-        translucentMask.pixels = { 0, 0, 0, 180 };
+        translucentMask.pixels = { 255, 255, 255, 180 };
         D3D11RingRenderer translucentMaskRenderer;
         if (!Check(translucentMaskRenderer.Initialize(
             device, context, translucentMask),
@@ -509,7 +509,7 @@ namespace
             return false;
         }
         const std::uint8_t* opaqueMeterPixel =
-            translucentPixels.data() + 64 * translucentResult.rowPitchBytes + 92 * 4;
+            translucentPixels.data() + 64 * translucentResult.rowPitchBytes + 36 * 4;
         if (!Check(opaqueMeterPixel[0] > 200 && opaqueMeterPixel[1] < 80 &&
             opaqueMeterPixel[2] < 80 && opaqueMeterPixel[3] > 240,
             "translucent disc artwork does not fade the health fill"))
@@ -604,11 +604,11 @@ namespace
         {
             return maskedPixels.data() + y * maskedResult.rowPitchBytes + x * 4;
         };
-        const std::uint8_t* maskedHealthPixel = maskedPixelAt(82, 45);
+        const std::uint8_t* maskedAbilityPixel = maskedPixelAt(82, 45);
         const std::uint8_t* unmaskedArmorPixel = maskedPixelAt(45, 82);
 
-        if (!Check(maskedHealthPixel[3] < 16,
-            "transparent radardisc alpha removes the matching health-fill pixels") ||
+        if (!Check(maskedAbilityPixel[3] < 16,
+            "transparent radardisc alpha removes the matching right ability-fill pixels") ||
             !Check(unmaskedArmorPixel[1] > 150 && unmaskedArmorPixel[3] > 240,
                 "opaque radardisc alpha preserves fill in a different quadrant"))
         {
@@ -648,11 +648,11 @@ namespace
         {
             return staticPixels.data() + y * staticResult.rowPitchBytes + x * 4;
         };
-        const std::uint8_t* staticMaskedHealthPixel = staticPixelAt(82, 45);
+        const std::uint8_t* staticMaskedAbilityPixel = staticPixelAt(82, 45);
         const std::uint8_t* staticUnmaskedArmorPixel = staticPixelAt(45, 82);
 
-        return Check(staticMaskedHealthPixel[3] < 16,
-            "transparent radardisc alpha clips static health fill") &&
+        return Check(staticMaskedAbilityPixel[3] < 16,
+            "transparent radardisc alpha clips static right ability fill") &&
             Check(staticUnmaskedArmorPixel[1] > 150 &&
                 staticUnmaskedArmorPixel[3] > 240,
                 "opaque radardisc alpha preserves static armor fill");

@@ -44,7 +44,7 @@ bool ReadHudColor(int index,radar::Rgba8& color) noexcept {
  return true;
 }
 void RunRadarStateSampler() {
- radar::Rgba8 green{},blue{},yellow{},red{};
+ radar::Rgba8 green{},blue{},lightBlue{},yellow{},red{};
  bool paletteReady=false;
  const radar::Rgba8 separator{0,0,0,255};
  double h=0.0,a=0.0,third=0.68,diveBaselineSeconds=0.0;
@@ -59,8 +59,8 @@ void RunRadarStateSampler() {
   const ULONGLONG now=GetTickCount64();
   if(now-lastPaletteSample>=250) {
    paletteReady=ReadHudColor(18,green)&&ReadHudColor(9,blue)&&
-    ReadHudColor(12,yellow)&&ReadHudColor(6,red);
-   if(paletteReady) green.a=blue.a=yellow.a=red.a=255;
+    ReadHudColor(10,lightBlue)&&ReadHudColor(12,yellow)&&
+    ReadHudColor(6,red);
    lastPaletteSample=now;
   }
   const bool visible=paletteReady&&IsGameplayRadarContext();
@@ -83,7 +83,7 @@ void RunRadarStateSampler() {
     if(underwater) {
      const double remaining=double(g_api.InvokeFloat(
       kGetPlayerUnderwaterTimeRemaining,{player}));
-     thirdColor=blue;
+     thirdColor=lightBlue;
      if(std::isfinite(remaining)&&remaining>=0.0) {
       if(diveBaselineSeconds<=0.0||remaining>diveBaselineSeconds+0.05)
        diveBaselineSeconds=remaining;

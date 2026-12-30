@@ -17,7 +17,7 @@ namespace gt4sr::radar
 {
     struct D3D11RingRenderStyle
     {
-        Rgba8 discTint{ 255, 255, 255, 180 };
+        Rgba8 discTint{ 0, 0, 0, 180 };
         std::array<Rgba8, 3> meterColors{};
         Rgba8 separatorColor{};
     };
@@ -33,6 +33,8 @@ namespace gt4sr::radar
         bool enableWaveEffect = true;
         unsigned int subdivisionsAcrossBand = 32;
         unsigned int subdivisionsPerFullCircle = 256;
+        // Horizontal-only artwork/layout stretch; UVs remain in source space.
+        double horizontalScale = 1.0;
     };
 
     class D3D11RingRenderer

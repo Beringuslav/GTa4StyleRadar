@@ -65,10 +65,15 @@ namespace gt4sr::radar
                     return float4(texel.rgb * input.color.rgb,
                         texel.a * input.color.a);
                 }
-                // The artwork alpha may intentionally be translucent for the
-                // black disc. Normalize it as a silhouette mask for meter fills
-                // so the disc's opacity does not wash out the status colors.
-                const float maskAlpha = smoothstep(0.02f, 0.70f, texel.a);
+                // The authored white field is the meter stencil. Alpha keeps
+                // its transparent exterior; RGB white selects only the intended
+                // fill region. Normalize the disc's translucent alpha separately
+                // so it does not wash out the original HUD palette colors.
+                const float whiteLevel = dot(texel.rgb,
+                    float3(0.2126f, 0.7152f, 0.0722f));
+                const float whiteField = smoothstep(0.72f, 0.96f, whiteLevel);
+                const float silhouette = smoothstep(0.02f, 0.70f, texel.a);
+                const float maskAlpha = whiteField * silhouette;
                 return float4(input.color.rgb, input.color.a * maskAlpha);
             }
         )";
@@ -125,6 +130,9 @@ namespace gt4sr::radar
                 std::isfinite(settings.centerY) &&
                 std::isfinite(settings.pixelsPerUnit) &&
                 settings.pixelsPerUnit > 0.0 &&
+                std::isfinite(settings.horizontalScale) &&
+                settings.horizontalScale > 0.0 &&
+                settings.horizontalScale <= 2.0 &&
                 std::isfinite(settings.elapsedSeconds) &&
                 std::isfinite(settings.phaseOffset) &&
                 settings.subdivisionsAcrossBand > 0 &&
@@ -347,7 +355,7 @@ namespace gt4sr::radar
         }
 
         const double pixelX = settings.centerX +
-            point.x * settings.pixelsPerUnit;
+            point.x * settings.pixelsPerUnit * settings.horizontalScale;
         const double pixelY = settings.centerY +
             point.y * settings.pixelsPerUnit;
         const double normalizedX = pixelX / viewport.Width;
