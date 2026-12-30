@@ -209,6 +209,8 @@ The ScriptHookVDotNet HUD wrapper independently maps its radar-visibility proper
 
 The public native catalogue also documents `SET_MINIMAP_COMPONENT(int componentID, BOOL toggle, int hudColor)`. Its documented purpose is to toggle/colorize selected map components (examples include marked areas/structures); the published component-ID list is explicitly incomplete. This is not a general radar viewport positioning or clipping API.
 
+The original HUD native catalogue also contains `SET_HUD_COMPONENT_POSITION(int id, float x, float y)` and `GET_HUD_COMPONENT_POSITION(int id)`. These are general HUD-component APIs; their public declarations do not identify a minimap component ID. The documented HUD component list for the per-frame hide/show API enumerates wanted stars, weapon icon, cash, area/street names, reticle, subtitles, radio stations, weapon wheel, and related HUD components, but does not identify the minimap as one of them. No public source maps an ID accepted by SET_HUD_COMPONENT_POSITION to the complete gameplay radar. Do not guess an ID or assume this native moves map tiles, blips, GPS and meter clips together. GET_HUD_COMPONENT_POSITION could support a future read-only diagnostic, but it does not establish a safe setter target.
+
 Do not confuse the above original-game native with Cfx/FiveM's `SET_MINIMAP_COMPONENT_POSITION`. Cfx documents that function in the CFX client namespace and describes it as overriding named minimap component layout data from `frontend.xml`. Its existence in FiveM does not make it callable by a standalone GTA V Legacy ASI. No use of that CFX native is permitted in the standalone plugin without separate proof of an equivalent original-game API.
 
 References:
@@ -281,7 +283,7 @@ Evidence status: the callback signature and dispatch ordering are documented by 
 
 ### Current Script Hook V release and target-build status (30 December 2026)
 
-The official Script Hook V product page currently reports v3889.0 / 1158.13 and lists GTA V patch 1.0.3889.0. The user has clarified that they do not have GTA V build 1.0.3889.0. The last runtime log supplied in this project reports main executable version 1.0.3725.0 with Script Hook V 3889.0 / 1158.13. Treat that log as the last observed environment, not as confirmation of the user's current installation after any later updates. Confirm the actual installed build before the next in-game test; do not ask the user to obtain 1.0.3889.0.
+The official Script Hook V product page currently reports v3889.0 / 1158.13 and lists GTA V patch 1.0.3889.0. GTA V Legacy build 1.0.3889.0 is not available in the current validation environment. The last runtime log supplied in this project reports main executable version 1.0.3725.0 with Script Hook V 3889.0 / 1158.13. Treat that log as the last observed environment, not as confirmation of the user's current installation after any later updates. Confirm the actual installed build before the next in-game test; do not ask the user to obtain 1.0.3889.0.
 
 The official page's current support list does not establish compatibility of every older Legacy build with the current Script Hook V release. The project's runtime policy is version-agnostic capability detection rather than a hardcoded version-pair allowlist: it resolves the required exports and attempts registration when the module/API is present. This does not guarantee that every combination works. Any unsupported or missing capability must remain inactive and be reported without rejecting a build solely because its version string is unfamiliar.
 
