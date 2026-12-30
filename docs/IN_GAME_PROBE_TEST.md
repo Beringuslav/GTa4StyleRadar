@@ -1,6 +1,6 @@
 # In-game verification gate
 
-Status: **ready for a controlled visual test of the directional three-sector overlay**. This remains an experimental presentation prototype, not a feature-complete radar release. The latest checkpoint has a successful x64 build, all automated tests passing, and a packaged ASI. Actual appearance and live native behavior still require the user's in-game verification.
+Status: **not yet ready for the user's in-game test**. This remains an experimental presentation prototype, not a feature-complete radar release. The latest checkpoint has a successful x64 build, all automated tests passing, and a packaged ASI. Actual appearance and live native behavior still require the user's in-game verification.
 
 ## Previous diagnostic — historical, do not repeat
 
@@ -8,7 +8,7 @@ An earlier opt-in diagnostic requested the `minimap` Scaleform and called `HIDE_
 
 The recorded result established that Script Hook V loaded, ScriptMain was entered, and Scaleform accepted BEGIN requests. It did **not** establish that the handle controlled the active game-owned gameplay HUD movie, because no confirmed visual change was observed.
 
-**Do not ask the user to repeat the hide/show diagnostic. Do not re-enable or reintroduce those calls as a probe.** The runtime must not use `HIDE_HEALTH_ARMOUR`, `SHOW_HEALTH_ARMOUR`, or `SETUP_HEALTH_ARMOUR(3)` as a generic visibility test.
+**Do not ask the user to repeat the hide/show diagnostic. Do not re-enable or reintroduce those calls as a probe.** The runtime instead uses the separate direct child-clip controls present in the user's supplied original/modified MINIMAP.as: `SET_HEALTH_ARMOUR_BAR_VISIBLE(false)`, `HIDE_AIR_BAR()`, `SET_ABILITY_BAR_VISIBLE(false)`, `SET_ABILITY_BAR_GLOW(false)`, and `SET_ABILITY_BAR_GLOW_POINT(false, false)`. They are reapplied on each gameplay script tick so normal game updates cannot immediately restore the original meter clips. The code does not change `SETUP_HEALTH_ARMOUR`, replace the minimap movie, or disable map content.
 
 ## Current implementation checkpoint
 
@@ -21,7 +21,7 @@ The recorded result established that Script Hook V loaded, ScriptMain was entere
 - Underwater, `IS_PED_SWIMMING_UNDER_WATER` selects the oxygen state. `GET_PLAYER_UNDERWATER_TIME_REMAINING` supplies remaining seconds; the overlay normalizes those seconds against the value captured at the start of the current dive. This is a functional relative estimate, not a verified copy of the original Scaleform percentage or a guessed fixed capacity.
 - `EnableWaveEffect` optionally animates only the depletion boundary. It does not change the direction of depletion or disable the texture alpha mask. A full meter remains completely full.
 - The `radardisc.png` texture supplies the disc artwork and its alpha masks the fills and divider strokes. The renderer does not draw an additional ring perimeter.
-- The original game meters remain unchanged. No original Scaleform visibility method is called.
+- Original Scaleform value updates remain active, while the original health/armour, ability, oxygen and glow clips are targeted by the per-tick visibility override. In-game suppression is not yet confirmed.
 - The original `minimap.gfx` remains read-only. No pause-menu map asset is patched.
 - The Present callback and script-thread pause/freshness gate are in place, but the latest visual result still requires an in-game check.
 
@@ -39,7 +39,7 @@ Use GTA V Legacy Story Mode/offline only.
 8. With `EnableWaveEffect=1`, check that the optional wave animates the depletion edge without changing the direction of fill or crossing the sector boundaries. Repeat with `EnableWaveEffect=0`: the edge should become static, while the texture alpha mask and sector layout remain unchanged.
 9. Open the pause-menu map and verify that the overlay is absent there.
 
-The original rectangular Scaleform meters remaining visible are expected at this checkpoint. This test is **not** a validation of a real continuous special-ability percentage, exact original Scaleform oxygen percentage, original meter suppression, expanded-radar layout, whole-radar positioning, circular map/blip/GPS clipping, or the original Scaleform health flash/damage animations. Do not describe a successful visual test as completion of those features.
+The test must also confirm that the original rectangular health, armour, ability and oxygen bars are no longer visible, while the minimap, blips, GPS and pause-menu map remain unaffected. The test is **not** a validation of a real continuous special-ability percentage, exact original Scaleform oxygen percentage, expanded-radar layout, whole-radar positioning, circular map/blip/GPS clipping, or the original Scaleform health flash/damage animations. Do not describe a successful visual test as completion of those features.
 
 ## What to send back
 

@@ -135,27 +135,36 @@ int main()
 
     g_calls.clear();
     g_beginResult = 1;
-    Check(HideOriginalMinimapMeters(api, handle),
-        "original minimap meter visibility methods are queued");
-    Check(g_calls.size() == 7,
-        "meter suppression queues three methods and one boolean parameter");
-    Check(g_calls.size() >= 1 &&
-        std::strcmp(reinterpret_cast<const char*>(static_cast<std::uintptr_t>(
-            g_calls[0].arguments[1])), "HIDE_HEALTH_ARMOUR") == 0,
-        "health and armour clip is hidden through its original Scaleform method");
-    Check(g_calls.size() >= 3 &&
-        std::strcmp(reinterpret_cast<const char*>(static_cast<std::uintptr_t>(
-            g_calls[2].arguments[1])), "HIDE_AIR_BAR") == 0,
-        "oxygen clip is hidden before ability visibility is disabled");
-    Check(g_calls.size() >= 5 &&
-        std::strcmp(reinterpret_cast<const char*>(static_cast<std::uintptr_t>(
-            g_calls[4].arguments[1])), "SET_ABILITY_BAR_VISIBLE") == 0,
+    Check(ApplyOriginalMinimapMeterVisibilityOverride(api, handle),
+        "original minimap child-clip visibility overrides are queued");
+    Check(g_calls.size() == 15,
+        "meter suppression queues five original methods and four false booleans");
+    const auto methodNameAt = [](std::size_t index, const char* expected)
+    {
+        return index < g_calls.size() &&
+            g_calls[index].arguments.size() == 2 &&
+            std::strcmp(reinterpret_cast<const char*>(static_cast<std::uintptr_t>(
+                g_calls[index].arguments[1])), expected) == 0;
+    };
+    Check(methodNameAt(0, "SET_HEALTH_ARMOUR_BAR_VISIBLE"),
+        "health and armour use the direct visibility setter, not the old HIDE/SHOW probe");
+    Check(g_calls.size() >= 2 && g_calls[1].hash == addBoolHash &&
+        g_calls[1].arguments.size() == 1 && g_calls[1].arguments[0] == 0,
+        "health and armour visibility receives false");
+    Check(methodNameAt(3, "HIDE_AIR_BAR"),
+        "oxygen clip is hidden before ability rescaling is suppressed");
+    Check(methodNameAt(5, "SET_ABILITY_BAR_VISIBLE"),
         "ability clip is hidden after air rescaling");
-    Check(g_calls.size() >= 6 &&
-        g_calls[5].hash == addBoolHash &&
-        g_calls[5].arguments.size() == 1 &&
-        g_calls[5].arguments[0] == 0,
-        "ability visibility receives an explicit false boolean");
+    Check(methodNameAt(8, "SET_ABILITY_BAR_GLOW"),
+        "ability glow is hidden");
+    Check(methodNameAt(11, "SET_ABILITY_BAR_GLOW_POINT"),
+        "ability glow point is hidden");
+    Check(g_calls.size() >= 14 &&
+        g_calls[12].hash == addBoolHash && g_calls[12].arguments.size() == 1 &&
+        g_calls[12].arguments[0] == 0 &&
+        g_calls[13].hash == addBoolHash && g_calls[13].arguments.size() == 1 &&
+        g_calls[13].arguments[0] == 0,
+        "glow point receives two false boolean arguments");
 
     g_calls.clear();
     g_beginResult = 0;

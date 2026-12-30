@@ -67,8 +67,8 @@ void RunRadarStateSampler() {
  const radar::Rgba8 separator{0,0,0,255};
  double h=0.0,a=0.0,third=0.68,diveBaselineSeconds=0.0;
  radar::Rgba8 healthColor{},thirdColor{};
- ULONGLONG lastMeterSample=0,lastPaletteSample=0,lastVisibilityUpdate=0;
- bool logged=false,callbackInvocationLogged=false;
+ ULONGLONG lastMeterSample=0,lastPaletteSample=0;
+ bool logged=false,callbackInvocationLogged=false,visibilityLogged=false;
  while(g_running.load(std::memory_order_acquire)) {
   if(!callbackInvocationLogged&&WasRadarOverlayCallbackInvoked()) {
    AppendRuntimeLog(g_owner,"[GTa4StyleRadar] present_callback_invoked=1\r\n");
@@ -83,14 +83,13 @@ void RunRadarStateSampler() {
   }
   const bool gameplayContext=IsGameplayRadarContext();
   const bool visible=paletteReady&&gameplayContext;
-  if(gameplayContext&&now-lastVisibilityUpdate>=250) {
-   if(IsMinimapScaleformLoaded(now)) {
-    const bool queued=HideOriginalMinimapMeters(g_api,g_minimapScaleformHandle);
-    if(!logged&&queued) {
-     AppendRuntimeLog(g_owner,"[GTa4StyleRadar] original_minimap_meters=hide_methods_queued methods=HIDE_HEALTH_ARMOUR,HIDE_AIR_BAR,SET_ABILITY_BAR_VISIBLE(false) scope=gameplay_minimap_only pause_context=not_targeted\r\n");
-    }
+  if(gameplayContext&&IsMinimapScaleformLoaded(now)) {
+   const bool queued=ApplyOriginalMinimapMeterVisibilityOverride(
+    g_api,g_minimapScaleformHandle);
+   if(queued&&!visibilityLogged) {
+    AppendRuntimeLog(g_owner,"[GTa4StyleRadar] original_minimap_meters=visibility_override_queued methods=SET_HEALTH_ARMOUR_BAR_VISIBLE(false),HIDE_AIR_BAR,SET_ABILITY_BAR_VISIBLE(false),SET_ABILITY_BAR_GLOW(false),SET_ABILITY_BAR_GLOW_POINT(false,false) reapply=each_script_tick pause_context=not_targeted\r\n");
+    visibilityLogged=true;
    }
-   lastVisibilityUpdate=now;
   }
   if(visible&&now-lastMeterSample>=50) {
    const auto player=g_api.Invoke(kPlayerId,{});
