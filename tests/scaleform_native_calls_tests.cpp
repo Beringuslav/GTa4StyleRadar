@@ -1,0 +1,127 @@
+#include "gt4sr/scaleform_native_calls.hpp"
+
+#include <cstdint>
+#include <iostream>
+#include <string>
+#include <vector>
+
+namespace
+{
+    struct NativeCallRecord
+    {
+        std::uint64_t hash = 0;
+        std::vector<std::uint64_t> arguments;
+    };
+
+    int g_failures = 0;
+    std::uint64_t g_lastHash = 0;
+    std::uint64_t g_beginResult = 1;
+    std::vector<NativeCallRecord> g_calls;
+
+    void Check(bool condition, const char* message)
+    {
+        if (!condition)
+        {
+            std::cerr << "FAIL: " << message << '\n';
+            ++g_failures;
+        }
+    }
+
+    void MockNativeInit(UINT64 hash)
+    {
+        g_lastHash = hash;
+        g_calls.push_back({ hash, {} });
+    }
+
+    void MockNativePush64(UINT64 value)
+    {
+        if (!g_calls.empty())
+        {
+            g_calls.back().arguments.push_back(value);
+        }
+    }
+
+    PUINT64 MockNativeCall()
+    {
+        static std::uint64_t result[1];
+        result[0] = (g_lastHash == 0xF6E48914C7A8694EULL)
+            ? g_beginResult
+            : 0;
+        return result;
+    }
+
+    gt4sr::runtime::ScriptHookVApi MakeApi()
+    {
+        gt4sr::runtime::ScriptHookVApi api{};
+        api.nativeInit = &MockNativeInit;
+        api.nativePush64 = &MockNativePush64;
+        api.nativeCall = &MockNativeCall;
+        return api;
+    }
+}
+
+int main()
+{
+    using gt4sr::runtime::ScaleformNativeCalls;
+
+    auto api = MakeApi();
+    ScaleformNativeCalls calls(api);
+    constexpr int handle = 37;
+    constexpr std::uint64_t beginHash = 0xF6E48914C7A8694EULL;
+    constexpr std::uint64_t addBoolHash = 0xC58424BA936EB458ULL;
+    constexpr std::uint64_t endHash = 0xC6796A8FFA375E53ULL;
+
+    g_calls.clear();
+    g_beginResult = 1;
+    const char* hideMethod = "HIDE_HEALTH_ARMOUR";
+    Check(calls.CallNoArgs(handle, hideMethod),
+        "no-argument method is accepted when BEGIN succeeds");
+    Check(g_calls.size() == 2, "no-argument call emits begin and end");
+    Check(g_calls.size() >= 1 && g_calls[0].hash == beginHash,
+        "no-argument call begins the requested Scaleform method");
+    Check(g_calls.size() >= 1 && g_calls[0].arguments.size() == 2,
+        "begin call pushes handle and method name");
+    Check(g_calls.size() >= 1 && g_calls[0].arguments[0] == handle,
+        "begin call forwards the Scaleform handle");
+    Check(g_calls.size() >= 1 &&
+        g_calls[0].arguments[1] == static_cast<std::uint64_t>(
+            reinterpret_cast<std::uintptr_t>(hideMethod)),
+        "begin call forwards the method-name pointer");
+    Check(g_calls.size() >= 2 && g_calls[1].hash == endHash,
+        "no-argument call ends the Scaleform method");
+
+    g_calls.clear();
+    const char* abilityMethod = "SET_ABILITY_BAR_VISIBLE";
+    Check(calls.CallBool(handle, abilityMethod, false),
+        "boolean method is accepted when BEGIN succeeds");
+    Check(g_calls.size() == 3, "boolean call emits begin, parameter, and end");
+    Check(g_calls.size() >= 2 && g_calls[1].hash == addBoolHash,
+        "boolean call pushes the boolean parameter");
+    Check(g_calls.size() >= 2 && g_calls[1].arguments.size() == 1 &&
+        g_calls[1].arguments[0] == 0,
+        "false is encoded as a zero boolean argument");
+    Check(g_calls.size() >= 3 && g_calls[2].hash == endHash,
+        "boolean call ends the Scaleform method");
+
+    g_calls.clear();
+    g_beginResult = 0;
+    Check(!calls.CallBool(handle, abilityMethod, true),
+        "method call fails when BEGIN rejects the method");
+    Check(g_calls.size() == 1 && g_calls[0].hash == beginHash,
+        "failed BEGIN does not push parameters or call END");
+
+    g_calls.clear();
+    Check(!calls.CallNoArgs(0, hideMethod), "zero movie handle is rejected");
+    Check(g_calls.empty(), "invalid handle does not invoke a native");
+    Check(!calls.CallNoArgs(handle, nullptr), "null method name is rejected");
+    Check(g_calls.empty(), "null method name does not invoke a native");
+
+    if (g_failures != 0)
+    {
+        std::cerr << g_failures << " Scaleform native-call test(s) failed.\n";
+        return 1;
+    }
+
+    std::cout << "All Scaleform native-call tests passed.\n";
+    return 0;
+}

@@ -22,7 +22,7 @@ The small HUD radar—and its expanded gameplay-HUD state where applicable—mus
 
 ## Scaleform runtime-only constraints
 
-The original `minimap.gfx` is read-only and must remain byte-for-byte untouched by this project. Public ActionScript extracts may be inspected to learn movie structure, but they are not assets to patch or package.
+The original `minimap.gfx` is read-only and must remain byte-for-byte untouched by this project. Public ActionScript extracts may be inspected to learn movie structure, but they are not assets to patch or package. The user-approved manual texture preparation may replace only the `radarmasksm` and `radarmasklg` entries in `graphics.ytd`; no runtime archive modification or whole-archive distribution is allowed.
 
 The ASI must not disable the entire minimap movie: that could remove satnav, air meter, aircraft indicators, labels, or other original behavior. It must identify and hide only the specific original status visuals that the new ring replaces, while preserving the game's original update path and all unrelated clips. Candidate methods include verified runtime Scaleform clip visibility controls or a narrowly scoped HUD draw suppression hook; neither is approved until its availability, lifetime, and exact effect are proven for the target Legacy build.
 
@@ -79,6 +79,7 @@ See [SCALEFORM_CLASS_RESEARCH.md](SCALEFORM_CLASS_RESEARCH.md).
 - **RadarMaskPolicy** — pure policy that distinguishes gameplay contexts from unknown/pause/custom/hidden contexts and gates hypothetical circular clipping separately for map, blip, and GPS content; status and unrelated content are never clipped.
 - **RuntimeDiagnostics** — worker that writes the PE fingerprint, game/Script Hook V versions, approval gate, and optional ring-asset availability to `GTa4StyleRadar.log`; it does not scan third-party signatures or install renderer hooks.
 - **ScriptHookVApi / ScaleformRuntimeProbe** — fail-closed dynamic export resolver and a script thread gated to the confirmed `1.0.3889.0` / `1.0.1158.13` pair. It requests the original `minimap` Scaleform and checks load state only; no movie methods are called and the active movie identity is not yet proven.
+- **ScaleformNativeCalls** — tested wrapper for original Scaleform no-argument and boolean methods. It is not called by the runtime probe until the returned handle is verified as the active gameplay HUD movie.
 - **Scaleform inspector** — read-only Python tool that reports method signatures and key layout features in ActionScript exported from a target `minimap.gfx`. Covered by Python unit tests.
 
 RingGeometry, CircularClipGeometry and RadarMaskPolicy remain pure helpers not connected to the game's renderer. The Scaleform probe only requests and checks the original movie on the approved version pair; no radar clipping, HUD suppression, meter method calls, or ring rendering is active.

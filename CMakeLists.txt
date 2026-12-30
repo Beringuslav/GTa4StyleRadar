@@ -21,6 +21,7 @@ add_library(GTa4StyleRadar SHARED
     src/scripthookv_runtime_probe.cpp
     src/scripthookv_api.cpp
     src/scaleform_runtime_probe.cpp
+    src/scaleform_native_calls.cpp
     src/radar_asset_paths.cpp
     src/meter_pixel_sampler.cpp
     src/d3d11_pixel_readback.cpp
@@ -89,6 +90,15 @@ if(BUILD_TESTING)
     target_link_libraries(GTa4StyleRadarRuntimeDiagnosticsTests PRIVATE Version)
     target_compile_features(GTa4StyleRadarRuntimeDiagnosticsTests PRIVATE cxx_std_17)
     add_test(NAME GTa4StyleRadar.RuntimeDiagnostics COMMAND GTa4StyleRadarRuntimeDiagnosticsTests)
+
+    add_executable(GTa4StyleRadarScaleformNativeCallsTests
+        tests/scaleform_native_calls_tests.cpp
+        src/scaleform_native_calls.cpp
+        src/scripthookv_api.cpp
+    )
+    target_include_directories(GTa4StyleRadarScaleformNativeCallsTests PRIVATE include)
+    target_compile_features(GTa4StyleRadarScaleformNativeCallsTests PRIVATE cxx_std_17)
+    add_test(NAME GTa4StyleRadar.ScaleformNativeCalls COMMAND GTa4StyleRadarScaleformNativeCallsTests)
 
     add_executable(GTa4StyleRadarScriptHookVApiTests
         tests/scripthookv_api_tests.cpp

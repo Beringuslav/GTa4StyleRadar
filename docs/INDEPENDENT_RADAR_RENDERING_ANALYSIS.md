@@ -14,7 +14,8 @@ In scope:
 
 Out of scope:
 - pause-menu map and all pause-map rendering/layout;
-- editing or replacing `minimap.gfx`, `graphics.ytd`, `radarmasksm`, or `radarmasklg`;
+- editing or replacing `minimap.gfx`;
+- changing any `graphics.ytd` entries other than the two user-approved manual mask replacements (`radarmasksm` and `radarmasklg`);
 - replacing the original map with a static or separately reconstructed map;
 - enumerating known blips and repositioning them from script;
 - importing another mod's code, signatures, offsets, symbols, or undocumented implementation details without permission and a suitable license.

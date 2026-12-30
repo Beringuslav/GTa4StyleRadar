@@ -328,7 +328,7 @@ A public FiveM guide describes requesting `"minimap"` and calling methods on the
 
 The Cfx-only `CALL_MINIMAP_SCALEFORM_FUNCTION` is not an alternative: Cfx defines it as a call into a minimap overlay's timeline. It is not established as an original standalone native and must not be used.
 
-No runtime method call is implemented yet. Standalone verification must establish active movie identity, method acceptance, preservation of live updates, all three meter states, satnav, air behavior, aircraft indicators, restart behavior, pause-map isolation and absence of flicker before any visibility method is enabled.
+A tested `ScaleformNativeCalls` helper now encapsulates original no-argument and boolean movie-method calls. It is not invoked by the runtime probe. Standalone verification must establish active movie identity, method acceptance, preservation of live updates, all three meter states, satnav, air behavior, aircraft indicators, restart behavior, pause-map isolation and absence of flicker before any visibility method is enabled.
 
 References:
 - https://lsmp.gg/docs/natives/graphics/request-scaleform-movie
@@ -338,20 +338,26 @@ References:
 - https://fam-tools.com/guides/fivem-minimap-scaleform-health-armour (comparative FiveM evidence only)
 - https://github.com/citizenfx/fivem/blob/master/ext/native-decls/CallMinimapScaleformFunction.md
 
-### Passive Script Hook V module diagnostics (30 December 2026)
+### Script Hook V script-thread and original minimap Scaleform request probe (30 December 2026)
 
-The runtime diagnostics worker now performs a read-only, point-in-time check for an already loaded module named `ScriptHookV.dll` using the Windows module loader API. If present, it reads the module file-version resource and records the four-part file version in the diagnostic log. If absent, the log says `not_loaded_at_probe`; this does not prove that Script Hook V is unavailable, because the module could be loaded later or under a different setup.
+The runtime now resolves the Script Hook V API exports `scriptWait`, `scriptRegister`, `scriptUnregister`, `nativeInit`, `nativePush64`, and `nativeCall` dynamically from an already loaded `ScriptHookV.dll`. If the module or any required export is missing, no script thread is registered. The registration/unregistration lifecycle follows the Script Hook V SDK sample pattern; no third-party mod implementation code is used.
 
-This probe does **not**:
-- load Script Hook V or wait for it to appear;
-- resolve or call any Script Hook V exports;
-- register a script callback or create a script thread;
-- validate the module version against the game executable;
-- approve native calls, texture APIs, or a Present callback;
-- enable any gameplay hook or radar rendering.
+The official SDK archive link remains inaccessible in this research environment. The function signatures were checked against public reproductions of the Script Hook V SDK header and sample, while the official product page confirms Script Hook V's ASI/native role. This is a provisional API-contract implementation: dynamic resolution fails closed if the installed DLL does not expose the expected names. It must still be checked against the exact runtime installed with the target game.
 
-The implementation uses only documented Windows module and file-version APIs. It is an initial diagnostic step while the current official SDK archive remains inaccessible; it must not be mistaken for a Script Hook V adapter. The next integration step remains blocked until the official SDK/runtime contract can be verified.
+The registered script thread waits for the exact version pair **GTA V Legacy 1.0.3889.0 + Script Hook V 1.0.1158.13**. This is the user's confirmed working ASI environment. Other game/runtime pairs remain inert. On the approved pair only, the thread calls `REQUEST_SCALEFORM_MOVIE("minimap")`, then polls `HAS_SCALEFORM_MOVIE_LOADED` for up to 600 frames.
 
-Reference for the runtime DLL name and Script Hook V's ASI-plugin role: https://www.dev-c.com/gtav/scripthookv/
+This is a non-visual first probe only:
+- It does not call `BEGIN_SCALEFORM_MOVIE_METHOD` or any health/armor/ability/air method.
+- It does not call `DRAW_SCALEFORM_MOVIE`, alter clip visibility, or change any HUD state.
+- It logs the returned handle and load result, but marks `active_movie_identity=unverified`; a loaded handle is not proof that it is the same instance the game currently draws.
+- It does not read player values, install renderer hooks, or enable radar clipping.
 
-Evidence status: implemented read-only diagnostic; no Script Hook V API integration.
+The next runtime verification must establish that the requested handle controls the active gameplay HUD movie, that the target movie accepts the exact meter visibility methods, and that original value updates, satnav, air behavior, aircraft indicators, movie restarts and pause-map isolation remain intact. No meter method may be enabled before that controlled verification.
+
+References:
+- Official Script Hook V page: https://www.dev-c.com/gtav/scripthookv/
+- Public reproduction of the SDK API declarations: https://github.com/Give-Two/ScriptHookV/blob/master/SDK/inc/main.h
+- Public reproduction of the SDK's registration lifecycle sample: https://github.com/Give-Two/ScriptHookV/blob/master/SDK/samples/NativeTrainer/main.cpp
+- Original Scaleform natives: https://lsmp.gg/docs/natives/graphics/request-scaleform-movie and https://lsmp.gg/docs/natives/graphics/begin-scaleform-movie-method
+
+Evidence status: script-thread registration and non-visual movie request implemented behind a strict version gate; installed-runtime export names and active movie identity still require in-game verification.
