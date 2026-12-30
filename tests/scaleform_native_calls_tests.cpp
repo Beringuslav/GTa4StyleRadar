@@ -170,6 +170,25 @@ int main()
         "land suppression also leaves ability and air clips untouched");
 
     g_calls.clear();
+    g_beginResult = 1;
+    Check(ApplyOriginalMinimapUnderwaterVisibilityOverride(api, handle),
+        "underwater visibility hides air and then any ability clip restored by air rescaling");
+    Check(g_calls.size() == 5,
+        "underwater visibility submits HIDE_AIR_BAR then SET_ABILITY_BAR_VISIBLE(false)");
+    Check(methodNameAt(0, "HIDE_AIR_BAR") &&
+          methodNameAt(2, "SET_ABILITY_BAR_VISIBLE"),
+        "underwater visibility method order preserves original air rescaling before ability hide");
+    Check(g_calls.size() >= 4 && g_calls[3].hash == addBoolHash &&
+          g_calls[3].arguments.size() == 1 && g_calls[3].arguments[0] == 0,
+        "underwater ability visibility is explicitly set false after air hide");
+
+    g_calls.clear();
+    Check(ApplyOriginalMinimapAirBarHide(api, handle),
+        "surfacing transition hides the air clip once and restores the original ability handoff");
+    Check(g_calls.size() == 2 && methodNameAt(0, "HIDE_AIR_BAR"),
+        "surfacing transition submits only the original HIDE_AIR_BAR method");
+
+    g_calls.clear();
     g_beginResult = 0;
     Check(!calls.CallBool(handle, abilityMethod, true),
         "method call fails when BEGIN rejects the method");

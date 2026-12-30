@@ -41,9 +41,19 @@ namespace gt4sr::runtime
         static ScaleformParameter Float(float value) noexcept;
     };
 
-    // Hide only the original health/armour artwork. Ability and air clips stay
-    // alive so their game-fed Scaleform values can be sampled without mutation.
+    // Hide health/armour every gameplay frame. On land, preserve the ability
+    // clip because its rendered fill is the current read-only value source.
     bool ApplyOriginalMinimapHealthArmorVisibilityOverride(
+        const ScriptHookVApi& api, int scaleformHandle) noexcept;
+
+    // Underwater, HIDE_AIR_BAR performs Rockstar's rescale/handoff logic; then
+    // hide the ability clip it may have restored. Reapply while submerged.
+    bool ApplyOriginalMinimapUnderwaterVisibilityOverride(
+        const ScriptHookVApi& api, int scaleformHandle) noexcept;
+
+    // Call once after surfacing (or after a minimap movie reload) to hide air
+    // and let the original ability clip return for read-only sampling.
+    bool ApplyOriginalMinimapAirBarHide(
         const ScriptHookVApi& api, int scaleformHandle) noexcept;
 
     class ScaleformNativeCalls

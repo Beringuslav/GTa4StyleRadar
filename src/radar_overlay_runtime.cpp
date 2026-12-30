@@ -8,7 +8,6 @@
 #include <dxgi.h>
 #include <wrl/client.h>
 #include <algorithm>
-#include <array>
 #include <atomic>
 #include <cmath>
 #include <mutex>
@@ -247,16 +246,21 @@ void OnPresent(void* opaque) noexcept{
  const bool airContext=underwaterMeterActive.load(std::memory_order_acquire);
  const radar::Rgba8 baseThirdColor=Unpack(abilityColor.load(std::memory_order_relaxed));
  const radar::Rgba8 airWarning=Unpack(airWarningColor.load(std::memory_order_relaxed));
- const std::array<radar::MeterColorCandidate,2> thirdCandidates{{
-  {baseThirdColor},{airWarning}}};
- const std::size_t thirdCandidateCount=airContext?2:1;
- double sampledThird=0.0;
- const bool hasThirdSample=UpdateThirdMeterSample(
-  device.Get(),context.Get(),back.Get(),vp.TopLeftX+cx,vp.TopLeftY+cy,
-  mapRadius,thirdCandidates.data(),thirdCandidateCount,sampledThird);
- const double tv=hasThirdSample?sampledThird:
+ const double publishedThird=
   double(thirdSegmentRatio.load(std::memory_order_relaxed))/10000.0;
- const radar::Rgba8 renderedThirdColor=airContext&&hasThirdSample
+ double sampledAbility=0.0;
+ bool hasAbilitySample=false;
+ if(airContext) {
+  if(thirdMeterReadback.cropSize!=0)ResetThirdMeterReadback();
+ } else {
+  const radar::MeterColorCandidate abilityCandidate{baseThirdColor};
+  hasAbilitySample=UpdateThirdMeterSample(
+   device.Get(),context.Get(),back.Get(),vp.TopLeftX+cx,vp.TopLeftY+cy,
+   mapRadius,&abilityCandidate,1,sampledAbility);
+ }
+ const double tv=airContext?publishedThird:
+  (hasAbilitySample?sampledAbility:publishedThird);
+ const radar::Rgba8 renderedThirdColor=airContext
   ?radar::SelectAirMeterColor(tv,baseThirdColor,airWarning)
   :baseThirdColor;
  radar::RingRenderPlan plan{};

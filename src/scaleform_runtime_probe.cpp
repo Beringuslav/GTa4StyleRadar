@@ -22,6 +22,7 @@ constexpr std::uint64_t kArmor=0x9483AF821605B1D8ULL;
 constexpr std::uint64_t kMaxArmor=0x92659B4CE1863CB3ULL;
 constexpr std::uint64_t kHudColor=0x7C9C91AB74A0360FULL;
 constexpr std::uint64_t kIsPedSwimmingUnderWater=0xC024869A53992F34ULL;
+constexpr std::uint64_t kGetPlayerUnderwaterTimeRemaining=0xA1FCF8E6AF40B731ULL;
 constexpr std::uint64_t kRequestScaleformMovie=0x11FE353CF9733E6FULL;
 constexpr std::uint64_t kHasScaleformMovieLoaded=0xDF6E5987D2B4D140ULL;
 constexpr unsigned kMaximumEnableWaitFrames=600;
@@ -73,6 +74,11 @@ void RunRadarStateSampler() {
  ULONGLONG lastMeterSample=0,lastPaletteSample=0;
  bool logged=false,callbackInvocationLogged=false,visibilityLogged=false;
  bool underwaterContext=false;
+ double diveStartRemainingSeconds=0.0;
+ std::uint64_t divePed=0;
+ bool underwaterContextPrevious=false;
+ int visibilityMovieHandle=0;
+ bool visibilityContextKnown=false,lastAppliedUnderwater=false;
  while(g_running.load(std::memory_order_acquire)) {
   if(!callbackInvocationLogged&&WasRadarOverlayCallbackInvoked()) {
    AppendRuntimeLog(g_owner,"[GTa4StyleRadar] present_callback_invoked=1\r\n");
@@ -104,26 +110,63 @@ void RunRadarStateSampler() {
     }
 
     underwaterContext=g_api.Invoke(kIsPedSwimmingUnderWater,{ped})!=0;
-    // The target MINIMAP.as receives the game's normalized ability/air values
-    // through SET_ABILITY_BAR and SET_AIR_BAR. Do not replace those values with
-    // a fixed preview or a seconds-based dive estimate. Until the original
-    // rendered meter is sampled, keep this third-sector input explicitly empty.
-    third=0.0;
+    if(underwaterContext) {
+     const double remaining=double(g_api.InvokeFloat(
+      kGetPlayerUnderwaterTimeRemaining,{player}));
+     if(!underwaterContextPrevious||divePed!=ped||
+        !std::isfinite(diveStartRemainingSeconds)||diveStartRemainingSeconds<=0.0) {
+      diveStartRemainingSeconds=remaining;
+      divePed=ped;
+     }
+     third=radar::NormalizeRemainingMeterToBaseline(
+      remaining,diveStartRemainingSeconds);
+    } else {
+     diveStartRemainingSeconds=0.0;
+     divePed=ped;
+     third=0.0;
+    }
+    underwaterContextPrevious=underwaterContext;
     thirdColor=underwaterContext?lightBlue:yellow;
-    lastMeterSample=now;
+   } else {
+    underwaterContext=false;
+    underwaterContextPrevious=false;
+    diveStartRemainingSeconds=0.0;
+    divePed=0;
+    third=0.0;
    }
+   lastMeterSample=now;
   }
-  // Reassert the movie's own selective visibility controls every gameplay
-  // frame. The original controller can restore these clips during its normal
-  // update path, so a 750 ms timer leaves visible windows between requests.
+  // Reassert the original selective visibility controls during gameplay.
+  // Underwater, hide air first (it runs Rockstar's rescale/handoff logic), then
+  // hide ability if that handoff restored it. On surfacing, hide air once and
+  // let the original ability clip return for read-only sampling.
   if(gameplayContext&&IsMinimapScaleformLoaded(now)) {
-   // Hide only the original health/armour artwork. Keep the original ability
-   // and air clips alive: their Scaleform update methods carry the real values
-   // that the ring still needs to acquire through a read-only frame sample.
-   const bool queued=ApplyOriginalMinimapHealthArmorVisibilityOverride(
+   if(visibilityMovieHandle!=g_minimapScaleformHandle) {
+    visibilityMovieHandle=g_minimapScaleformHandle;
+    visibilityContextKnown=false;
+    lastAppliedUnderwater=false;
+   }
+   bool thirdVisibilityQueued=false;
+   if(!visibilityContextKnown) {
+    thirdVisibilityQueued=underwaterContext
+     ?ApplyOriginalMinimapUnderwaterVisibilityOverride(g_api,g_minimapScaleformHandle)
+     :ApplyOriginalMinimapAirBarHide(g_api,g_minimapScaleformHandle);
+    if(thirdVisibilityQueued) {
+     lastAppliedUnderwater=underwaterContext;
+     visibilityContextKnown=true;
+    }
+   } else if(underwaterContext) {
+    thirdVisibilityQueued=ApplyOriginalMinimapUnderwaterVisibilityOverride(
+     g_api,g_minimapScaleformHandle);
+    if(thirdVisibilityQueued)lastAppliedUnderwater=true;
+   } else if(lastAppliedUnderwater) {
+    thirdVisibilityQueued=ApplyOriginalMinimapAirBarHide(g_api,g_minimapScaleformHandle);
+    if(thirdVisibilityQueued)lastAppliedUnderwater=false;
+   }
+   const bool healthArmorQueued=ApplyOriginalMinimapHealthArmorVisibilityOverride(
     g_api,g_minimapScaleformHandle);
-   if(queued&&!visibilityLogged) {
-    AppendRuntimeLog(g_owner,"[GTa4StyleRadar] original_minimap_meters=health_armour_visibility_override_queued methods=SET_HEALTH_ARMOUR_BAR_VISIBLE(false) ability_air_value_clips=preserved_for_read_only_sampling reapply=each_gameplay_frame active_movie_visual_effect=unverified\\r\\n");
+   if((thirdVisibilityQueued||healthArmorQueued)&&!visibilityLogged) {
+    AppendRuntimeLog(g_owner,"[GTa4StyleRadar] original_minimap_meters=selective_visibility methods=SET_HEALTH_ARMOUR_BAR_VISIBLE(false),HIDE_AIR_BAR,SET_ABILITY_BAR_VISIBLE(false)_underwater ability_clip=preserved_on_land_for_read_only_sampling air_clip=hidden_underwater_and_after_surface_transition reapply=health_each_gameplay_frame_underwater_each_gameplay_frame active_movie_visual_effect=unverified\\r\\n");
     visibilityLogged=true;
    }
   }

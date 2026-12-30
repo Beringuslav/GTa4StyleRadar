@@ -2,6 +2,7 @@
 
 #include "gt4sr/meter_pixel_sampler.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 namespace gt4sr::radar
@@ -28,5 +29,20 @@ namespace gt4sr::radar
         return std::isfinite(normalizedAir) && normalizedAir < 0.33
             ? lowAirColor
             : normalColor;
+    }
+
+    // Normalize remaining breath against the value observed when this dive
+    // began. This adapts to the player's current breath capacity without a
+    // hard-coded maximum duration.
+    inline double NormalizeRemainingMeterToBaseline(
+        double remaining,
+        double diveStartBaseline) noexcept
+    {
+        if (!std::isfinite(remaining) || !std::isfinite(diveStartBaseline) ||
+            remaining <= 0.0 || diveStartBaseline <= 0.0)
+        {
+            return 0.0;
+        }
+        return std::clamp(remaining / diveStartBaseline, 0.0, 1.0);
     }
 }

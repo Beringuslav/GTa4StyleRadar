@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <iostream>
+#include <limits>
 
 namespace
 {
@@ -26,6 +27,7 @@ int main()
 {
     using gt4sr::radar::Rgba8;
     using gt4sr::radar::SelectHealthMeterColor;
+    using gt4sr::radar::NormalizeRemainingMeterToBaseline;
 
     constexpr Rgba8 green{ 80, 220, 100, 255 };
     constexpr Rgba8 red{ 230, 35, 25, 255 };
@@ -55,6 +57,19 @@ int main()
         Check(Equal(SelectAirMeterColor(
             std::numeric_limits<double>::quiet_NaN(), lightBlue, airWarningRed),
             lightBlue),
-            "non-finite air fails safe to the normal colour")
+            "non-finite air fails safe to the normal colour") &&
+        Check(NormalizeRemainingMeterToBaseline(40.0, 40.0) == 1.0,
+            "dive-start remaining breath begins at a full normalized meter") &&
+        Check(std::abs(NormalizeRemainingMeterToBaseline(20.0, 40.0) - 0.5) < 1e-9,
+            "remaining breath is normalized against the observed dive-start baseline") &&
+        Check(NormalizeRemainingMeterToBaseline(0.0, 40.0) == 0.0,
+            "depleted breath produces an empty meter") &&
+        Check(NormalizeRemainingMeterToBaseline(50.0, 40.0) == 1.0,
+            "breath values above the baseline clamp to a full meter") &&
+        Check(NormalizeRemainingMeterToBaseline(10.0, 0.0) == 0.0,
+            "a missing dive-start baseline fails closed to an empty meter") &&
+        Check(NormalizeRemainingMeterToBaseline(
+            std::numeric_limits<double>::quiet_NaN(), 40.0) == 0.0,
+            "non-finite remaining breath fails closed")
         ? 0 : 1;
 }

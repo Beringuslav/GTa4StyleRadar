@@ -132,12 +132,26 @@ namespace gt4sr::runtime
     bool ApplyOriginalMinimapHealthArmorVisibilityOverride(
         const ScriptHookVApi& api, int scaleformHandle) noexcept
     {
-        // Do not call HIDE_AIR_BAR or SET_ABILITY_BAR_VISIBLE here. Those
-        // clips carry the game's real contextual third-meter value and must
-        // remain rendered until the read-only sampler has consumed it.
         ScaleformNativeCalls calls(api);
         return calls.CallBool(
             scaleformHandle, "SET_HEALTH_ARMOUR_BAR_VISIBLE", false);
+    }
+
+    bool ApplyOriginalMinimapUnderwaterVisibilityOverride(
+        const ScriptHookVApi& api, int scaleformHandle) noexcept
+    {
+        ScaleformNativeCalls calls(api);
+        const bool airHidden = calls.CallNoArgs(scaleformHandle, "HIDE_AIR_BAR");
+        const bool abilityHidden = calls.CallBool(
+            scaleformHandle, "SET_ABILITY_BAR_VISIBLE", false);
+        return airHidden && abilityHidden;
+    }
+
+    bool ApplyOriginalMinimapAirBarHide(
+        const ScriptHookVApi& api, int scaleformHandle) noexcept
+    {
+        ScaleformNativeCalls calls(api);
+        return calls.CallNoArgs(scaleformHandle, "HIDE_AIR_BAR");
     }
 
 }
