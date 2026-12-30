@@ -2,17 +2,22 @@
 
 ## Startup behavior
 
-On process attach, the ASI starts a one-shot worker and immediately returns from DllMain. The worker runs after the loader lock is released. It performs read-only diagnostics only:
+On process attach, the ASI starts a one-shot worker and immediately returns from DllMain. The worker runs after the loader lock is released. It waits up to 30 seconds for an already-loaded `ScriptHookV.dll`, then resolves the Script Hook V x64 SDK entry points by their MSVC-decorated export names and attempts to register a script thread. The script thread performs no native calls until the main executable and Script Hook V file versions match one of the explicitly approved combinations:
 
-- reads the loaded main executable's PE fingerprint;
-- checks the optional ASI-relative `radardisc/radardisc.png` path;
-- appends the results to `GTa4StyleRadar.log` beside the ASI.
+- GTA V Legacy `1.0.3725.0` + Script Hook V `1.0.1158.13`;
+- GTA V Legacy `1.0.3889.0` + Script Hook V `1.0.1158.13`.
 
-No game memory is patched. No Scaleform objects are changed. No hooks are installed. No game-specific byte signatures are scanned. Failure to create the worker, read the PE headers, resolve the optional asset, or write the log must not terminate the game.
+On an approved pair, it requests the original `minimap` Scaleform movie and checks whether the returned handle reports as loaded. This does not yet prove that the handle is the active game-owned HUD movie. That identity requires the opt-in visual visibility test in a real game session.
+
+The worker also reads the loaded main executable PE fingerprint, checks the optional ASI-relative `radardisc/radardisc.png` path, and appends the results to `GTa4StyleRadar.log` beside the ASI.
+
+No game memory is patched and no gameplay hooks are installed. By default, no Scaleform meter methods are called and the HUD is unchanged. If explicitly enabled in `GTa4StyleRadar.ini`, the one-time visibility diagnostic calls the original health/armor hide and restore methods only while the gameplay radar is active; it does not write meter values or render a replacement ring.
+
+Failure to create the worker, read the PE headers, resolve the optional asset, resolve Script Hook V exports, or write the log must not terminate the game. Unknown game/Script Hook V pairs remain inert.
 
 ## Evidence policy
 
-No external mod's byte patterns, symbols, offsets, or implementation details are included in runtime diagnostics. Any future game-specific signature must be independently derived and validated against the exact target executable, with permission and provenance established for every source used.
+No external mod byte patterns, symbols, offsets, or implementation details are included in runtime diagnostics. Any future game-specific signature must be independently derived and validated against the exact target executable, with permission and provenance established for every source used.
 
 A signature is not approved merely because it matches: its function purpose, call sites, ABI, thread constraints, lifetime, and gameplay-HUD-only effect must all be established first.
 
@@ -22,4 +27,4 @@ The PE machine, timestamp, and image size are diagnostic identity fields only. T
 
 ## Current status
 
-Diagnostics remain read-only. Circular clipping, map/blip/GPS integration, original Scaleform element suppression, live meter acquisition, and ring rendering are not installed.
+The Script Hook V API resolver and Scaleform load probe are implemented, but the active identity of the returned `minimap` handle remains unverified until the opt-in visibility diagnostic is observed in the target game. Circular clipping, map/blip/GPS integration, original Scaleform element suppression as a production feature, live meter acquisition, and ring rendering are not installed.

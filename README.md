@@ -79,7 +79,7 @@ The PNG is a separate visual ring overlay with a transparent background. It does
 
 ### Optional original Scaleform visibility diagnostic
 
-`GTa4StyleRadar.ini.example` contains the optional setting. Copy it beside the ASI as `GTa4StyleRadar.ini` and keep `EnableVisibilityTest=0` for normal operation. When explicitly set to `1`, and only on the approved GTA V Legacy `1.0.3889.0` + Script Hook V `1.0.1158.13` pair, the ASI waits for a visible gameplay radar, calls the original `HIDE_HEALTH_ARMOUR` method for up to 60 frames, and then calls `SHOW_HEALTH_ARMOUR` to restore it. It skips the test while the pause menu is active or the radar is hidden/not rendering. This one-time test changes visibility briefly but does not write meter values or draw a replacement ring. Set the option back to `0` after the test.
+`GTa4StyleRadar.ini.example` contains the optional setting. Copy it beside the ASI as `GTa4StyleRadar.ini` and keep `EnableVisibilityTest=0` for normal operation. When explicitly set to `1`, and only on either user-confirmed GTA V Legacy `1.0.3725.0` or `1.0.3889.0` paired with Script Hook V `1.0.1158.13`, the ASI waits for a visible gameplay radar, calls the original `HIDE_HEALTH_ARMOUR` method for up to 60 frames, and then calls `SHOW_HEALTH_ARMOUR` to restore it. It skips the test while the pause menu is active or the radar is hidden/not rendering. This one-time test changes visibility briefly but does not write meter values or draw a replacement ring. Set the option back to `0` after the test.
 ## Build
 
 The native ASI is built with CMake and Visual Studio (MSVC), targeting Windows x64. See docs/SDK_RESEARCH.md, docs/RADAR_RENDERING_MODEL.md and docs/ARCHITECTURE.md.

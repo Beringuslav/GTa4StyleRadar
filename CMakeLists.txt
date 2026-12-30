@@ -101,11 +101,21 @@ if(BUILD_TESTING)
     target_compile_features(GTa4StyleRadarScaleformNativeCallsTests PRIVATE cxx_std_17)
     add_test(NAME GTa4StyleRadar.ScaleformNativeCalls COMMAND GTa4StyleRadarScaleformNativeCallsTests)
 
+    add_library(GTa4StyleRadarScriptHookVApiFixture SHARED
+        tests/scripthookv_api_fixture.cpp
+        tests/scripthookv_api_fixture.def
+    )
+    target_compile_features(GTa4StyleRadarScriptHookVApiFixture PRIVATE cxx_std_17)
+    set_target_properties(GTa4StyleRadarScriptHookVApiFixture PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/$<CONFIG>"
+    )
+
     add_executable(GTa4StyleRadarScriptHookVApiTests
         tests/scripthookv_api_tests.cpp
         src/scripthookv_api.cpp
     )
     target_include_directories(GTa4StyleRadarScriptHookVApiTests PRIVATE include)
+    add_dependencies(GTa4StyleRadarScriptHookVApiTests GTa4StyleRadarScriptHookVApiFixture)
     target_compile_features(GTa4StyleRadarScriptHookVApiTests PRIVATE cxx_std_17)
     add_test(NAME GTa4StyleRadar.ScriptHookVApi COMMAND GTa4StyleRadarScriptHookVApiTests)
 

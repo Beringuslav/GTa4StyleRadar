@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <iostream>
+#include <string>
 #include <vector>
 
 namespace
@@ -38,12 +39,57 @@ namespace
         result[0] = g_resultValue;
         return result;
     }
+
+    void MockRegisteredScript() {}
+
+    bool BuildFixturePath(std::wstring& path)
+    {
+        std::vector<wchar_t> buffer(32768);
+        const DWORD length = GetModuleFileNameW(
+            nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
+        if (length == 0 || length >= buffer.size())
+        {
+            return false;
+        }
+
+        path.assign(buffer.data(), length);
+        const std::size_t separator = path.find_last_of(L"\\/");
+        if (separator == std::wstring::npos)
+        {
+            path.clear();
+            return false;
+        }
+
+        path.resize(separator + 1);
+        path += L"GTa4StyleRadarScriptHookVApiFixture.dll";
+        return true;
+    }
 }
 
 int main()
 {
     using gt4sr::runtime::ScriptHookVApi;
 
+    // Resolve against a test DLL exporting the official decorated x64 SDK names.
+    std::wstring fixturePath;
+    Check(BuildFixturePath(fixturePath), "Script Hook V export fixture path is resolved");
+    if (!fixturePath.empty())
+    {
+        HMODULE fixture = LoadLibraryW(fixturePath.c_str());
+        Check(fixture != nullptr, "Script Hook V export fixture DLL is loaded");
+        if (fixture != nullptr)
+        {
+            ScriptHookVApi resolved{};
+            Check(resolved.Resolve(fixture), "all official decorated Script Hook V exports resolve");
+            Check(resolved.ResolvedExportMask() == 0x3Fu, "decorated export lookup resolves all six required functions");
+            Check(resolved.Invoke(0x1234ULL, {}) == 0xC0FFEEULL, "resolved nativeCall pointer uses the expected x64 ABI");
+            resolved.Wait(0);
+            resolved.Register(fixture, &MockRegisteredScript);
+            resolved.Unregister(fixture);
+            resolved = {};
+            FreeLibrary(fixture);
+        }
+    }
     ScriptHookVApi api{};
     Check(!api.IsComplete(), "empty API table is incomplete");
     Check(api.ResolvedExportMask() == 0,

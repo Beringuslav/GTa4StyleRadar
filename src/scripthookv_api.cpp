@@ -36,12 +36,12 @@ namespace gt4sr::runtime
             return false;
         }
 
-        scriptWait = ResolveFunction<ScriptWaitFn>(module, "scriptWait");
-        scriptRegister = ResolveFunction<ScriptRegisterFn>(module, "scriptRegister");
-        scriptUnregister = ResolveFunction<ScriptUnregisterFn>(module, "scriptUnregister");
-        nativeInit = ResolveFunction<NativeInitFn>(module, "nativeInit");
-        nativePush64 = ResolveFunction<NativePush64Fn>(module, "nativePush64");
-        nativeCall = ResolveFunction<NativeCallFn>(module, "nativeCall");
+        scriptWait = ResolveFunction<ScriptWaitFn>(module, "?scriptWait@@YAXK@Z");
+        scriptRegister = ResolveFunction<ScriptRegisterFn>(module, "?scriptRegister@@YAXPEAUHINSTANCE__@@P6AXXZ@Z");
+        scriptUnregister = ResolveFunction<ScriptUnregisterFn>(module, "?scriptUnregister@@YAXPEAUHINSTANCE__@@@Z");
+        nativeInit = ResolveFunction<NativeInitFn>(module, "?nativeInit@@YAX_K@Z");
+        nativePush64 = ResolveFunction<NativePush64Fn>(module, "?nativePush64@@YAX_K@Z");
+        nativeCall = ResolveFunction<NativeCallFn>(module, "?nativeCall@@YAPEA_KXZ");
 
         return IsComplete();
     }
