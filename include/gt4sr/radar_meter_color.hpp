@@ -17,4 +17,16 @@ namespace gt4sr::radar
             ? lowHealthColor
             : normalColor;
     }
+
+    // MINIMAP.as switches the air meter to its red warning state below 33%.
+    // Exactly 33% is already back to the normal colour.
+    inline Rgba8 SelectAirMeterColor(
+        double normalizedAir,
+        const Rgba8& normalColor,
+        const Rgba8& lowAirColor) noexcept
+    {
+        return std::isfinite(normalizedAir) && normalizedAir < 0.33
+            ? lowAirColor
+            : normalColor;
+    }
 }

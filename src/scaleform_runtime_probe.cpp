@@ -67,7 +67,7 @@ void RunRadarStateSampler() {
  const radar::Rgba8 separator{0,0,0,255};
  double h=0.0,a=0.0,third=0.68,diveBaselineSeconds=0.0;
  radar::Rgba8 healthColor{},thirdColor{};
- ULONGLONG lastMeterSample=0,lastPaletteSample=0,lastVisibilityUpdate=0;
+ ULONGLONG lastMeterSample=0,lastPaletteSample=0;
  bool logged=false,callbackInvocationLogged=false,visibilityLogged=false;
  bool underwaterContext=false,lastUnderwaterContext=false;
  while(g_running.load(std::memory_order_acquire)) {
@@ -105,13 +105,13 @@ void RunRadarStateSampler() {
     if(underwater) {
      const double remaining=double(g_api.InvokeFloat(
       kGetPlayerUnderwaterTimeRemaining,{player}));
-     thirdColor=lightBlue;
      if(std::isfinite(remaining)&&remaining>=0.0) {
       if(diveBaselineSeconds<=0.0||remaining>diveBaselineSeconds+0.05)
        diveBaselineSeconds=remaining;
       third=diveBaselineSeconds>0.0
        ?std::clamp(remaining/diveBaselineSeconds,0.0,1.0):0.0;
      } else third=0.0;
+     thirdColor=radar::SelectAirMeterColor(third,lightBlue,red);
     } else {
      diveBaselineSeconds=0.0;
      third=0.68; // Visual placeholder only; no continuous ability getter is exposed.
@@ -120,15 +120,16 @@ void RunRadarStateSampler() {
     lastMeterSample=now;
    }
   }
-  if(gameplayContext&&now-lastVisibilityUpdate>=750&&
-     IsMinimapScaleformLoaded(now)) {
+  // Reassert the movie's own selective visibility controls every gameplay
+  // frame. The original controller can restore these clips during its normal
+  // update path, so a 750 ms timer leaves visible windows between requests.
+  if(gameplayContext&&IsMinimapScaleformLoaded(now)) {
    const bool hideAir=underwaterContext||lastUnderwaterContext;
    const bool queued=ApplyOriginalMinimapMeterVisibilityOverride(
     g_api,g_minimapScaleformHandle,hideAir);
    lastUnderwaterContext=underwaterContext;
-   lastVisibilityUpdate=now;
    if(queued&&!visibilityLogged) {
-    AppendRuntimeLog(g_owner,"[GTa4StyleRadar] original_minimap_meters=visibility_override_queued methods=SET_HEALTH_ARMOUR_BAR_VISIBLE(false),HIDE_AIR_BAR(underwater_or_just_surfaced),SET_ABILITY_BAR_VISIBLE(false) reapply=750ms pause_context=not_targeted\r\n");
+    AppendRuntimeLog(g_owner,"[GTa4StyleRadar] original_minimap_meters=visibility_override_queued methods=SET_HEALTH_ARMOUR_BAR_VISIBLE(false),HIDE_AIR_BAR(underwater_or_just_surfaced),SET_ABILITY_BAR_VISIBLE(false) reapply=each_gameplay_frame active_movie_visual_effect=unverified\\r\\n");
     visibilityLogged=true;
    }
   }
