@@ -448,6 +448,15 @@ namespace
             }
         }
 
+        const std::uint8_t* healthProbe = pixelAt(48, 64);
+        const std::uint8_t* armorProbe = pixelAt(64, 79);
+        std::cerr << "D3D11 probes health=" << unsigned(healthProbe[0]) << ','
+            << unsigned(healthProbe[1]) << ',' << unsigned(healthProbe[2]) << ','
+            << unsigned(healthProbe[3]) << " armor=" << unsigned(armorProbe[0]) << ','
+            << unsigned(armorProbe[1]) << ',' << unsigned(armorProbe[2]) << ','
+            << unsigned(armorProbe[3]) << " counts=" << healthPixels << ','
+            << armorPixels << ',' << abilityPixels << '\\n';
+
         const bool discIsTranslucentBlack = discArtworkPixel[0] < 10 &&
             discArtworkPixel[1] < 10 && discArtworkPixel[2] < 10 &&
             discArtworkPixel[3] >= 170 && discArtworkPixel[3] <= 190;
@@ -458,16 +467,18 @@ namespace
             topDivider[1] < 10 && topDivider[2] < 10 &&
             topDivider[3] > 240;
 
-        if (!Check(discIsTranslucentBlack,
-            "ring renderer keeps the outer artwork black and translucent") ||
-            !Check(healthRed,
-                "full health segment is rasterized with its supplied colour") ||
-            !Check(armorGreen,
-                "half armor segment is rasterized with its supplied colour") ||
-            !Check(emptyAbilityTransparent,
-                "zero special-ability value leaves its segment empty") ||
-            !Check(separatorBlack,
-                "the 120-degree sector divider is rasterized with the supplied separator colour"))
+        const bool discCheck = Check(discIsTranslucentBlack,
+            "ring renderer keeps the outer artwork black and translucent");
+        const bool healthCheck = Check(healthRed,
+            "full health segment is rasterized with its supplied colour");
+        const bool armorCheck = Check(armorGreen,
+            "half armor segment is rasterized with its supplied colour");
+        const bool abilityCheck = Check(emptyAbilityTransparent,
+            "zero special-ability value leaves its segment empty");
+        const bool separatorCheck = Check(separatorBlack,
+            "the 120-degree sector divider is rasterized with the supplied separator colour");
+        if (!discCheck || !healthCheck || !armorCheck ||
+            !abilityCheck || !separatorCheck)
         {
             return false;
         }
