@@ -251,13 +251,13 @@ namespace gt4sr::runtime
 
         // Game and Script Hook V file versions are diagnostic metadata only.
         // Never block the runtime probe because a version pair is unknown.
-        log << "compatibility_policy=version_agnostic_runtime_detection\\r\\n";
-        log << "compatibility_profile=not_version_gated\\r\\n";
+        log << "compatibility_policy=version_agnostic_runtime_detection\r\n";
+        log << "compatibility_profile=not_version_gated\r\n";
 
         // The script callback performs live API and Scaleform checks. A version
         // string is not evidence of API compatibility and is not an approval gate.
         SetScaleformProbeApproval(true);
-        log << "scaleform_probe_profile=runtime_api_validation\\r\\n";
+        log << "scaleform_probe_profile=runtime_api_validation\r\n";
         const ScaleformProbeStatus scaleformStatus = GetScaleformProbeStatus();
         log << "scripthookv_exports="
             << (scaleformStatus.requiredExportsResolved ? "resolved" : "unavailable") << "\r\n";
