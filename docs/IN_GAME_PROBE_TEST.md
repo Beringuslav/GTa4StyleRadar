@@ -1,36 +1,44 @@
-# First in-game Script Hook V / minimap Scaleform test
+# In-game verification gate
 
-This package validates the runtime connection only. It does not implement or render the circular radar ring.
+Status: **no user test requested yet**. The next in-game test package will be prepared only after the runtime path and its safety conditions are implemented and covered by automated checks.
 
-## Runtime eligibility
+## Previous diagnostic — historical, do not repeat
 
-The probe has no allowlist of GTA V or Script Hook V versions. Every x64 GTA V Legacy / Script Hook V version combination is eligible for an attempt. Version numbers are logged for diagnosis only. The probe proceeds only when `ScriptHookV.dll` is present and the required API exports resolve; missing or incompatible runtime capabilities are reported in the log rather than rejected by version number. This is permission to attempt the probe, not a guarantee that every combination exposes compatible behavior.
+An earlier opt-in diagnostic requested the `minimap` Scaleform and called `HIDE_HEALTH_ARMOUR` / `SHOW_HEALTH_ARMOUR`. The user already ran that diagnostic.
 
-Use Story Mode/offline only. Do not use this test in GTA Online.
+The recorded result established that:
+- Script Hook V loaded and the required six exports resolved;
+- ScriptMain was entered;
+- `REQUEST_SCALEFORM_MOVIE("minimap")` returned a handle reported as loaded;
+- Scaleform accepted the BEGIN requests for the hide/show methods.
 
-## Install and run
+It did **not** establish that the handle controlled the active game-owned gameplay HUD movie, because the user did not observe a confirmed corresponding visual change. A successful BEGIN result is not proof of movie identity or visible effect.
 
-1. Extract `GTa4StyleRadar.asi` and `GTa4StyleRadar.ini` into the GTA V game root, beside `GTA5.exe`.
-2. If a `GTa4StyleRadar.ini` already exists, merge the `[ScaleformProbe]` section instead of overwriting unrelated settings.
-3. Start the game and enter normal gameplay until the gameplay radar and original health/armor display are visible. Do not run the test from the pause menu.
-4. During this one-time-per-launch diagnostic, the original health/armor group should disappear briefly (up to about one second) and then return.
-5. Close the game and send `GTa4StyleRadar.log` from beside the ASI.
-6. After the test, set `EnableVisibilityTest=0` or remove the test INI.
+**Do not ask the user to repeat the hide/show diagnostic. Do not re-enable or reintroduce those calls as a probe.** The current runtime must not use `HIDE_HEALTH_ARMOUR`, `SHOW_HEALTH_ARMOUR`, or `SETUP_HEALTH_ARMOUR(3)` as a generic visibility test.
 
-## What the test checks
+## Current source-level status
 
-- Whether the installed Script Hook V exposes all six required x64 API functions.
-- Whether Script Hook V actually enters the registered `ScriptMain` callback.
-- Whether `REQUEST_SCALEFORM_MOVIE("minimap")` returns a handle that reports as loaded.
-- Whether the original `HIDE_HEALTH_ARMOUR` and `SHOW_HEALTH_ARMOUR` methods are accepted on that handle while the gameplay radar is active.
+- The typed Scaleform call adapter supports ordered Boolean, Integer, and Float parameters.
+- The adapter's unit tests and the Windows x64 build passed in GitHub Actions run `52774659451`.
+- The adapter is not yet integrated into the runtime meter update path.
+- Active game-owned minimap movie identity remains unverified for standalone GTA V Legacy.
+- No original meter visibility method is currently called by the runtime.
+- The original `minimap.gfx` remains read-only.
+- No claim is made that the circular map, blips, off-screen indicators, or GPS clipping is implemented.
+- The optional D3D11 Present overlay and its gameplay-only timing still require in-game validation.
 
-The hide/restore methods are dispatched only for this opt-in diagnostic. The test does not write health, armor, ability or air values; it does not draw a movie; it does not install gameplay hooks; and it does not modify `minimap.gfx`, `graphics.ytd`, or any other game archive. No graphics.ytd mask replacement is needed for this specific test.
+## Requirements for the next user test
 
-## Important interpretation
+Before requesting a test, prepare a package that:
+1. contains no HIDE/SHOW visibility probe;
+2. does not call `SETUP_HEALTH_ARMOUR(3)`;
+3. uses only method signatures confirmed from the target-build ActionScript supplied/exported by the user;
+4. preserves original health, armor, ability, air, satnav, aircraft and other minimap behavior;
+5. logs the requested movie handle, load state, runtime method-call acceptance and any relevant failure without claiming that acceptance proves visual identity;
+6. has passing build and automated tests, with the corresponding GitHub Actions run fully green.
 
-`scripthookv_export_mask=0x3F` means all six expected API exports were found. `scripthookv_script_register_call_completed=1` means the SDK registration function returned. `scripthookv_script_main=entered` confirms that Script Hook V actually invoked the callback.
+The test instructions must state exactly what the user should observe and which log lines to send. Do not ask for a gameplay test while any workflow is pending or failing.
 
-`minimap_scaleform_handle=... loaded=1` confirms that the requested movie handle reports as loaded, but does not by itself prove that it is the active game-owned HUD movie. Likewise, `hide_begin_accepted=1` means the method call was accepted by Scaleform; visual disappearance and restoration of the original in-game health/armor group is the evidence needed to confirm that the handle controls the active HUD.
+## Test environment
 
-If the bars do not disappear, do not treat the handle as verified; send the log. If they disappear but do not return, close the game and send the log before using the test again.
-
+When a future test is explicitly requested, use GTA V Legacy Story Mode/offline only. Do not use GTA Online. Keep the pause-menu map unchanged. The user should not need to modify or replace `minimap.gfx`; the ASI must not edit game archives at runtime.
