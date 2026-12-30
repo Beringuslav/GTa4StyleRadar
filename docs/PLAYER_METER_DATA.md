@@ -1,6 +1,6 @@
 # Player meter data sources
 
-Research status: public native references and community Scaleform research. Not yet verified against the user's installed GTA V Legacy build.
+Research status: public native references and user-supplied target ActionScript findings. The current runtime prototype samples health/armor only; it deliberately does not read or synthesize the third segment. Remaining underwater seconds are not a normalized meter value, and no maximum-time divisor is used. The original ability/air Scaleform update path remains the preferred unresolved source.
 
 ## Health
 

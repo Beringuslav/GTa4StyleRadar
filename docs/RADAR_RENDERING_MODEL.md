@@ -62,7 +62,7 @@ Public Scaleform method catalogs identify methods for health, armor and ability 
 
 The preferred direction is to preserve the original game-driven value/update path and read the actual live state or original method inputs through a verified runtime adapter. Do not substitute guessed percentages or fight the game's per-frame updates with external polling. The ring geometry module accepts value/capacity pairs and converts them to a 0–120 degree fill.
 
-The third segment follows the user's three-part design: special ability on land, underwater air in its place while swimming underwater, never a fourth segment. The current air path reads GET_PLAYER_UNDERWATER_TIME_REMAINING in seconds and normalizes it against the maximum above-water sample observed for that ped. If no baseline is available, the air segment stays empty. This native-driven baseline still requires in-game validation; the original Scaleform air clip is not hidden by the current runtime.
+The third segment follows the user's three-part design: special ability on land, underwater air in its place while swimming underwater, never a fourth segment. Neither live value is currently sourced by the runtime. In particular, remaining breath time is measured in seconds and must not be normalized against a maximum observed on the surface or any guessed capacity. The prototype therefore leaves the third segment empty in both contexts and leaves the original Scaleform air/ability presentation untouched until the target movie's live update path is verified.
 
 References:
 - https://fivem-minimaps.com/guides/fivem-minimap-scaleform-health-armour
