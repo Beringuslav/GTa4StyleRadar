@@ -34,7 +34,7 @@ VISIBILITY_METHODS = (
 
 _VISIBILITY_ASSIGNMENT_RE = re.compile(
     r"\b(?P<clip>HEALTH_ARMOUR_BAR_MC|ABILITY_BAR_MC|AIR_BAR_MC|"
-    r"HEALTH_ARMOUR_ABILITY)\s*\.\s*_visible\s*=\s*"
+    r"HEALTH_ARMOUR_ABILITY|GOLF)\s*\.\s*_visible\s*=\s*"
     r"(?P<expression>[^;]+);",
     re.IGNORECASE,
 )
@@ -153,17 +153,74 @@ def _extract_visibility_assignments(body: str) -> list[dict[str, str]]:
     ]
 
 
+def _extract_health_type_three_layout(setup_body: str) -> dict[str, Any]:
+    """Report healthType == 3 layout operations without inferring artwork."""
+    match = re.search(
+        r"\bif\s*\(\s*healthType\s*==\s*3\s*\)\s*\{",
+        setup_body,
+        re.IGNORECASE,
+    )
+    normalized_setup = re.sub(r"\s+", "", setup_body).lower()
+    standard_guard = "if(healthtype!=3)" in normalized_setup
+    if match is None:
+        return {
+            "branch_present": False,
+            "golf_attached": False,
+            "status_container_removed": False,
+            "status_container_visibility_assignments": [],
+            "golf_visibility_assignments": [],
+            "standard_setup_guarded_from_type3": standard_guard,
+        }
+
+    opening_brace = setup_body.find("{", match.start())
+    closing_brace = _matching_brace(setup_body, opening_brace)
+    branch_body = (
+        setup_body[opening_brace + 1 : closing_brace]
+        if closing_brace is not None
+        else ""
+    )
+    normalized_branch = re.sub(r"\s+", "", branch_body).lower()
+    assignments = _extract_visibility_assignments(branch_body)
+    golf_attached = (
+        'attachmovie("golf"' in normalized_branch
+        or "attachmovie('golf'" in normalized_branch
+    )
+    status_removed = "health_armour_ability.removeMovieClip(" in normalized_branch
+    return {
+        "branch_present": True,
+        "golf_attached": golf_attached,
+        "status_container_removed": status_removed,
+        "status_container_visibility_assignments": [
+            item for item in assignments
+            if item["clip"].upper() == "HEALTH_ARMOUR_ABILITY"
+        ],
+        "golf_visibility_assignments": [
+            item for item in assignments if item["clip"].upper() == "GOLF"
+        ],
+        "standard_setup_guarded_from_type3": standard_guard,
+    }
+
+
 def analyze_source(source: str, source_path: str = "<memory>") -> dict[str, Any]:
     """Return a build-specific report without assuming fixed signatures."""
     methods = extract_methods(source)
     class_match = _CLASS_RE.search(source)
     setup_body = methods.get("SETUP_HEALTH_ARMOUR", {}).get("body", "")
     initialise_body = methods.get("INITIALISE", {}).get("body", "")
+    type_three_layout = _extract_health_type_three_layout(setup_body)
 
     features = {
         "small_status_layout": "HEALTH_ARMOUR_ABILITY_SMALL" in setup_body,
         "big_status_layout": "HEALTH_ARMOUR_ABILITY_BIG" in setup_body,
         "golf_layout_branch": bool(re.search(r"\bGOLF\b", setup_body)),
+        "health_type_3_branch_present": type_three_layout["branch_present"],
+        "golf_attached_in_type3": type_three_layout["golf_attached"],
+        "status_container_removed_in_type3": type_three_layout["status_container_removed"],
+        "status_container_hidden_in_type3": any(
+            item["expression"].lower() == "false"
+            for item in type_three_layout["status_container_visibility_assignments"]
+        ),
+        "standard_setup_guarded_from_type3": type_three_layout["standard_setup_guarded_from_type3"],
         "satnav_reattached": bool(
             re.search(
                 r"""attachMovie\s*\(\s*['"]satnav['"]""",
@@ -214,6 +271,7 @@ def analyze_source(source: str, source_path: str = "<memory>") -> dict[str, Any]
         "class": class_match.group("name") if class_match else None,
         "methods": method_report,
         "visibility_methods": visibility_method_report,
+        "health_type_3_layout": type_three_layout,
         "features": features,
         "blip_presentation_methods": blip_methods,
         "blip_position_method_candidates": blip_position_candidates,
@@ -224,6 +282,8 @@ def analyze_source(source: str, source_path: str = "<memory>") -> dict[str, Any]
             "The input must be ActionScript exported from the target build's minimap.gfx.",
             "This tool reports structure and signatures; it does not patch the GFX.",
             "A successful report does not prove runtime compatibility or correct visual behavior.",
+            "The type-3 report inspects ActionScript operations only; it does not inspect the GOLF symbol timeline artwork, bounds, or rendered appearance.",
+
         ],
     }
 

@@ -305,7 +305,7 @@ Scope limitation: this confirms the user's ASI mod setup, not every Script Hook 
 
 ### Original minimap Scaleform meter access and visibility controls
 
-The original minimap Scaleform is the preferred owner of health, armor, special-ability and underwater-air values, state transitions, warning behavior, colors and timing. The target ActionScript supplied by the user contains the original value-update methods. A separate public build-3889 decompile also exposes individual visibility controls, including `HIDE_HEALTH_ARMOUR`, `SHOW_HEALTH_ARMOUR`, `SET_HEALTH_ARMOUR_BAR_VISIBLE`, `SET_ABILITY_BAR_VISIBLE` and `HIDE_AIR_BAR`. The read-only inspector now reports these methods and their direct clip visibility assignments.
+The original minimap Scaleform is the preferred owner of health, armor, special-ability and underwater-air values, state transitions, warning behavior, colors and timing. The target ActionScript supplied by the user contains the original value-update methods. A separate public build-3889 decompile also exposes individual visibility controls, including `HIDE_HEALTH_ARMOUR`, `SHOW_HEALTH_ARMOUR`, `SET_HEALTH_ARMOUR_BAR_VISIBLE`, `SET_ABILITY_BAR_VISIBLE` and `HIDE_AIR_BAR`. The read-only inspector reports these methods, their direct clip visibility assignments, and the operations inside the `healthType == 3` branch.
 
 The visibility methods are distinct from the original update methods: hiding a visual clip does not inherently stop `SET_PLAYER_HEALTH`, `SET_PLAYER_ARMOUR`, `SET_ABILITY_BAR` or `SET_AIR_BAR` from updating the movie's internal meter state. This is a candidate for preserving the original controller and its data flow. It does **not** by itself change the linear meter artwork into circular segments.
 

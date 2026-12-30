@@ -135,8 +135,8 @@ The exact component boundary is documented in [FRONTEND_RADAR_COMPONENTS.md](FRO
 
 ## Design implications
 
-1. Preserve the existing Scaleform movie and adapt the visual clips updated by the original methods.
-2. Keep the original value/capacity inputs. Convert them to the three ring fills; do not replace them with guessed native polling.
+1. Preserve the existing Scaleform movie and its original value/update methods. First determine whether the target movie already contains a suitable circular layout or an original runtime-supported transformation for the meter clips.
+2. Keep the original value/capacity inputs and state transitions. Do not assume that linear fill clips can be converted into circular segments without changing their artwork or using a separate presentation path; do not replace original updates with guessed native polling.
 3. Preserve the health damage flash, low-health behavior, armor visibility, ability glow, and all setup/restart behavior unless a deliberate visual replacement is tested.
 4. Preserve satnav attachment and updates.
 5. Preserve the underwater air meter and understand its interaction with the ability segment before changing visibility rules.
@@ -155,7 +155,7 @@ It reports map/roads registration methods, component visibility methods, and whe
 
 ## Read-only inspector
 
-The repository includes `tools/inspect_minimap_scaleform.py`. Export the target build's `com.rockstargames.gtav.minimap.MINIMAP` ActionScript from JPEXS and pass the resulting `.as` file to the tool. It reports the method argument lists and checks for key layout, satnav, and air-meter elements. The JSON report includes `source_sha256`, calculated from the exact input `.as` bytes, so two exported source files can be distinguished and the report can be tied to a specific export. This is **not** the hash of the original binary `minimap.gfx`; record that binary's hash separately before export. Neither hash alone proves that the export came from a particular game build. The inspector does not patch `minimap.gfx`.
+The repository includes `tools/inspect_minimap_scaleform.py`. Export the target build's `com.rockstargames.gtav.minimap.MINIMAP` ActionScript from JPEXS and pass the resulting `.as` file to the tool. It reports method argument lists, meter visibility assignments, and operations in the `healthType == 3` branch, including whether the status container is removed or hidden when `GOLF` is attached. It also checks key layout, satnav, and air-meter elements. The JSON report includes `source_sha256`, calculated from the exact input `.as` bytes, so two exported source files can be distinguished and the report can be tied to a specific export. This is **not** the hash of the original binary `minimap.gfx`; record that binary's hash separately before export. Neither hash alone proves that the export came from a particular game build. The inspector does not inspect the `GOLF` symbol's timeline artwork or rendered appearance, and it does not patch `minimap.gfx`.
 
 ## Target-build verification checklist
 

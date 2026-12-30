@@ -107,6 +107,25 @@ class com.rockstargames.gtav.minimap.MINIMAP extends MovieClip
 '''
 
 
+GOLF_TYPE3_SAMPLE = r'''
+class com.rockstargames.gtav.minimap.MINIMAP extends MovieClip
+{
+    function SETUP_HEALTH_ARMOUR(healthType)
+    {
+        HEALTH_ARMOUR_ABILITY = attachMovie("HEALTH_ARMOUR_ABILITY_BIG");
+        if (healthType == 3) {
+            HEALTH_ARMOUR_ABILITY.removeMovieClip();
+            HEALTH_ARMOUR_ABILITY = attachMovie("GOLF");
+            HEALTH_ARMOUR_ABILITY._visible = false;
+        }
+        if (healthType != 3) {
+            HEALTH_ARMOUR_ABILITY._visible = true;
+        }
+    }
+}
+'''
+
+
 class MinimapScaleformInspectorTests(unittest.TestCase):
     def test_extracts_required_methods_and_signatures(self):
         report = analyze_source(SAMPLE, "sample.as")
@@ -131,6 +150,37 @@ class MinimapScaleformInspectorTests(unittest.TestCase):
         self.assertTrue(report["features"]["golf_layout_branch"])
         self.assertTrue(report["features"]["satnav_reattached"])
         self.assertTrue(report["features"]["air_meter_method"])
+
+    def test_reports_type3_golf_layout_operations_and_visibility(self):
+        report = analyze_source(GOLF_TYPE3_SAMPLE)
+        layout = report["health_type_3_layout"]
+        self.assertTrue(layout["branch_present"])
+        self.assertTrue(layout["golf_attached"])
+        self.assertTrue(layout["status_container_removed"])
+        self.assertTrue(layout["standard_setup_guarded_from_type3"])
+        self.assertEqual(
+            layout["status_container_visibility_assignments"],
+            [{"clip": "HEALTH_ARMOUR_ABILITY", "expression": "false"}],
+        )
+        self.assertTrue(report["features"]["status_container_hidden_in_type3"])
+
+    def test_reports_type3_golf_layout_when_status_container_remains_visible(self):
+        visible_variant = GOLF_TYPE3_SAMPLE.replace(
+            "HEALTH_ARMOUR_ABILITY._visible = false;",
+            "HEALTH_ARMOUR_ABILITY._visible = true;",
+        ).replace(
+            "HEALTH_ARMOUR_ABILITY.removeMovieClip();",
+            "",
+        )
+        report = analyze_source(visible_variant)
+        layout = report["health_type_3_layout"]
+        self.assertTrue(layout["golf_attached"])
+        self.assertFalse(layout["status_container_removed"])
+        self.assertEqual(
+            layout["status_container_visibility_assignments"],
+            [{"clip": "HEALTH_ARMOUR_ABILITY", "expression": "true"}],
+        )
+        self.assertFalse(report["features"]["status_container_hidden_in_type3"])
 
     def test_reports_original_meter_visibility_controls_and_assignments(self):
         report = analyze_source(SAMPLE)
