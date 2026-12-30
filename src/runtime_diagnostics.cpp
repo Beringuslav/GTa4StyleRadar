@@ -297,6 +297,9 @@ namespace gt4sr::runtime
         const ScaleformProbeStatus scaleformStatus = GetScaleformProbeStatus();
         log << "scripthookv_exports="
             << (scaleformStatus.requiredExportsResolved ? "resolved" : "unavailable") << "\r\n";
+        log << "scripthookv_export_mask=0x" << std::hex
+            << std::uppercase << scaleformStatus.resolvedExportMask
+            << std::dec << "\r\n";
         log << "scripthookv_script_thread="
             << (scaleformStatus.scriptThreadRegistered ? "registered" : "not_registered") << "\r\n";
 
