@@ -198,7 +198,7 @@ void OnPresent(void* opaque) noexcept{
  const bool stateFresh=IsOverlayStateFresh(nowMs,publishedAt,kMaximumOverlayStateAgeMs);
  const bool gameplayVisible=visible.load(std::memory_order_acquire);
  const bool hasDiscArtwork=discArtworkAvailable.load(std::memory_order_acquire);
- if(!radar::ShouldRenderMaskedOverlay(stateFresh,gameplayVisible,hasDiscArtwork)||!opaque) {
+ if(!ShouldRenderMaskedOverlay(stateFresh,gameplayVisible,hasDiscArtwork)||!opaque) {
   if(thirdMeterReadback.cropSize!=0)ResetThirdMeterReadback();
   return;
  }
