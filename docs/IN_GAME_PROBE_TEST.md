@@ -1,62 +1,61 @@
 # In-game verification gate
 
-Status: **first controlled prototype test candidate**. This is not a feature-complete radar release. It is intended to validate the optional D3D11 overlay callback, small-gameplay-radar placement, geometry-only ring fallback, and pause-map exclusion while leaving all original HUD meters and map rendering untouched.
+Status: **ready for a controlled visual test of the radial three-sector overlay**. This is not a feature-complete radar release. The current checkpoint validates the ring's geometry, wave profile, texture masking, palette strength, gameplay-only presentation gate, and small-radar placement. Special-ability and underwater-air values are still unresolved; the third segment is deliberately left empty rather than populated with guessed data.
 
 ## Previous diagnostic — historical, do not repeat
 
 An earlier opt-in diagnostic requested the `minimap` Scaleform and called `HIDE_HEALTH_ARMOUR` / `SHOW_HEALTH_ARMOUR`. The user already ran that diagnostic.
 
-The recorded result established that:
-- Script Hook V loaded and the required six exports resolved;
-- ScriptMain was entered;
-- `REQUEST_SCALEFORM_MOVIE("minimap")` returned a handle reported as loaded;
-- Scaleform accepted the BEGIN requests for the hide/show methods.
+The recorded result established that Script Hook V loaded, ScriptMain was entered, and Scaleform accepted BEGIN requests. It did **not** establish that the handle controlled the active game-owned gameplay HUD movie, because no confirmed visual change was observed.
 
-It did **not** establish that the handle controlled the active game-owned gameplay HUD movie, because the user did not observe a confirmed corresponding visual change. A successful BEGIN result is not proof of movie identity or visible effect.
+**Do not ask the user to repeat the hide/show diagnostic. Do not re-enable or reintroduce those calls as a probe.** The runtime must not use `HIDE_HEALTH_ARMOUR`, `SHOW_HEALTH_ARMOUR`, or `SETUP_HEALTH_ARMOUR(3)` as a generic visibility test.
 
-**Do not ask the user to repeat the hide/show diagnostic. Do not re-enable or reintroduce those calls as a probe.** The current runtime must not use `HIDE_HEALTH_ARMOUR`, `SHOW_HEALTH_ARMOUR`, or `SETUP_HEALTH_ARMOUR(3)` as a generic visibility test.
+## Current implementation checkpoint
 
-## Current source-level status
+- Three equal 120-degree sectors: health left (240°–360°), armor bottom (120°–240°), special ability right (0°–120°). Underwater air is intended to replace ability in the same right-hand sector; there is never a fourth sector.
+- Meter fill is radial within each fixed sector. A zero value produces no fill geometry.
+- The liquid edge adapts the user's `Bully-ish-HudUi/source/Radar.cpp` mechanic: 48 angular columns, the two original sine components, source timing/frequency values, phase offsets, and fill-limited amplitude. The lower armor sector reverses its local horizontal coordinate so the wave travels left-to-right.
+- The wave is constrained to the ring band and sector. The `radardisc.png` alpha silhouette masks fills regardless of `EnableWaveEffect`.
+- Meter-fill alpha is normalized independently from the translucent black-disc opacity so the source artwork's partially translucent alpha does not wash out the health/armor/ability colours.
+- The disc/ring scale is currently 1.25 relative to the smaller gameplay minimap-mask dimension, increased after the previous in-game review found it too small.
+- The original game meters remain unchanged. No original Scaleform visibility method is called.
+- The third segment is intentionally empty because the public native catalogues do not expose a continuous special-ability getter and the target Scaleform method's engine-side call path/types have not been verified. Underwater remaining seconds are not a normalized air percentage; no guessed maximum-time divisor is used.
+- The original `minimap.gfx` remains read-only. No pause-menu map asset is patched.
+- The Present callback and script-thread pause/freshness gate are in place, but the latest visual result still requires an in-game check.
 
-- The typed Scaleform call adapter supports ordered Boolean, Integer, and Float parameters.
-- The adapter's unit tests and the Windows x64 build passed in GitHub Actions run `52774659451`; later runs `52778834339`, `52779190649`, and `52779574037` also completed successfully.
-- The adapter is not yet integrated into the runtime meter update path.
-- Active game-owned minimap movie identity remains unverified for standalone GTA V Legacy.
-- No original meter visibility method is currently called by the runtime.
-- The original `minimap.gfx` remains read-only.
-- No claim is made that the circular map, blips, off-screen indicators, or GPS clipping is implemented.
-- Present callback registration requests and actual callback invocation are tracked separately; `present_callback_invoked=1` is written later by the script thread when the callback has run.
-- The optional D3D11 Present overlay and its gameplay-only timing still require in-game validation. The Present callback now fails closed if its Script Hook V state snapshot is older than 250 ms, and the script-side gate checks both IS_PAUSE_MENU_ACTIVE and GET_PAUSE_MENU_STATE. This prevents a stale visible=true snapshot from persisting if the script thread stops advancing while the pause frontend is open; it still requires an in-game retest.
-- The ActionScript parameter lists for the four meter methods are known, but their engine-side native argument types and order remain unverified.
+## What this test must verify
 
-## Scope of the first prototype test
+Use GTA V Legacy Story Mode/offline only.
 
-The first test is deliberately narrow:
+1. Install the latest `GTa4StyleRadar-x64` artifact from the linked Actions run. Keep the existing user-provided `radardisc/radardisc.png` in place; do not replace or edit game archives.
+2. Start Story Mode and observe the **small gameplay radar**.
+3. Check that health is on the left, armor on the bottom, and the empty special-ability sector is on the right.
+4. With the wave enabled, check that the armor wave visibly travels left-to-right, remains inside the disc/sector, and does not spill beyond the ring.
+5. Check that health/armor colours are strong and clearly visible, and that the ring is larger relative to the minimap than in the previous test.
+6. Let armor reach exactly zero and check that no tiny residual fill remains.
+7. Open the pause-menu map and verify that the ring is absent there.
+8. If practical, repeat once with `EnableWaveEffect=0`: the wave should disappear, but the alpha mask and disc should remain.
 
-- Verify that Script Hook V loads the ASI and the optional Present callback is actually invoked.
-- Verify that the generated ring geometry appears around the **small gameplay HUD radar** at the expected screen position.
-- Verify that the ring overlay is absent from the pause-menu map.
-- Verify that the original rectangular map, original health/armor/ability/air bars, satnav, and other minimap elements remain present and unchanged.
-- Verify that the ring can render without a custom `radardisc.png`; in that case the runtime uses an opaque 1x1 geometry-only fallback.
+The empty right-hand sector and the original rectangular meters remaining visible are expected at this checkpoint. This test is **not** a validation of special-ability percentage, underwater-air percentage, original meter suppression, expanded-radar layout, whole-radar positioning, circular map/blip/GPS clipping, or the original Scaleform health flash/damage animations. Do not describe a successful visual test as completion of those features.
 
-This test does **not** validate the final circular map mask, blip/GPS clipping, expanded-radar layout, whole-radar positioning, special-ability percentage, underwater-air percentage, original meter suppression, or the original Scaleform health flash/damage animations. The ring applies the source-confirmed low-health threshold (red at normalized health 25 or lower), but its GET_ENTITY_HEALTH-derived input still requires in-game comparison with the original meter. The third ring segment is intentionally empty in this prototype. Do not describe a successful prototype test as completion of those features.
+## What to send back
 
-## Requirements for the next user test
+Send the resulting `GTa4StyleRadar.log` and one clear gameplay screenshot showing the small radar. If the pause-map check differs, include a screenshot of that too. The log should contain:
 
-Before requesting a test, prepare a package that:
-1. contains no HIDE/SHOW visibility probe;
-2. does not call `SETUP_HEALTH_ARMOUR(3)`;
-3. uses only method names and ActionScript parameter lists confirmed from the target-build source; the native argument types and order must be independently verified from the engine-side caller before any meter method is invoked;
-4. preserves original health, armor, ability, air, satnav, aircraft and other minimap behavior;
-5. logs Present callback registration request and actual callback invocation separately; if Scaleform calls are later enabled, it also logs the requested movie handle, load state, method-call acceptance and failures without claiming that acceptance proves visual identity;
-6. has passing build and automated tests, with the corresponding GitHub Actions run fully green.
+- `present_callback_invoked=1`;
+- `gameplay_ring_overlay=radial_three_segment_visual_test_candidate`;
+- `segment_layout=health_left_armor_bottom_ability_right`;
+- `armor_wave_direction=left_to_right`;
+- `special_ability_source=unresolved` and `underwater_air_source=unresolved`.
 
-The first user screenshot showed the overlay on the pause-menu map. Source review found that the Present callback could continue using a stale visible=true snapshot if Script Hook V stopped advancing the script loop during pause. A 250 ms freshness gate and GET_PAUSE_MENU_STATE check have been added. The same screenshot showed white separator/contour lines; the runtime was explicitly reading HUD colour index 0 (white), contrary to the project black-line contract. The overlay now uses opaque black separators/contours and forces the three HUD palette fill colours to opaque alpha before the independent disc alpha mask is applied. These changes are not considered verified until a new in-game test.
+The health input still uses the player-ped health normalization `(health - 100) / (maxHealth - 100)`; armor uses the live player armor/max-armor ratio. These require visual comparison with the original horizontal meters.
 
-The player-ped health native reports a 100-point base: the runtime now normalizes as (health - 100) / (maxHealth - 100), rather than health / maxHealth. Armor continues to use the player armor/max-armor ratio. The health correction still needs comparison with the original horizontal meter.
+## Automated verification
 
-The test instructions must state exactly what the user should observe and which log lines to send. Do not ask for a gameplay test while any workflow is pending or failing.
+The current source checkpoint is commit `72585e5481578a38f54767b1bd153712a7d83453` on `main`. GitHub Actions run **#247** completed successfully: x64 Release build, CTest/unit tests, Scaleform inspector tests, and artifact upload all passed. Artifact name: `GTa4StyleRadar-x64`.
+
+Do not request a gameplay test while any workflow is pending or failing.
 
 ## Test environment
 
-When a future test is explicitly requested, use GTA V Legacy Story Mode/offline only. Do not use GTA Online. Keep the pause-menu map unchanged. The user should not need to modify or replace `minimap.gfx`; the ASI must not edit game archives at runtime.
+Use GTA V Legacy Story Mode/offline only. Do not use GTA Online. Keep the pause-menu map unchanged. The user should not need to modify or replace `minimap.gfx`; the ASI must not edit game archives at runtime.
