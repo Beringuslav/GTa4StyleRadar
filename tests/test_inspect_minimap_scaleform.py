@@ -45,12 +45,18 @@ class com.rockstargames.gtav.minimap.MINIMAP extends MovieClip
 
     function SET_ABILITY_BAR(newAbilityValue, wasAdded, capacity)
     {
-        ABILITY._width = newAbilityValue;
+        var value = Math.min(100, Math.max(0, newAbilityValue / capacity * 100));
+        ABILITY._width = value * 0.43;
+        this.SET_ABILITY_BAR_GLOW_POINT(false, false);
+        this.SET_ABILITY_BAR_GLOW(true);
     }
 
     function SET_AIR_BAR(newAirValue)
     {
-        AIR._width = newAirValue;
+        var value = Math.min(100, Math.max(0, newAirValue));
+        AIR._width = value * 0.43;
+        ABILITY_BAR_MC._visible = false;
+        AIR_BAR_MC._visible = true;
     }
 
     function SHOW_HEALTH_ARMOUR()
@@ -76,6 +82,7 @@ class com.rockstargames.gtav.minimap.MINIMAP extends MovieClip
     function HIDE_AIR_BAR()
     {
         AIR_BAR_MC._visible = false;
+        this.rescaleAllBars();
     }
 
     function INITIALISE()
@@ -142,6 +149,17 @@ class MinimapScaleformInspectorTests(unittest.TestCase):
             report["methods"]["SET_ABILITY_BAR"]["arguments"],
             ["newAbilityValue", "wasAdded", "capacity"],
         )
+        ability = report["methods"]["SET_ABILITY_BAR"]["fill_contract"]
+        self.assertTrue(ability["normalizes_against_capacity"])
+        self.assertAlmostEqual(ability["width_scale"], 0.43)
+        self.assertEqual(
+            ability["glow_feedback_methods"],
+            ["SET_ABILITY_BAR_GLOW", "SET_ABILITY_BAR_GLOW_POINT"],
+        )
+        air = report["methods"]["SET_AIR_BAR"]["fill_contract"]
+        self.assertAlmostEqual(air["width_scale"], 0.43)
+        self.assertTrue(report["features"]["ability_hides_air_on_update"])
+        self.assertTrue(report["features"]["air_hide_restores_layout"])
 
     def test_detects_layout_and_preservation_features(self):
         report = analyze_source(SAMPLE)
