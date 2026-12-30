@@ -214,3 +214,10 @@ References:
 ### Player health native normalization correction
 
 The runtime health ratio accounts for the player-ped 100-point base. The documented GET_ENTITY_HEALTH native reports player values in a 0-200 range, while ordinary peds use 100-200. The ring therefore uses (health - 100) / (maxHealth - 100) for the player ped, clamped to 0-1. Dividing raw health by max health would leave a half-full meter at the player's 100-point death boundary. This normalization remains subject to visual comparison with the original HUD bar in-game.
+
+
+## Empty meter troughs — what the ActionScript establishes
+
+The extracted minimap ActionScript sample used for structural comparison applies the same live HUD colour to each active fill and its corresponding trough: health/healthTrough, armour/armourTrough, ability/abilityTrough, and air/airTrough. The low-health branch switches both the health fill and health trough to the red health-warning colour. This means the empty track is not established as a separate darker HUD palette index by the ActionScript.
+
+The darker appearance of an empty trough is therefore likely supplied by the vector symbol's own fill/alpha or display transform, which is stored in the GFX shape data rather than in the ActionScript call. The exact base alpha and compositing of the target Legacy symbols have not yet been extracted. Do not invent separate dark RGB values or apply an arbitrary percentage to the active colour. A matching empty track can be implemented only after the target symbol's vector alpha/transform is measured or the rendered trough is sampled with a verified target-layout capture.
