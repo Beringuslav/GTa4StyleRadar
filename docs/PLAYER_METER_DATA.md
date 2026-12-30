@@ -191,3 +191,21 @@ The target movie's palette IDs observed in the user's `HudColour` material are: 
 
 
 The D3D11 helper `D3D11PixelReadback` is implemented as a three-slot asynchronous crop-readback component. It supports the common 8-bit RGBA/BGRA UNORM and SRGB backbuffer formats, handles multisample resolve, and copies completed crops into a caller-provided buffer. It is compile-checked by CI but is not yet connected to the Script Hook V Present callback; no crop coordinates or game-state gate have been enabled.
+
+
+## Additional ability-bar HUD native — setter, not a getter
+
+The public HUD native catalogue also lists:
+
+| Native | Hash | Signature | Meaning |
+|---|---|---|---|
+| `SET_ABILITY_BAR_VALUE` | `0x9969599CCFF5D85E` | `void SET_ABILITY_BAR_VALUE(float value, float maxValue)` | Writes the ability-bar presentation value |
+| `SET_ABILITY_BAR_VISIBILITY` | `0x1DFEDD15019315A9` | `void SET_ABILITY_BAR_VISIBILITY(BOOL visible)` | Changes ability-bar visibility |
+
+These are setters. They do not return the current special-ability charge and must not be used as read operations. The public native catalogues examined do not document a corresponding `GET_ABILITY_BAR_VALUE` scalar getter. This is a statement about the available public references, not proof that no undocumented internal read path exists.
+
+Do not call `SET_ABILITY_BAR_VALUE` to try to sample the meter: it changes presentation state. Likewise, `SPECIAL_ABILITY_CHARGE_NORMALIZED` is a gameplay meter mutator, not a getter. The preferred source remains the game's original Scaleform update flow or a validated read-only observation of its rendered meter.
+
+References:
+- https://lsmp.gg/docs/natives/hud/set-ability-bar-value
+- https://lsmp.gg/docs/natives/hud
