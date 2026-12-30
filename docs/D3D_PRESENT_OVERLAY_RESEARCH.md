@@ -178,10 +178,25 @@ This validates the off-screen D3D11 draw path and state restoration on a softwar
 The renderer draws only the ring presentation. It does not clip the game's original map, blips or GPS, suppress the original Scaleform meter art, sample live game values, or alter the pause-map presentation.
 
 
-## D3D11 vertex-to-pixel shader signature matching
+## WARP ring-fill triangulation regression
 
-The WARP ring-renderer readback failure was traced to an incomplete pixel-shader input signature. The vertex shader emitted two ordered outputs: `SV_POSITION`, followed by the ring colour in `TEXCOORD0`. The pixel shader originally declared only the `TEXCOORD0` parameter. Microsoft documents that adjacent shader-stage signatures must be compatible in parameter type and order; matching the later varying without the preceding position entry can bind the pixel-shader input to the wrong interpolator register.
+The initial WARP readback failure was not caused by the RGBA/BGRA readback path or by missing CPU vertex colours. Diagnostics confirmed that the renderer generated red health vertices and green armour vertices, and the readback target was DXGI_FORMAT_R8G8B8A8_UNORM. The earlier pixel-shader signature alignment was a valid interface cleanup, but it did not resolve the failing test.
 
-The pixel shader input now mirrors the vertex shader output order (`SV_POSITION`, then `TEXCOORD0`) and returns the interpolated colour. The WARP regression test verifies that the full health arc and half armor arc reach the render target in their supplied colours, that the empty ability segment remains empty, and that the center/outline behave as expected. This remains an off-screen software-device test; it does not establish a GTA V backbuffer hook or in-game renderer integration.
+The actual defect was in the animated annular-fill mesh. The wave-fill builder generated one quadrilateral for each radial strip across the entire meter sweep and split that quadrilateral along a single diagonal. A wide annular sector such as the full 120-degree health segment is concave in this representation; that diagonal crosses outside the intended fill area. A narrower 60-degree partial segment can still appear, which explains why the armour pixels were detected while the full health segment was almost entirely absent.
+
+The geometry builder now subdivides each meter's nominal angular sweep into cells no wider than 45 degrees, in addition to the existing radial subdivisions. Each cell is convex before it is split into two triangles, preserving the animated terminal edge while covering the intended annular sector. The WARP regression test now verifies:
+- a full 120-degree health segment in its supplied colour;
+- a half-filled 60-degree armour segment in its supplied colour;
+- an empty special-ability segment;
+- a transparent ring centre; and
+- the outer contour on a pixel located within the actual contour stroke.
+
+The complete Windows x64 workflow passed after this correction: Release build, all nine unit tests, Scaleform inspector tests, and ASI artifact upload. The generated artifact is GTa4StyleRadar-x64.
+
+This remains an off-screen WARP validation. It does not establish a GTA V backbuffer hook or in-game renderer integration.
+
+## Shader-stage signature note
+
+The pixel shader input now mirrors the vertex shader output order (SV_POSITION, then TEXCOORD0) and returns the interpolated colour. This keeps the adjacent shader-stage interface explicit and consistent with Microsoft's signature rules, but the WARP regression demonstrated that this change alone was not the cause or the fix for the missing health fill.
 
 Reference: Microsoft, [Shader signatures](https://learn.microsoft.com/en-us/windows/desktop/direct3dhlsl/dx-graphics-hlsl-signatures).
