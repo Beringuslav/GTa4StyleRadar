@@ -219,7 +219,7 @@ namespace gt4sr::runtime
         const bool scriptRegistered = RegisterScaleformProbe(self);
         if (!scriptRegistered)
         {
-            WriteLog(self, "[GTa4StyleRadar] scripthookv_registration=unavailable; runtime remains inactive\\r\\n");
+            WriteLog(self, "[GTa4StyleRadar] scripthookv_registration=unavailable; runtime remains inactive\r\n");
         }
 
         std::ostringstream log;
