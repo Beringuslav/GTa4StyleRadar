@@ -34,6 +34,7 @@ namespace gt4sr::runtime
 
         bool Resolve(HMODULE module) noexcept;
         bool IsComplete() const noexcept;
+        std::uint32_t ResolvedExportMask() const noexcept;
 
         void Register(HMODULE owner, ScriptMain main) const noexcept;
         void Unregister(HMODULE owner) const noexcept;
