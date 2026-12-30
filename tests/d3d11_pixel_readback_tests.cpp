@@ -326,7 +326,7 @@ namespace
         context->RSSetViewports(1, &viewport);
 
         RingBandGeometry band{};
-        if (!Check(BuildRingBandGeometry(18.0, 18.0, band),
+        if (!Check(BuildRingBandGeometry(0.61, 0.61, band),
             "ring band geometry is prepared for the D3D11 renderer"))
         {
             return false;
@@ -353,8 +353,8 @@ namespace
         D3D11RingRenderSettings settings{};
         settings.centerX = 64.0;
         settings.centerY = 64.0;
-        settings.pixelsPerUnit = 1.0;
-        settings.discTextureRadius = 30.0;
+        settings.pixelsPerUnit = 30.0;
+        settings.discTextureRadius = 1.0;
         settings.elapsedSeconds = 0.25;
         settings.phaseOffset = 0.0;
         settings.subdivisionsAcrossBand = 64;
