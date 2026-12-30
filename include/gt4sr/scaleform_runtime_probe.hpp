@@ -7,6 +7,7 @@
 #define NOMINMAX
 #endif
 #include <Windows.h>
+#include <cstdint>
 
 namespace gt4sr::runtime
 {
@@ -14,6 +15,7 @@ namespace gt4sr::runtime
     {
         bool scriptHookModuleFound = false;
         bool requiredExportsResolved = false;
+        std::uint32_t resolvedExportMask = 0;
         bool scriptThreadRegistered = false;
         bool approvalResolved = false;
         bool approvedBuild = false;
