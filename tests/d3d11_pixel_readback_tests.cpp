@@ -428,7 +428,7 @@ namespace
 
                 if (pixel[0] > 200 && pixel[1] < 80 &&
                     pixel[2] < 80 && pixel[3] > 240 &&
-                    angle > 5.0 && angle < 115.0)
+                    angle > 245.0 && angle < 355.0)
                 {
                     ++healthPixels;
                 }
@@ -440,7 +440,7 @@ namespace
                 }
                 if (pixel[2] > 150 && pixel[0] < 80 &&
                     pixel[1] < 120 && pixel[3] > 240 &&
-                    angle > 245.0 && angle < 355.0)
+                    angle > 5.0 && angle < 115.0)
                 {
                     ++abilityPixels;
                 }
@@ -515,7 +515,7 @@ namespace
         quadrantMask.pixels.resize(4 * 4 * 4, 255);
         for (std::size_t y = 0; y < 2; ++y)
         {
-            for (std::size_t x = 2; x < 4; ++x)
+            for (std::size_t x = 0; x < 2; ++x)
             {
                 quadrantMask.pixels[(y * 4 + x) * 4 + 3] = 0;
             }
@@ -559,7 +559,7 @@ namespace
             return maskedPixels.data() + y * maskedResult.rowPitchBytes + x * 4;
         };
         const std::uint8_t* maskedHealthPixel = maskedPixelAt(45, 45);
-        const std::uint8_t* unmaskedArmorPixel = maskedPixelAt(83, 83);
+        const std::uint8_t* unmaskedArmorPixel = maskedPixelAt(82, 82);
 
         if (!Check(maskedHealthPixel[3] < 16,
             "transparent radardisc alpha removes the matching health-fill pixels") ||
@@ -603,7 +603,7 @@ namespace
             return staticPixels.data() + y * staticResult.rowPitchBytes + x * 4;
         };
         const std::uint8_t* staticMaskedHealthPixel = staticPixelAt(45, 45);
-        const std::uint8_t* staticUnmaskedArmorPixel = staticPixelAt(83, 83);
+        const std::uint8_t* staticUnmaskedArmorPixel = staticPixelAt(82, 82);
 
         return Check(staticMaskedHealthPixel[3] < 16,
             "transparent radardisc alpha clips static health fill") &&

@@ -65,7 +65,11 @@ namespace gt4sr::radar
                     return float4(texel.rgb * input.color.rgb,
                         texel.a * input.color.a);
                 }
-                return float4(input.color.rgb, input.color.a * texel.a);
+                // The artwork alpha may intentionally be translucent for the
+                // black disc. Normalize it as a silhouette mask for meter fills
+                // so the disc's opacity does not wash out the status colors.
+                const float maskAlpha = smoothstep(0.02f, 0.70f, texel.a);
+                return float4(input.color.rgb, input.color.a * maskAlpha);
             }
         )";
 

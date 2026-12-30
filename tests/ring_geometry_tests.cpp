@@ -1,5 +1,6 @@
 #include "gt4sr/ring_geometry.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <iostream>
 #include <limits>

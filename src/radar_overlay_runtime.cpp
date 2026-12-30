@@ -23,7 +23,7 @@ assets::Rgba8Image maskImage;
 ComPtr<ID3D11Device> rendererDevice;
 bool initAttempted=false;
 // Adapt the authored Bully-ish-HudUi relationship: ring radius 95 / map radius 85.
-constexpr double kDiscToMapRadiusScale = 95.0 / 85.0;
+constexpr double kDiscToMapRadiusScale = 1.25;
 std::uint32_t Pack(const radar::Rgba8& c) noexcept{return std::uint32_t(c.r)|(std::uint32_t(c.g)<<8)|(std::uint32_t(c.b)<<16)|(std::uint32_t(c.a)<<24);}
 radar::Rgba8 Unpack(std::uint32_t c) noexcept{return {std::uint8_t(c),std::uint8_t(c>>8),std::uint8_t(c>>16),std::uint8_t(c>>24)};}
 void OnPresent(void* opaque) noexcept{
