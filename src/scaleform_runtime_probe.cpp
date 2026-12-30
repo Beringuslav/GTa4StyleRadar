@@ -3,6 +3,7 @@
 #include "gt4sr/scripthookv_api.hpp"
 #include "gt4sr/radar_overlay_runtime.hpp"
 #include "gt4sr/radar_meter_color.hpp"
+#include "gt4sr/radar_overlay_visibility.hpp"
 #include "gt4sr/scaleform_native_calls.hpp"
 #include <algorithm>
 #include <atomic>
