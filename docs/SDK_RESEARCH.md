@@ -51,7 +51,7 @@ Reference: https://fivem-minimaps.com/guides/fivem-minimap-scaleform-health-armo
 
 ### Existing live status values
 
-The same public research identifies SETUP_HEALTH_ARMOUR as the Scaleform method selecting the health/armor/ability presentation. It reports that the game supplies the live health and armor values. The method's golf layout (argument 3) removes normal bars and can disturb satnav behavior; it is not suitable as our implementation.
+The same public research identifies SETUP_HEALTH_ARMOUR as the Scaleform method selecting the health/armor/ability presentation and reports that the game supplies live health/armor values. Its community description of the golf layout (argument 3) claims that normal bars are removed and satnav behavior can be disturbed. That claim is not sufficient for the user's target movie: the supplied target MINIMAP.as follows the big status-container path for type 3 and additionally attaches GOLF, while the user's symbol inspection found the same major health/armor/ability/air groups inside GOLF. Therefore, type 3 is not an established bar-suppression method and must not be used as one.
 
 References:
 - https://fivem-minimaps.com/guides/fivem-minimap-scaleform-health-armour
@@ -331,5 +331,5 @@ References:
 
 The user's ActionScript exports and public method catalogs remain useful for understanding the original meter clips and update methods. They do not prove that a Scaleform handle requested by an external ASI is the active game-owned HUD movie. The current runtime does not request `REQUEST_SCALEFORM_MOVIE("minimap")`, does not call `HIDE_HEALTH_ARMOUR` or `SHOW_HEALTH_ARMOUR`, and does not write meter values.
 
-Continue treating the original Scaleform as the preferred presentation path for health, armor, special-ability and air. The current underwater ratio reads the native remaining-time value directly; preserve the original Scaleform air clip until a safe replacement-visibility method is verified. Before any runtime Scaleform interaction is added, establish the exact target-build movie identity and prove that the intended method affects only the desired gameplay-HUD elements while preserving satnav, air behavior, aircraft indicators, movie restarts and the pause-menu map. Do not repeat the earlier HIDE/SHOW diagnostic; it is not part of the current workflow.
+Continue treating the original Scaleform as the preferred presentation path for health, armor, special-ability and air. The current runtime does not call original meter methods and does not read the normalized underwater-air value; the third segment remains empty. Before any runtime Scaleform interaction is added, establish the exact target-build movie identity and prove that the intended method affects only the desired gameplay-HUD elements while preserving satnav, air behavior, aircraft indicators, movie restarts and the pause-menu map. Do not repeat the earlier HIDE/SHOW diagnostic; it is not part of the current workflow.
 
