@@ -195,8 +195,10 @@ void OnPresent(void* opaque) noexcept{
  callbackInvoked.store(true,std::memory_order_release);
  const std::uint64_t nowMs=GetTickCount64();
  const std::uint64_t publishedAt=statePublishedAtMs.load(std::memory_order_acquire);
- if(!IsOverlayStateFresh(nowMs,publishedAt,kMaximumOverlayStateAgeMs)||
-    !visible.load(std::memory_order_acquire)||!opaque) {
+ const bool stateFresh=IsOverlayStateFresh(nowMs,publishedAt,kMaximumOverlayStateAgeMs);
+ const bool gameplayVisible=visible.load(std::memory_order_acquire);
+ const bool hasDiscArtwork=discArtworkAvailable.load(std::memory_order_acquire);
+ if(!radar::ShouldRenderMaskedOverlay(stateFresh,gameplayVisible,hasDiscArtwork)||!opaque) {
   if(thirdMeterReadback.cropSize!=0)ResetThirdMeterReadback();
   return;
  }

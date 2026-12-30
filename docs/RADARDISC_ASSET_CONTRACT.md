@@ -1,6 +1,6 @@
 # Radar disc asset contract
 
-## Optional distribution layout
+## Runtime asset requirement
 
 ```text
 GTA V/
@@ -9,7 +9,7 @@ GTA V/
     └── radardisc.png
 ```
 
-The ASI resolves the texture relative to its own module path, never relative to the process working directory.
+The PNG is an external runtime asset required for the masked ring to render. The ASI resolves it relative to its own module path, never relative to the process working directory. The binary can load without the PNG, but the overlay remains disabled until a valid asset is available.
 
 ## Image and rendering contract
 
@@ -20,12 +20,12 @@ The ASI resolves the texture relative to its own module path, never relative to 
 - The directional fill mesh clips each meter to its fixed 120-degree sector. Health (right) and special ability / oxygen (left) retain the colored area below a horizontal boundary, so depletion proceeds from top to bottom. Armor (bottom) retains the area left of a vertical boundary, so depletion proceeds from right to left. The optional liquid edge adapts the authored `Bully-ish-HudUi` two-sine mechanic (frequencies 2.2 and 3.7, time speeds 2.4 and 1.65, secondary amplitude ratio 0.28). Its amplitude is limited by 1.2% of the full disc diameter and 18% of the current directional fill depth. The 48 subdivisions approximate the moving boundary within the sector; the wave no longer changes the fill direction or expands the fill radially. Health uses phase 0.0; armor and ability/oxygen use phase 1.4. No RenderWare or Bully-specific game hooks are transplanted.
 - The overlay has exactly three equal 120-degree status sectors: health on the right, armor on the bottom, and special ability on the left. Their three shared divider strokes meet at 12, 4 and 8 o'clock. Oxygen replaces special ability in the same left-hand sector underwater; there is never a fourth sector. The texture supplies the perimeter artwork; generated geometry is limited to the three meter fills and three dividers.
 - The transparent center reveals the original live minimap. The purple field in the user's visual mock-up was preview-only and must never be baked into the distributed PNG.
-- `radardisc.png` does not replace Rockstar's `radarmasksm` or `radarmasklg`, and does not clip map tiles, blips or GPS. Those original game masks remain separate and untouched.
+- `radardisc.png` does not replace Rockstar's `radarmasksm` or `radarmasklg`, and does not clip map tiles, blips or GPS. Those source references remain separate. The user permits a separate manual `graphics.ytd` preparation limited to the two gameplay mask entries if research proves it necessary; the ASI never patches the archive at runtime, and pause-map entries remain untouched.
 - The decoder accepts bounded RGBA PNGs up to 16,384 pixels per axis and a 256 MiB decoded-image budget. 4K assets are supported. Non-square images are center-cropped to a square UV region instead of being stretched; square images use their full UV range. Actual allocation remains subject to the active D3D11 device.
 
 ## Failure behavior
 
-If the optional folder or PNG is missing, inaccessible, not a regular file, not a PNG, outside the supported resource bounds, or lacks both transparent and visible alpha pixels, use the opaque 1x1 mask only for geometry fallback and disable the texture-backed disc layer. Never render that white fallback as a visible disc. Do not crash the game and do not alter the original radar.
+If the folder or PNG is missing, inaccessible, not a regular file, not a PNG, outside the supported resource bounds, or lacks the required alpha/white-field pixels, disable the entire ASI-owned ring overlay. Do not draw unmasked meter fills or divider geometry using the opaque 1x1 fallback. The fallback may remain available to isolated geometry tests, but the runtime fails closed until the real artwork is loaded. Do not crash the game and do not alter the original radar.
 
 The ASI-relative path resolver, WIC RGBA decoder, alpha validation, D3D11 texture/SRV/sampler creation and shader sampling are implemented. The renderer draws the artwork texture as a quad and applies its alpha to the three directional fills and divider strokes. WARP/in-game appearance still requires verification with the user's actual PNG and target game; no visual success is claimed.
 

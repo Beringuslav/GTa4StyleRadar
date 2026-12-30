@@ -1,4 +1,5 @@
 #include "gt4sr/radar_mask_policy.hpp"
+#include "gt4sr/radar_overlay_visibility.hpp"
 
 #include <iostream>
 
@@ -41,6 +42,15 @@ namespace
 int main()
 {
     using namespace gt4sr::radar;
+
+    Check(ShouldRenderMaskedOverlay(true, true, true),
+        "masked ring renders when state, gameplay visibility and artwork are valid");
+    Check(!ShouldRenderMaskedOverlay(true, true, false),
+        "missing disc artwork disables the ring instead of drawing unmasked fills");
+    Check(!ShouldRenderMaskedOverlay(false, true, true),
+        "stale state disables masked ring rendering");
+    Check(!ShouldRenderMaskedOverlay(true, false, true),
+        "non-gameplay visibility disables masked ring rendering");
 
     const RadarContext small = ClassifyRadarContext(true, false, false, false);
     Check(small == RadarContext::GameplaySmall,
