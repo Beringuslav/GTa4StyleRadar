@@ -46,6 +46,8 @@ int main()
 
     ScriptHookVApi api{};
     Check(!api.IsComplete(), "empty API table is incomplete");
+    Check(api.ResolvedExportMask() == 0,
+        "empty API table reports no resolved exports");
 
     api.scriptWait = &MockScriptWait;
     api.scriptRegister = &MockScriptRegister;
@@ -54,6 +56,8 @@ int main()
     api.nativePush64 = &MockNativePush64;
     api.nativeCall = &MockNativeCall;
     Check(api.IsComplete(), "all required API functions make the table complete");
+    Check(api.ResolvedExportMask() == 0x3Fu,
+        "all six Script Hook V exports are represented in the diagnostic mask");
 
     constexpr std::uint64_t expectedHash = 0x11FE353CF9733E6FULL;
     constexpr std::uint64_t firstArgument = 0x12345678ULL;
