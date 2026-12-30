@@ -93,22 +93,23 @@ void RunRadarStateSampler() {
   }
   const bool gameplayContext=IsGameplayRadarContext();
   const bool visible=paletteReady&&gameplayContext;
-  if(visible&&now-lastMeterSample>=50) {
+  if(now-lastMeterSample>=50) {
    const auto player=g_api.Invoke(kPlayerId,{});
    const auto ped=g_api.Invoke(kGetPlayerPed,{player});
    underwaterContext=false;
    if(ped!=0) {
-    const double health=double(std::int32_t(g_api.Invoke(kHealth,{ped})));
-    const double maxHealth=double(std::int32_t(g_api.Invoke(kMaxHealth,{ped})));
-    const double armor=double(std::int32_t(g_api.Invoke(kArmor,{ped})));
-    const double maxArmor=double(std::int32_t(g_api.Invoke(kMaxArmor,{player})));
-    if(std::isfinite(health)&&std::isfinite(maxHealth)&&std::isfinite(armor)&&
-       std::isfinite(maxArmor)&&maxHealth>100.0) {
-     h=std::clamp((health-100.0)/(maxHealth-100.0),0.0,1.0);
-     a=maxArmor>0.0?std::clamp(armor/maxArmor,0.0,1.0):0.0;
-     healthColor=radar::SelectHealthMeterColor(h,green,red);
-    }
-
+     if(visible) {
+     const double health=double(std::int32_t(g_api.Invoke(kHealth,{ped})));
+     const double maxHealth=double(std::int32_t(g_api.Invoke(kMaxHealth,{ped})));
+     const double armor=double(std::int32_t(g_api.Invoke(kArmor,{ped})));
+     const double maxArmor=double(std::int32_t(g_api.Invoke(kMaxArmor,{player})));
+     if(std::isfinite(health)&&std::isfinite(maxHealth)&&std::isfinite(armor)&&
+        std::isfinite(maxArmor)&&maxHealth>100.0) {
+      h=std::clamp((health-100.0)/(maxHealth-100.0),0.0,1.0);
+      a=maxArmor>0.0?std::clamp(armor/maxArmor,0.0,1.0):0.0;
+      healthColor=radar::SelectHealthMeterColor(h,green,red);
+     }
+     }
     underwaterContext=g_api.Invoke(kIsPedSwimmingUnderWater,{ped})!=0;
     if(underwaterContext) {
      const double remaining=double(g_api.InvokeFloat(
