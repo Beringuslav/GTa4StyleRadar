@@ -185,7 +185,7 @@ def _extract_health_type_three_layout(setup_body: str) -> dict[str, Any]:
         'attachmovie("golf"' in normalized_branch
         or "attachmovie('golf'" in normalized_branch
     )
-    status_removed = "health_armour_ability.removeMovieClip(" in normalized_branch
+    status_removed = "health_armour_ability.removemovieclip(" in normalized_branch
     return {
         "branch_present": True,
         "golf_attached": golf_attached,
