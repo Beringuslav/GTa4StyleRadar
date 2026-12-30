@@ -2,7 +2,7 @@
 
 ## Scope and evidence status
 
-This document combines user-reported JPEXS/Gemini symbol-inventory findings with public, cross-build ActionScript research. A complete target-build `MINIMAP.as` export, including the relevant method bodies, was not present in the project materials reviewed; earlier notes recorded that the exported script section was truncated. The user's installed GTA V Legacy version is reported as 1.0.3725.0, but the reported symbol inventory has not been tied to a verified `.gfx` byte hash or extraction record.
+This document combines user-reported JPEXS/Gemini symbol-inventory findings with public, cross-build ActionScript research. A complete target-build `MINIMAP.as` export, including the relevant method bodies, was not present in the project materials reviewed; earlier notes recorded that the exported script section was truncated. The user's confirmed working GTA V Legacy version is 1.0.3889.0. The earlier symbol inventory and supplied modified movie still need to be tied to a verified `.gfx` byte hash and extraction record before making binary-provenance claims.
 
 The symbol and child-group names below are user-reported JPEXS findings. Exact target method signatures, method bodies, attach/remove/visibility operations, numeric transforms, and timeline bounds must not be described as confirmed until the full target export or direct JPEXS timeline measurements are available. Public decompiles are comparative evidence only. None of this establishes native-side call sites, runtime hook addresses, or renderer behavior not present in the inspected source.
 
@@ -90,7 +90,7 @@ The supplied `MINIMAP` package does not yet establish:
 3. The full map controller: map coordinates, zoom, rotation, normal/expanded modes, and layer updates.
 4. Whether blips, labels, and GPS share the `CONTENT` mask or use additional display/render paths.
 5. The runtime method by which the target GTA V Legacy build applies the mask to the gameplay radar.
-6. Whether the pasted export exactly matches GTA V Legacy 1.0.3725.0.
+6. Whether the pasted export exactly matches GTA V Legacy 1.0.3889.0.
 
 ## Next evidence to inspect
 
@@ -107,7 +107,7 @@ Do not spend time collecting more one-off blip colour classes unless a later fin
 - Keep the original GTA V map, blip, GPS, and Scaleform behavior as the foundation.
 - Preserve the original health/armour presentation and contextual ability/air handoff.
 - Keep the original low-health and low-air warning behavior unless later verified evidence requires a build-specific adaptation.
-- Do not modify or replace `minimap.gfx` as a project installation requirement.
+- Treat the user-supplied modified gameplay `minimap.gfx` as a core candidate integration asset. Inspect and compare it with the original before packaging; if its mask/layout changes are validated, manual installation may be required. Do not patch GFX at runtime, and keep `minimap_main_map.gfx` plus pause-menu map assets untouched.
 - Do not modify pause-menu maps; the project scope remains the gameplay HUD radar only.
 - Treat this document as analysis evidence, not approval for runtime hooks. Any runtime integration still requires build-matched verification and fail-safe handling for unknown builds.
 

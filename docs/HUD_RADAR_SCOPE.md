@@ -26,7 +26,7 @@ The component boundary is recorded in [FRONTEND_RADAR_COMPONENTS.md](FRONTEND_RA
 
 ## Runtime-only ASI rule
 
-The ASI must not modify, patch, replace, or ship a modified `minimap.gfx`. Publicly extracted ActionScript may be inspected read-only to identify original clips and update paths. At runtime, the ASI must selectively hide only the original HUD visuals that the new overlay replaces. It must not disable the whole minimap movie or interfere with map rendering, blip updates, GPS, satnav, air meter, aircraft indicators, or interior behavior. The new ring is an ASI-owned overlay. The exact per-element suppression mechanism remains unverified and is a mandatory research gate.
+The ASI must not patch GFX files at runtime. The user has supplied a modified gameplay `minimap.gfx` that reportedly improves the radar mask and removes/reduces unwanted fragments around the circular gameplay radar. This is a core candidate integration asset and may become a manual installation requirement after target-build comparison and validation; do not dismiss it or substitute a decorative overlay for its masking behavior. Preserve the original file for rollback. `minimap_main_map.gfx` and all pause-menu map resources remain read-only and out of scope. At runtime, the ASI must selectively hide only the original HUD visuals that the new overlay replaces. It must not disable the whole minimap movie or interfere with map rendering, blip updates, GPS, satnav, air meter, aircraft indicators, or interior behavior. The exact per-element suppression mechanism remains a separate research gate.
 
 ## Research and implementation rule
 

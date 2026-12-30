@@ -257,6 +257,40 @@ def _extract_health_type_three_layout(setup_body: str) -> dict[str, Any]:
     }
 
 
+
+def _extract_mask_contract(
+    initialise_body: str,
+    methods: dict[str, dict[str, Any]],
+) -> dict[str, Any]:
+    """Report the exact mask target and the separate SET_MASK storage method."""
+    direct_assignments = [
+        {
+            "target": match.group("target"),
+            "mask": match.group("mask").strip(),
+        }
+        for match in re.finditer(
+            r"\\b(?P<target>[A-Za-z_$][\\w$]*)\\s*\\.\\s*setMask\\s*"
+            r"\\(\\s*(?P<mask>[^)]+?)\\s*\\)",
+            initialise_body,
+            re.IGNORECASE,
+        )
+    ]
+    set_mask_body = methods.get("SET_MASK", {}).get("body", "")
+    stores_argument = bool(re.search(
+        r"\\b(?:this\\s*\\.\\s*)?MINIMAP_MASK\\s*=\\s*maskMC\\s*;",
+        set_mask_body,
+        re.IGNORECASE,
+    ))
+    move_mask_body = methods.get("MOVE_MAPMASKSQUARE", {}).get("body", "")
+    move_mask_empty = not bool(re.sub(r"[\\s;]+", "", move_mask_body))
+    return {
+        "direct_set_mask_assignments": direct_assignments,
+        "set_mask_stores_argument": stores_argument,
+        "move_map_mask_square_present": "MOVE_MAPMASKSQUARE" in methods,
+        "move_map_mask_square_empty": move_mask_empty,
+    }
+
+
 def analyze_source(source: str, source_path: str = "<memory>") -> dict[str, Any]:
     """Return a build-specific report without assuming fixed signatures."""
     methods = extract_methods(source)
@@ -264,6 +298,7 @@ def analyze_source(source: str, source_path: str = "<memory>") -> dict[str, Any]
     setup_body = methods.get("SETUP_HEALTH_ARMOUR", {}).get("body", "")
     initialise_body = methods.get("INITIALISE", {}).get("body", "")
     type_three_layout = _extract_health_type_three_layout(setup_body)
+    mask_contract = _extract_mask_contract(initialise_body, methods)
 
     features = {
         "small_status_layout": "HEALTH_ARMOUR_ABILITY_SMALL" in setup_body,
@@ -345,6 +380,7 @@ def analyze_source(source: str, source_path: str = "<memory>") -> dict[str, Any]
         "methods": method_report,
         "visibility_methods": visibility_method_report,
         "health_type_3_layout": type_three_layout,
+        "mask_contract": mask_contract,
         "features": features,
         "blip_presentation_methods": blip_methods,
         "blip_position_method_candidates": blip_position_candidates,

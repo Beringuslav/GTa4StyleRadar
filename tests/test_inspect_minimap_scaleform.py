@@ -246,6 +246,15 @@ class MinimapScaleformInspectorTests(unittest.TestCase):
         self.assertTrue(report["features"]["map_content_mask_applied"])
         self.assertTrue(report["features"]["mask_method_present"])
 
+    def test_reports_exact_mask_target_and_separate_mask_storage(self):
+        report = analyze_source(SAMPLE)
+        self.assertEqual(
+            report["mask_contract"]["direct_set_mask_assignments"],
+            [{"target": "CONTENT", "mask": "TIMELINE.mapMask"}],
+        )
+        self.assertTrue(report["mask_contract"]["set_mask_stores_argument"])
+        self.assertFalse(report["mask_contract"]["move_map_mask_square_present"])
+
     def test_missing_method_is_reported(self):
         source = SAMPLE.replace(
             "function SET_ABILITY_BAR(newAbilityValue, wasAdded, capacity)",
