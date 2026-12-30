@@ -27,6 +27,7 @@ add_library(GTa4StyleRadar SHARED
     src/d3d11_pixel_readback.cpp
     src/d3d11_context_state_guard.cpp
     src/d3d11_ring_renderer.cpp
+    src/radar_overlay_runtime.cpp
 )
 target_include_directories(GTa4StyleRadar PRIVATE include)
 target_compile_features(GTa4StyleRadar PRIVATE cxx_std_17)
@@ -92,6 +93,7 @@ if(BUILD_TESTING)
         src/ring_geometry.cpp
     )
     target_include_directories(GTa4StyleRadarRuntimeDiagnosticsTests PRIVATE include)
+    target_compile_definitions(GTa4StyleRadarRuntimeDiagnosticsTests PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
     target_link_libraries(GTa4StyleRadarRuntimeDiagnosticsTests PRIVATE Version d3d11 dxgi)
     target_compile_features(GTa4StyleRadarRuntimeDiagnosticsTests PRIVATE cxx_std_17)
     add_test(NAME GTa4StyleRadar.RuntimeDiagnostics COMMAND GTa4StyleRadarRuntimeDiagnosticsTests)
