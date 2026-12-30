@@ -13,4 +13,5 @@ namespace gt4sr::runtime {
 void SetRadarOverlayMaskImage(assets::Rgba8Image&& image, bool hasDiscArtwork) noexcept;
  bool IsRadarOverlayCallbackRegistrationRequested() noexcept;
  bool WasRadarOverlayCallbackInvoked() noexcept;
+ bool GetRadarOverlayAbilitySample(double& normalizedValue) noexcept;
 }

@@ -75,6 +75,7 @@ void RunRadarStateSampler() {
  radar::Rgba8 healthColor{},thirdColor{};
  ULONGLONG lastMeterSample=0,lastPaletteSample=0;
  bool logged=false,callbackInvocationLogged=false,visibilityLogged=false,paletteLogged=false;
+ ULONGLONG lastMeterDiagnostic=0;
  bool underwaterContext=false;
  double diveStartRemainingSeconds=0.0;
  std::uint64_t divePed=0;
@@ -203,6 +204,17 @@ void RunRadarStateSampler() {
     }
    }
 PublishRadarOverlayState(visible,h,a,third,healthColor,blue,thirdColor,separator,underwaterContext,red);
+  if(now-lastMeterDiagnostic>=5000) {
+   double sampledAbility=0.0;
+   const bool hasSample=GetRadarOverlayAbilitySample(sampledAbility);
+   char meterLine[384]{};
+   std::snprintf(meterLine,sizeof(meterLine),
+    "[GTa4StyleRadar] meter_snapshot visible=%u health=%.4f armor=%.4f third=%.4f third_source=%s ability_sample_valid=%u ability_sample=%.4f underwater=%u player_ped_available=%u\\r\\n",
+    visible?1U:0U,h,a,third,underwaterContext?"per_dive_remaining_breath":"original_ability_pixel_sample",
+    hasSample?1U:0U,sampledAbility,underwaterContext?1U:0U,playerPedAvailable?1U:0U);
+   AppendRuntimeLog(g_owner,meterLine);
+   lastMeterDiagnostic=now;
+  }
   if(visible&&!logged) {
    AppendRuntimeLog(g_owner,"[GTa4StyleRadar] gameplay_ring_overlay=directional_three_segment_visual_test_candidate segment_layout=health_right_armor_bottom_ability_left health_fill=top_to_bottom armor_fill=right_to_left ability_and_oxygen_fill=top_to_bottom color_source=GET_HUD_COLOUR health_source=GET_ENTITY_HEALTH armor_source=GET_PED_ARMOUR special_ability_source=original_SET_ABILITY_BAR_read_only_frame_sample_on_land underwater_air_source=GET_PLAYER_UNDERWATER_TIME_REMAINING_over_dive_start_baseline original_meter_visibility=health_armour_request_air_and_ability_hidden_underwater_ability_clip_preserved_on_land pause_gate=IS_PAUSE_MENU_ACTIVE+GET_PAUSE_MENU_STATE+fresh_script_snapshot\r\n");
    logged=true;

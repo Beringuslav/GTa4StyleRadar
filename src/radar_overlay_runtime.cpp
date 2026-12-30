@@ -21,6 +21,8 @@ using Microsoft::WRL::ComPtr;
 std::atomic<bool> registrationRequested{false},callbackInvoked{false},visible{false},waveEffectEnabled{true},discArtworkAvailable{false};
 std::atomic<std::uint32_t> healthRatio{0},armorRatio{0},thirdSegmentRatio{0},healthColor{0},armorColor{0},abilityColor{0},separatorColor{0},airWarningColor{0};
 std::atomic<bool> underwaterMeterActive{false};
+std::atomic<std::uint32_t> sampledAbilityRatio{0};
+std::atomic<bool> sampledAbilityValid{false};
 std::atomic<std::uint64_t> statePublishedAtMs{0};
 radar::D3D11RingRenderer renderer;
 std::mutex maskImageMutex;
@@ -211,6 +213,7 @@ void OnPresent(void* opaque) noexcept{
  const bool hasDiscArtwork=discArtworkAvailable.load(std::memory_order_acquire);
  if(!ShouldRenderMaskedOverlay(stateFresh,gameplayVisible,hasDiscArtwork)||!opaque) {
   if(thirdMeterReadback.cropSize!=0)ResetThirdMeterReadback();
+  sampledAbilityValid.store(false,std::memory_order_release);
   return;
  }
  auto* chain=static_cast<IDXGISwapChain*>(opaque); DXGI_SWAP_CHAIN_DESC sd{};
@@ -258,6 +261,14 @@ void OnPresent(void* opaque) noexcept{
    device.Get(),context.Get(),back.Get(),vp.TopLeftX+cx,vp.TopLeftY+cy,
    mapRadius,&abilityCandidate,1,sampledAbility);
  }
+ if(airContext||!hasAbilitySample) {
+  sampledAbilityValid.store(false,std::memory_order_release);
+ } else {
+  sampledAbilityRatio.store(static_cast<std::uint32_t>(
+   std::lround(std::clamp(sampledAbility,0.0,1.0)*10000.0)),
+   std::memory_order_relaxed);
+  sampledAbilityValid.store(true,std::memory_order_release);
+ }
  const double tv=airContext?publishedThird:
   (hasAbilitySample?sampledAbility:publishedThird);
  const radar::Rgba8 renderedThirdColor=airContext
@@ -290,6 +301,8 @@ void UnregisterRadarOverlayCallback(const ScriptHookVApi& api) noexcept{
  renderer.Reset();rendererDevice.Reset();initAttempted=false;ResetThirdMeterReadback();
  {std::lock_guard<std::mutex> lock(maskImageMutex);maskImage={};}
  discArtworkAvailable.store(false,std::memory_order_release);
+ sampledAbilityRatio.store(0,std::memory_order_relaxed);
+ sampledAbilityValid.store(false,std::memory_order_release);
  visible.store(false,std::memory_order_release);
  statePublishedAtMs.store(0,std::memory_order_release);
 }
@@ -310,4 +323,10 @@ void SetRadarOverlayMaskImage(assets::Rgba8Image&& image,bool hasDiscArtwork) no
 }
 bool IsRadarOverlayCallbackRegistrationRequested() noexcept{return registrationRequested.load(std::memory_order_acquire);}
 bool WasRadarOverlayCallbackInvoked() noexcept{return callbackInvoked.load(std::memory_order_acquire);}
+bool GetRadarOverlayAbilitySample(double& normalizedValue) noexcept {
+ normalizedValue=0.0;
+ if(!sampledAbilityValid.load(std::memory_order_acquire))return false;
+ normalizedValue=double(sampledAbilityRatio.load(std::memory_order_relaxed))/10000.0;
+ return true;
+}
 }
