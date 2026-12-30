@@ -1,0 +1,73 @@
+#include "gt4sr/radar_overlay_runtime.hpp"
+#include "gt4sr/d3d11_ring_renderer.hpp"
+#include "gt4sr/ring_geometry.hpp"
+#include <Windows.h>
+#include <dxgi.h>
+#include <wrl/client.h>
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <cstdint>
+namespace gt4sr::runtime {
+namespace {
+using Microsoft::WRL::ComPtr;
+std::atomic<bool> registered{false},visible{false};
+std::atomic<std::uint32_t> healthRatio{0},armorRatio{0},healthColor{0},armorColor{0},abilityColor{0},outlineColor{0};
+radar::D3D11RingRenderer renderer;
+ComPtr<ID3D11Device> rendererDevice;
+bool initAttempted=false;
+std::uint32_t Pack(const radar::Rgba8& c) noexcept{return std::uint32_t(c.r)|(std::uint32_t(c.g)<<8)|(std::uint32_t(c.b)<<16)|(std::uint32_t(c.a)<<24);}
+radar::Rgba8 Unpack(std::uint32_t c) noexcept{return {std::uint8_t(c),std::uint8_t(c>>8),std::uint8_t(c>>16),std::uint8_t(c>>24)};}
+void OnPresent(void* opaque) noexcept{
+ if(!registered.load(std::memory_order_acquire)||!visible.load(std::memory_order_acquire)||!opaque)return;
+ auto* chain=static_cast<IDXGISwapChain*>(opaque); DXGI_SWAP_CHAIN_DESC sd{};
+ if(FAILED(chain->GetDesc(&sd))||!sd.OutputWindow||!sd.BufferDesc.Width||!sd.BufferDesc.Height)return;
+ ComPtr<ID3D11Device> device;
+ if(FAILED(chain->GetDevice(__uuidof(ID3D11Device),reinterpret_cast<void**>(device.GetAddressOf())))||!device)return;
+ if(rendererDevice.Get()!=device.Get()){renderer.Reset();rendererDevice=device;initAttempted=false;}
+ ComPtr<ID3D11DeviceContext> context;device->GetImmediateContext(context.GetAddressOf());if(!context)return;
+ if(!renderer.IsInitialized()){if(initAttempted)return;initAttempted=true;if(!renderer.Initialize(device.Get(),context.Get()))return;}
+ ComPtr<ID3D11Texture2D> back;
+ if(FAILED(chain->GetBuffer(0,__uuidof(ID3D11Texture2D),reinterpret_cast<void**>(back.GetAddressOf())))||!back)return;
+ ComPtr<ID3D11RenderTargetView> target;
+ if(FAILED(device->CreateRenderTargetView(back.Get(),nullptr,target.GetAddressOf()))||!target)return;
+ UINT n=1;D3D11_VIEWPORT vp{};context->RSGetViewports(&n,&vp);
+ if(n!=1||!std::isfinite(vp.Width)||!std::isfinite(vp.Height)||vp.Width<=0||vp.Height<=0)return;
+ // User-provided gameplay minimap_mask: align L/B, pos .020/.032, size .111/.159.
+ constexpr double x=.020,y=.032,w=.111,h=.159;
+ const double cx=(x+w*.5)*vp.Width,cy=(1.0-y-h*.5)*vp.Height;
+ const double radius=std::min(w*vp.Width,h*vp.Height)*.5+2.0;
+ if(!std::isfinite(radius)||radius<12.0)return;
+ radar::RingBandGeometry band{};if(!radar::BuildRingBandGeometry(1.0,.115,band))return;
+ const double hv=double(healthRatio.load(std::memory_order_relaxed))/10000.0;
+ const double av=double(armorRatio.load(std::memory_order_relaxed))/10000.0;
+ // Ability/air is left empty until a verified live source is connected.
+ radar::RingRenderPlan plan{};
+ if(!radar::BuildRingRenderPlan(band,{hv,av,0.0},{1.0,1.0,1.0},.022,.018,plan))return;
+ radar::D3D11RingRenderStyle style{};
+ style.meterColors={Unpack(healthColor.load()),Unpack(armorColor.load()),Unpack(abilityColor.load())};
+ style.outlineColor=Unpack(outlineColor.load());
+ radar::D3D11RingRenderSettings settings{};settings.centerX=cx;settings.centerY=cy;
+ settings.pixelsPerUnit=radius;settings.elapsedSeconds=double(GetTickCount64())/1000.0;
+ settings.subdivisionsAcrossBand=24;settings.subdivisionsPerFullCircle=256;
+ renderer.Render(target.Get(),plan,style,settings);
+}
+}
+bool RegisterRadarOverlayCallback(const ScriptHookVApi& api) noexcept{
+ if(!api.HasPresentCallbackApi())return false;
+ bool expected=false;if(!registered.compare_exchange_strong(expected,true,std::memory_order_acq_rel))return true;
+ api.RegisterPresentCallback(&OnPresent);return true;
+}
+void UnregisterRadarOverlayCallback(const ScriptHookVApi& api) noexcept{
+ if(registered.exchange(false,std::memory_order_acq_rel))api.UnregisterPresentCallback(&OnPresent);
+ renderer.Reset();rendererDevice.Reset();initAttempted=false;visible.store(false,std::memory_order_release);
+}
+void PublishRadarOverlayState(bool show,double h,double a,const radar::Rgba8& hc,const radar::Rgba8& ac,const radar::Rgba8& yc,const radar::Rgba8& oc) noexcept{
+ const auto ratio=[](double v) noexcept -> std::uint32_t{return std::isfinite(v)?std::uint32_t(std::lround(std::clamp(v,0.0,1.0)*10000.0)):0;};
+ healthRatio.store(ratio(h),std::memory_order_relaxed);armorRatio.store(ratio(a),std::memory_order_relaxed);
+ healthColor.store(Pack(hc),std::memory_order_relaxed);armorColor.store(Pack(ac),std::memory_order_relaxed);
+ abilityColor.store(Pack(yc),std::memory_order_relaxed);outlineColor.store(Pack(oc),std::memory_order_relaxed);
+ visible.store(show,std::memory_order_release);
+}
+bool IsRadarOverlayCallbackRegistered() noexcept{return registered.load(std::memory_order_acquire);}
+}
