@@ -103,7 +103,6 @@ if(BUILD_TESTING)
 
     add_library(GTa4StyleRadarScriptHookVApiFixture SHARED
         tests/scripthookv_api_fixture.cpp
-        tests/scripthookv_api_fixture.def
     )
     target_compile_features(GTa4StyleRadarScriptHookVApiFixture PRIVATE cxx_std_17)
     set_target_properties(GTa4StyleRadarScriptHookVApiFixture PROPERTIES

@@ -6,12 +6,12 @@ namespace
     UINT64 g_nativeResult = 0xC0FFEEULL;
 }
 
-extern "C"
-{
-    void FixtureScriptWait(DWORD) {}
-    void FixtureScriptRegister(HMODULE, void (*)()) {}
-    void FixtureScriptUnregister(HMODULE) {}
-    void FixtureNativeInit(UINT64) {}
-    void FixtureNativePush64(UINT64) {}
-    PUINT64 FixtureNativeCall() { return &g_nativeResult; }
-}
+// Keep C++ linkage: MSVC emits the same decorated export names used by
+// the x64 Script Hook V SDK, allowing the production resolver to be tested
+// against real GetProcAddress lookups rather than .def aliases.
+__declspec(dllexport) void scriptWait(DWORD) {}
+__declspec(dllexport) void scriptRegister(HMODULE, void (*)()) {}
+__declspec(dllexport) void scriptUnregister(HMODULE) {}
+__declspec(dllexport) void nativeInit(UINT64) {}
+__declspec(dllexport) void nativePush64(UINT64) {}
+__declspec(dllexport) PUINT64 nativeCall() { return &g_nativeResult; }

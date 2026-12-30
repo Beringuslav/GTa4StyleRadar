@@ -1,8 +1,0 @@
-LIBRARY GTa4StyleRadarScriptHookVApiFixture
-EXPORTS
-    "?scriptWait@@YAXK@Z"=FixtureScriptWait
-    "?scriptRegister@@YAXPEAUHINSTANCE__@@P6AXXZ@Z"=FixtureScriptRegister
-    "?scriptUnregister@@YAXPEAUHINSTANCE__@@@Z"=FixtureScriptUnregister
-    "?nativeInit@@YAX_K@Z"=FixtureNativeInit
-    "?nativePush64@@YAX_K@Z"=FixtureNativePush64
-    "?nativeCall@@YAPEA_KXZ"=FixtureNativeCall
