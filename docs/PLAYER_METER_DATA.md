@@ -1,6 +1,6 @@
 # Player meter data sources
 
-Research status: public native references and user-supplied target ActionScript findings. The runtime reads health/armor through the existing native path and now samples the original Scaleform ability/air fill through asynchronous D3D11 frame readback. The pixel-derived third-segment value is a diagnostic first pass, not yet validated in-game. No third-segment placeholder, seconds-based approximation, or undocumented memory read is permitted.
+Research status: public native references and user-supplied target ActionScript findings. The runtime reads health/armor through natives, samples the land-based special-ability fill from the original Scaleform image, and normalizes underwater remaining breath against a per-dive start baseline. Both third-segment paths remain unverified in-game. No placeholder, fixed maximum breath duration, or undocumented memory read is permitted.
 
 ## Health
 
@@ -43,7 +43,7 @@ The user's original target `MINIMAP.as` confirms `SET_ABILITY_BAR(newAbilityValu
 
 The user's target `SET_AIR_BAR(newAirValue)` updates the air fill using the same `0.43` width scale, shows the air clip, and hides the ability clip. `HIDE_AIR_BAR()` hides air and runs the original rescale/handoff logic so the ability clip returns when the player is no longer underwater. Thus the original movie already owns the exact ability/air context switch. The current ASI must preserve these methods and their game-fed values.
 
-The runtime attempts to observe the original rendered fill without invoking a getter or changing the game's meter. Its D3D11 readback crop is a square sized from the estimated small-gameplay-mask bounds; it is not the exact Scaleform stage rectangle. The horizontal-run heuristic scales the target ActionScript's 0.43 width factor against a nominal 142-pixel reference crop. On land it searches the current yellow ability colour; underwater it searches both the light-blue air fill and the red low-air warning colour. A three-slot asynchronous readback accepts a colour run only after its start column and row remain stable across three completed samples. No fixed meter clip rectangle or percentage is asserted. The exact clip transforms remain unextracted from the GFX timeline, so this whole-crop scan remains diagnostic and can still match unrelated map/HUD colours; it must be validated against the target game's small and expanded radar layouts.
+The runtime samples the land-based ability fill from the original rendered HUD without invoking a getter or changing the game's meter. Its D3D11 readback crop is a square sized from the estimated small-gameplay-mask bounds; it is not the exact Scaleform stage rectangle. The horizontal-run heuristic scales the target ActionScript's 0.43 width factor against a nominal 142-pixel reference crop and accepts a colour run only after its start column and row remain stable across three completed samples. No fixed ability clip rectangle or percentage is asserted. The exact clip transforms remain unextracted from the GFX timeline, so this whole-crop scan remains diagnostic and can still match unrelated map/HUD colours. Underwater oxygen is acquired separately from `GET_PLAYER_UNDERWATER_TIME_REMAINING`: the first valid remaining-time sample after entering the underwater state becomes the per-dive baseline, and subsequent samples are normalized as `remaining / diveStartBaseline`, clamped to 0–1. This avoids a fixed breath-duration assumption and adapts to the player's current breath capacity; it still requires comparison with the target movie's displayed 0–100 air value in game.
 
 The preferred path is to preserve the game's own minimap Scaleform update flow for the ability bar, then change only its presentation into the yellow third of the ring. If that path does not expose enough information, the exact Legacy build's internal state must be researched before any custom read is implemented.
 
@@ -66,8 +66,8 @@ The intended presentation is therefore contextual, not four meters: Health + Arm
 
 Important limitations:
 
-- `GET_PLAYER_UNDERWATER_TIME_REMAINING` returns **seconds**, not a normalized 0–100 meter percentage. It must not be treated as a percentage.
-- Lung Capacity changes how long the character can stay submerged. A fixed divisor or hard-coded maximum would therefore misrepresent characters with different Lung Capacity values.
+- `GET_PLAYER_UNDERWATER_TIME_REMAINING` returns **seconds**, not a normalized 0–100 meter percentage. The runtime captures the first valid remaining-time sample of each dive as a baseline and normalizes subsequent samples against it; raw seconds are never treated as a percentage.
+- Lung Capacity changes how long the character can stay submerged. The per-dive baseline adapts to the current starting duration without a fixed divisor, but its correspondence to the target Scaleform's 0–100 display still requires in-game validation.
 - The setter `SET_PLAYER_UNDERWATER_BREATH_PERCENT_REMAINING` changes the breath resource; it is not a read operation and must not be used to obtain the current value.
 - The underwater-swimming native can identify a swimming-underwater state, but it does not itself provide the air percentage or prove that it reproduces every transition used by the original HUD.
 
@@ -86,9 +86,9 @@ Accordingly, the extracted ActionScript is read-only research evidence only. Do 
 
 ### Implementation decision
 
-The current experimental runtime does not call `GET_PLAYER_UNDERWATER_TIME_REMAINING` and does not divide seconds by a guessed maximum. It uses `IS_PED_SWIMMING_UNDER_WATER` only to select the contextual air-versus-ability palette, then samples the original rendered Scaleform fill. The target ActionScript source establishes that `SET_AIR_BAR` receives the game's normalized 0–100 display value; observing that fill preserves the game's own Lung Capacity scaling, scuba/mission overrides, depletion timing, and zero-air behavior without inventing a maximum-time formula.
+The current experimental runtime calls `GET_PLAYER_UNDERWATER_TIME_REMAINING` while `IS_PED_SWIMMING_UNDER_WATER` is true. The first valid remaining-time sample after entering the underwater state becomes the dive baseline; subsequent samples are divided by that baseline and clamped to 0–1. This avoids a fixed maximum-time assumption and adapts to the player's current breath capacity. On land, the special-ability value is still acquired through the read-only rendered-fill sampler. The target ActionScript source establishes that `SET_AIR_BAR` receives a normalized 0–100 display value, but the baseline ratio must still be compared with that value in the target Legacy build.
 
-This is a visual readback, not a native scalar getter. If the original clip is absent, occluded, or the sample is low-confidence, the runtime must not synthesize a value from seconds; the third segment remains empty until a valid original fill is observed. The readback remains experimental and requires validation in the target Legacy game.
+The land ability path is a visual readback, not a native scalar getter. If the original ability clip is absent, occluded, or the sample is low-confidence, the ability segment remains empty rather than synthesizing a percentage. Underwater oxygen uses the separate per-dive native remaining-time ratio. Both paths remain experimental and require validation in the target Legacy game.
 
 ## HUD palette colour retrieval — candidate, not yet verified
 
@@ -133,7 +133,7 @@ See [SCALEFORM_CLASS_RESEARCH.md](SCALEFORM_CLASS_RESEARCH.md) for the observed 
 
 ## Project rule
 
-No fabricated or approximated meter values. A segment may be implemented only when its input is a verified live game value. For the special ability, the current evidence favors adapting the original Scaleform path rather than polling a nonexistent documented scalar native. For underwater air, do not derive a percentage from seconds until the target build's true maximum-time behavior is known.
+No fabricated or approximated meter values. A segment may be implemented only when its input is a verified live game value. For the special ability, the current evidence favors adapting the original Scaleform path rather than polling a nonexistent documented scalar native. For underwater air, do not divide by a fixed or guessed maximum duration; the current runtime uses a per-dive remaining-time baseline and still requires comparison with the target Scaleform value.
 
 ## References
 
@@ -153,14 +153,14 @@ No fabricated or approximated meter values. A segment may be implemented only wh
 
 The public native catalogues examined so far do not expose a continuous scalar getter for the special-ability meter. The existing Scaleform method receives the value, but there is no documented standalone getter for reading that method's current arguments. The project must not substitute undocumented third-party memory offsets or guessed game globals.
 
-The current experimental runtime samples the original minimap meter pixels from the rendered frame. This is a read-only observation of the game's existing output; the ASI-owned ring consumes the sampled third-meter fill, but the original ability/air clips must remain rendered while this acquisition path is used:
+The current experimental runtime samples the original ability fill from the rendered frame on land. Underwater oxygen uses a per-dive native remaining-time ratio instead. The ability clip remains visible on land for read-only sampling; air and ability clips are suppressed underwater after the original rescale handoff:
 
 1. Use the Script Hook V SDK's documented Present callback, which runs immediately before the swap-chain Present call, to access the completed frame.
 2. Copy only the small screen region containing the original health, armor and third contextual meter into a D3D11 staging texture.
 3. Use an asynchronous event query to avoid mapping the staging texture before the GPU has completed the copy. Microsoft documents `CopySubresourceRegion` as asynchronous and `D3D11_QUERY_EVENT` / `GetData` as the completion mechanism.
 4. Run a CPU-side colour-run sampler over the copied pixels. Expected palette colours are supplied by the target HUD palette or inferred from the actual rendered pixels; RGB values are not hard-coded.
 5. Convert the contiguous filled width to a normalized visual fill. This reproduces the visible Scaleform meter state without reading undocumented game memory.
-6. The current experimental ring uses the stable sampled fill as its third-segment input. The original game's ability/air update methods remain untouched. The runtime currently submits only `SET_HEALTH_ARMOUR_BAR_VISIBLE(false)`; it deliberately does not call `SET_ABILITY_BAR_VISIBLE(false)` or `HIDE_AIR_BAR()`, because those calls would remove the rendered pixels that this sampler needs. Full original-meter suppression is therefore not implemented yet.
+6. On land, the third segment uses the stable read-only sample of the original ability fill. Underwater, it uses `GET_PLAYER_UNDERWATER_TIME_REMAINING` normalized against the first valid remaining-time sample of that dive. The runtime calls `HIDE_AIR_BAR()` then `SET_ABILITY_BAR_VISIBLE(false)` while submerged, and calls `HIDE_AIR_BAR()` once after surfacing. The ability clip remains visible on land for sampling, so full original-meter suppression is not yet implemented.
 
 The CPU sampler is implemented and unit-tested in `meter_pixel_sampler.cpp`. It reports normalized visual fill, run start column and row, run height, raw run width, observed colour and confidence. It is connected to the Present callback through the three-slot asynchronous D3D11 readback helper. A synthetic WARP test covers a full 142x142 stage and verifies that a 22-pixel fill against the 43-unit maximum returns the expected normalized value and pixel bounds.
 
@@ -170,11 +170,11 @@ The CPU sampler is implemented and unit-tested in `meter_pixel_sampler.cpp`. It 
 - The sample measures the rendered visual fill, not the underlying raw gameplay scalar. It is suitable only if matching the visible meter is the project's intended source of truth.
 - Anti-aliasing, alpha blending, post-processing, compression/format conversion and overlapping HUD elements can reduce confidence. Low-confidence samples must be rejected rather than fabricated.
 - A zero-filled bar and a missing/unrendered bar are distinguishable only when the caller has independently verified that the expected movie/layout is active.
-- Do not assume `SETUP_HEALTH_ARMOUR(3)` hides the original bars. The target code still attaches the big meter container and a `GOLF` clip with the same major indicator groups. Its visibility effect is unverified. The current runtime hides health/armour through its separate Scaleform setter but leaves ability and air visible. If a later suppression method removes those third-meter pixels, this sampler cannot read them unless a safe pre-suppression capture path is established.
+- Do not assume `SETUP_HEALTH_ARMOUR(3)` hides the original bars. The target code still attaches the big meter container and a `GOLF` clip with the same major indicator groups. Its visibility effect is unverified. The current runtime submits the health/armour setter, hides air and ability underwater, and preserves the land ability clip for sampling. If a later suppression method removes those third-meter pixels, this sampler cannot read them unless a safe pre-suppression capture path is established.
 - The Present callback must not call game natives. Any state gating and palette queries must be sampled on the Script Hook V script thread and transferred to the renderer as a thread-safe snapshot.
 - The pause-menu map remains excluded. No overlay or pixel patch may run while the pause menu is active or the active map context is uncertain.
 
-This read-only sampling path is enabled in the experimental runtime, but it is not production-verified and has not been validated in-game. The ASI-owned ring uses the sampled original Scaleform visual fill for the third segment; it does not replace the game's ability/air update logic. When the contextual meter is air, the ring also applies the original low-air warning threshold: below 33% it uses the HUD red warning colour, and at or above 33% it returns to light blue. This colour transition is driven by the sampled visual ratio, not by underwater seconds. Microsoft documents the required readback primitives:
+The land ability read-only sampling path and underwater per-dive ratio are enabled in the experimental runtime, but neither is production-verified or validated in-game. The ASI-owned ring does not replace the game's ability/air update logic. When the contextual meter is air, the ring applies the original low-air warning threshold: below 33% it uses the HUD red warning colour, and at or above 33% it returns to light blue. This colour transition is driven by the per-dive normalized ratio, not raw underwater seconds. Microsoft documents the required readback primitives:
 - `CopySubresourceRegion`: https://learn.microsoft.com/en-us/windows/desktop/api/d3d11/nf-d3d11-id3d11devicecontext-copysubresourceregion
 - Staging resources: https://learn.microsoft.com/en-us/windows/desktop/api/d3d11/ne-d3d11-d3d11_usage
 - Event queries and completion: https://learn.microsoft.com/en-us/windows/win32/direct3d11/how-to--use-dynamic-resources
