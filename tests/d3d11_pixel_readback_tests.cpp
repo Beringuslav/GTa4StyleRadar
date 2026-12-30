@@ -439,6 +439,30 @@ namespace
             }
         }
 
+        std::size_t visiblePixels = 0;
+        for (std::size_t offset = 3; offset < pixels.size(); offset += 4)
+        {
+            if (pixels[offset] > 0)
+            {
+                ++visiblePixels;
+            }
+        }
+        const std::uint8_t* healthSample = pixelAt(87, 50);
+        const std::uint8_t* armorSample = pixelAt(78, 87);
+        std::cerr << "Ring readback: visible=" << visiblePixels
+            << " health=(" << static_cast<int>(healthSample[0]) << ','
+            << static_cast<int>(healthSample[1]) << ','
+            << static_cast<int>(healthSample[2]) << ','
+            << static_cast<int>(healthSample[3]) << ") armor=("
+            << static_cast<int>(armorSample[0]) << ','
+            << static_cast<int>(armorSample[1]) << ','
+            << static_cast<int>(armorSample[2]) << ','
+            << static_cast<int>(armorSample[3]) << ") contour=("
+            << static_cast<int>(outerContour[0]) << ','
+            << static_cast<int>(outerContour[1]) << ','
+            << static_cast<int>(outerContour[2]) << ','
+            << static_cast<int>(outerContour[3]) << ")\\n";
+
         const bool centerTransparent = center[3] == 0;
         const bool healthRed = healthPixels > 100;
         const bool armorGreen = armorPixels > 40;
