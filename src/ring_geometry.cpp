@@ -307,9 +307,10 @@ namespace gt4sr::radar
         // depth is radial. The lower armor sector is traversed in reverse
         // angular order so its wave travels visually from left to right.
         const bool reverseHorizontal = std::fabs(segmentArc.startDegrees - 120.0) < 0.000001;
+        const double fullHeight = band.outerRadius * 2.0;
         const double filledHeight = band.thickness * value;
         const double amplitude = std::min(
-            band.thickness * 0.012,
+            fullHeight * 0.012,
             filledHeight * 0.18);
 
         const auto outerRadiusAt = [&](double segmentFraction) noexcept
@@ -349,10 +350,13 @@ namespace gt4sr::radar
 
             const RingVertex innerStart = PointOnCircle(band.innerRadius, startAngle);
             const RingVertex innerEnd = PointOnCircle(band.innerRadius, endAngle);
-            const RingVertex outerStart = PointOnCircle(
-                outerRadiusAt(startFraction), startAngle);
-            const RingVertex outerEnd = PointOnCircle(
-                outerRadiusAt(endFraction), endAngle);
+            // The authored source computes one wave height at each column's
+            // midpoint, then draws a flat quad for that column. Keep the same
+            // 48-step profile rather than smoothing it between column edges.
+            const double middleFraction = (startFraction + endFraction) * 0.5;
+            const double waveRadius = outerRadiusAt(middleFraction);
+            const RingVertex outerStart = PointOnCircle(waveRadius, startAngle);
+            const RingVertex outerEnd = PointOnCircle(waveRadius, endAngle);
 
             generated.push_back(innerStart);
             generated.push_back(innerEnd);

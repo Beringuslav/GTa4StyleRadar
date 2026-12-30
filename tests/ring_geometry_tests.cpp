@@ -212,6 +212,17 @@ int main()
         "wave preserves the source mechanic's 48 subdivisions across the segment");
 
     const std::vector<RingVertex> firstWave = waveVertices;
+    double waveMinimumRadius = band.outerRadius;
+    double waveMaximumRadius = band.innerRadius;
+    for (const RingVertex& vertex : firstWave)
+    {
+        const double radius = std::sqrt(vertex.x * vertex.x + vertex.y * vertex.y);
+        waveMinimumRadius = std::min(waveMinimumRadius, radius);
+        waveMaximumRadius = std::max(waveMaximumRadius, radius);
+    }
+    Check(waveMinimumRadius < 0.885 && waveMaximumRadius > 0.915,
+        "wave amplitude uses the full disc height and remains visible at normal scale");
+
     Check(BuildRingWaveFillTriangleVertices(
         band, health, 0.5, 2.0, 0.0, 48, waveVertices),
         "wave mesh can be regenerated at a later animation time");

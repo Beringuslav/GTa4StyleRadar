@@ -559,7 +559,7 @@ namespace gt4sr::radar
                     segmentArc,
                     normalizedValue,
                     settings.elapsedSeconds,
-                    settings.phaseOffset,
+                    settings.phaseOffset + (index == 0 ? 0.0 : 1.4),
                     settings.subdivisionsAcrossBand,
                     mesh)
                 : BuildRingRadialFillTriangleVertices(
