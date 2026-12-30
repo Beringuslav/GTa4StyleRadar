@@ -18,7 +18,7 @@ struct ScaleformProbeStatus {
  bool probeEnableDecisionResolved=false;
  bool probeEnabled=false;
 };
-bool RegisterScaleformProbe(HMODULE owner,bool fromDllAttach=false) noexcept;
+bool RegisterScaleformProbe(HMODULE owner) noexcept;
 void UnregisterScaleformProbe(HMODULE owner) noexcept;
 void SetScaleformProbeEnabled(bool enabled) noexcept;
 ScaleformProbeStatus GetScaleformProbeStatus() noexcept;

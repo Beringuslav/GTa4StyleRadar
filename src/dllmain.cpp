@@ -15,9 +15,8 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID)
     {
         DisableThreadLibraryCalls(instance);
 
-        // Follow the Script Hook V SDK startup pattern when the module is already
-        // loaded. If it is not present yet, the diagnostics worker retries later.
-        gt4sr::runtime::RegisterScaleformProbe(instance, true);
+        // Script Hook V registration and graphics callback setup are deferred
+        // until the diagnostics worker runs outside the loader lock.
 
         // Start a one-shot diagnostics worker. It performs no game hooks and
         // does not block the loader lock; all file I/O happens after DllMain.

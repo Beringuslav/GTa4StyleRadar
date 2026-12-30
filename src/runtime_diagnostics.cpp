@@ -208,15 +208,19 @@ namespace gt4sr::runtime
             return 0;
         }
 
-        // DllMain already attempted the SDK's normal registration path. If
-        // ScriptHookV.dll was not loaded yet, retry after it appears.
+        // Register only after DllMain has returned, outside the loader lock.
+        // Wait briefly for Script Hook V because load order is not guaranteed.
         for (unsigned attempt = 0;
              attempt < 300 && GetModuleHandleW(L"ScriptHookV.dll") == nullptr;
              ++attempt)
         {
             Sleep(100);
         }
-        RegisterScaleformProbe(self);
+        const bool scriptRegistered = RegisterScaleformProbe(self);
+        if (!scriptRegistered)
+        {
+            WriteLog(self, "[GTa4StyleRadar] scripthookv_registration=unavailable; runtime remains inactive\\r\\n");
+        }
 
         std::ostringstream log;
         log << "\r\n[GTa4StyleRadar] runtime diagnostics start\r\n";

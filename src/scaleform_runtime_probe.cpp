@@ -89,7 +89,7 @@ void ScriptMain() {
  RunRadarStateSampler();
 }
 }
-bool RegisterScaleformProbe(HMODULE owner,bool fromDllAttach) noexcept {
+bool RegisterScaleformProbe(HMODULE owner) noexcept {
  if(!owner)return false;
  if(g_registrationAttempted.load(std::memory_order_acquire))
   return g_scriptRegisterCallCompleted.load(std::memory_order_acquire);
@@ -103,7 +103,7 @@ bool RegisterScaleformProbe(HMODULE owner,bool fromDllAttach) noexcept {
   g_registrationAttempted.store(false,std::memory_order_release);
   g_owner=nullptr;g_scriptHookModule=nullptr;g_api={};return false;
  }
- if(fromDllAttach)RegisterRadarOverlayCallback(g_api);
+ if(g_api.HasPresentCallbackApi())RegisterRadarOverlayCallback(g_api);
  g_running.store(true,std::memory_order_release);
  g_api.Register(owner,&ScriptMain);
  g_scriptRegisterCallCompleted.store(true,std::memory_order_release);
