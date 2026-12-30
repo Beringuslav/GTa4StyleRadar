@@ -1,5 +1,4 @@
 #include "gt4sr/runtime_diagnostics.hpp"
-#include "gt4sr/scaleform_runtime_probe.hpp"
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -38,10 +37,10 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID)
                 "[GTa4StyleRadar] Could not start runtime diagnostics worker.\n");
         }
     }
-    else if (reason == DLL_PROCESS_DETACH)
-    {
-        gt4sr::runtime::UnregisterScaleformProbe(instance);
-    }
+    // The runtime worker pins this module before registering any callbacks.
+    // Do not call Script Hook V or D3D teardown APIs from DllMain under the
+    // loader lock. The ASI intentionally has process lifetime; explicit
+    // FreeLibrary-based unloading is unsupported.
 
     return TRUE;
 }

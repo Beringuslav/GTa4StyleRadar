@@ -94,6 +94,21 @@ namespace
         return path;
     }
 
+    bool PinModuleForProcessLifetime(HMODULE module) noexcept
+    {
+        if (module == nullptr)
+        {
+            return false;
+        }
+
+        HMODULE pinnedModule = nullptr;
+        return GetModuleHandleExW(
+            GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                GET_MODULE_HANDLE_EX_FLAG_PIN,
+            reinterpret_cast<LPCWSTR>(module),
+            &pinnedModule) != FALSE;
+    }
+
     void WriteLog(HMODULE module, const std::string& message)
     {
         std::lock_guard<std::mutex> lock(g_logMutex);
@@ -209,6 +224,16 @@ namespace gt4sr::runtime
             SetScaleformProbeEnabled(false);
             return 0;
         }
+
+        // Pin before registering callbacks so no callback can outlive this
+        // module if an ASI loader attempts to unload it.
+        if (!PinModuleForProcessLifetime(self))
+        {
+            WriteLog(self, "[GTa4StyleRadar] runtime_module_pin=failed; runtime remains inactive; no callbacks registered\r\n");
+            SetScaleformProbeEnabled(false);
+            return 0;
+        }
+        WriteLog(self, "[GTa4StyleRadar] runtime_module_pin=success; explicit_unload=unsupported\r\n");
 
         // Register only after DllMain has returned, outside the loader lock.
         // Wait briefly for Script Hook V because load order is not guaranteed.
