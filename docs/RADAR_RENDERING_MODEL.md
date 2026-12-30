@@ -50,11 +50,11 @@ The intended integration is runtime-only:
 - Preserve the original game's Scaleform movie and all of its native update paths.
 - Identify the exact original health/armor/ability clips that conflict with the new ring design.
 - Suppress only those specific gameplay-HUD elements through a target-build-verified runtime mechanism.
-- Leave satnav, distance, aircraft indicators, unrelated UI, and pause-menu content unchanged. The third ring segment is context-sensitive: it represents the 68% visual special-ability placeholder on land and the relative underwater-air estimate while the ped is swimming underwater. Do not add a fourth segment. Keep the original Scaleform air clip untouched until the active movie and a safe replacement-visibility method are verified.
+- Leave satnav, distance, aircraft indicators, unrelated UI, and pause-menu content unchanged. The third ring segment is context-sensitive: it represents the 68% visual special-ability placeholder on land and the relative underwater-air estimate while the ped is swimming underwater. Do not add a fourth segment. The current runtime submits `HIDE_AIR_BAR()` while underwater and immediately after surfacing, and keeps `SET_ABILITY_BAR_VISIBLE(false)` reasserted during gameplay; whether those calls hide only the intended target-build clips remains unverified.
 - First determine whether the original minimap Scaleform can be adapted through its existing meter clips and methods to produce the circular presentation while retaining its game-driven update/render path. Do not introduce an ASI-owned meter renderer unless a target-build-verified limitation makes the original path unsuitable.
 - Do not use the golf layout as a shortcut; it removes normal bars and may disturb satnav.
 
-The public sample class and method catalogs are structural research only. Their exact signatures and behavior must be checked against the installed GTA V Legacy build before any runtime interaction. The ASI must not call an unverified Scaleform method or assume a method signature from another build.
+The visibility method names and intended effects are supported by the user's supplied original/modified `MINIMAP.as` fragments. Cross-build community references corroborate the requested `minimap` handle pattern, but do not establish target-build behavior. The ASI submits only methods and argument types present in the user's supplied target source; successful native dispatch is not visual confirmation.
 
 ### Live meter methods in the minimap movie
 
@@ -62,7 +62,7 @@ Public Scaleform method catalogs identify methods for health, armor and ability 
 
 The preferred direction is to preserve the original game-driven value/update path and read the actual live state or original method inputs through a verified runtime adapter. Do not substitute guessed percentages or fight the game's per-frame updates with external polling. The current experimental geometry accepts meter values normalized against their maxima, clips each fill to its fixed 120-degree sector, and applies the agreed directional depletion boundary.
 
-The third segment follows the three-part design: special ability on land, underwater air in its place while swimming underwater, never a fourth segment. The current visual test uses a labelled 68% placeholder for special ability because no continuous ability getter is exposed through the verified native path. Underwater, it reads remaining breath seconds and normalizes against the value captured at the start of the current dive; this is a relative estimate and is not claimed to match the original Scaleform percentage. The original Scaleform air/ability presentation remains untouched.
+The third segment follows the three-part design: special ability on land, underwater air in its place while swimming underwater, never a fourth segment. The current visual test uses a labelled 68% placeholder for special ability because no continuous ability getter is exposed through the verified native path. Underwater, it reads remaining breath seconds and normalizes against the value captured at the start of the current dive; this is a relative estimate and is not claimed to match the original Scaleform percentage. The original Scaleform value-update paths remain active; the runtime only submits visibility requests for the conflicting clips. Their visible suppression is not yet verified.
 
 References:
 - https://fivem-minimaps.com/guides/fivem-minimap-scaleform-health-armour

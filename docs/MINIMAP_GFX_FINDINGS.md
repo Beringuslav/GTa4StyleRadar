@@ -157,6 +157,18 @@ The modified `SETUP_HEALTH_ARMOUR` initially sets `HEALTH_ARMOUR_ABILITY._visibl
 
 
 
+## External Scaleform visibility references (cross-build evidence)
+
+Community references corroborate that the `minimap` Scaleform owns status UI while the radar engine owns map content, blips, player arrow and GPS. They document two common health/armour suppression approaches:
+
+- CritteR's Cfx Forum guide (April 13, 2024) demonstrates replacing `SETUP_HEALTH_ARMOUR` with a golf-clip attachment and, separately, repeatedly calling `SETUP_HEALTH_ARMOUR(3)` through a requested `minimap` handle. A January 2026 follow-up reports that the first approach can remove the distance indicator; it recommends hiding `HEALTH_ARMOUR_BAR_MC` explicitly to preserve it. Reference: https://forum.cfx.re/t/how-to-remove-the-health-and-armour-bars-from-the-minimap-both-gfx-edit-and-lua-code-methods/5226665
+- JG Scripts' September 2, 2025 guide keeps the satnav attachment when replacing `SETUP_HEALTH_ARMOUR`, but still requires a modified `minimap.gfx`. Reference: https://blog.jgscripts.com/hiding-health-armour-bars-minimap-gfx
+- A September 2026 FiveM Scaleform guide describes `REQUEST_SCALEFORM_MOVIE("minimap")` as returning a handle to the running HUD movie, and explains that `SETUP_HEALTH_ARMOUR(3)` switches to the golf layout. It also notes that the game may rebuild the movie and reapply its own layout. Reference: https://fivem-minimaps.com/guides/fivem-minimap-scaleform-health-armour
+
+These are cross-build references, not proof of identical behavior in the target GTA V Legacy build. The user's supplied target-specific source remains authoritative: its `GOLF` symbol contains status-meter groups, and the modified source hides the relevant clips while preserving map, blips and GPS. Do not blindly replace the target layout with `SETUP_HEALTH_ARMOUR(3)`; doing so may change the satnav or attach a different status layout.
+
+The current ASI submits the target's individual visibility methods on each gameplay frame: `SET_HEALTH_ARMOUR_BAR_VISIBLE(false)`, `SET_ABILITY_BAR_VISIBLE(false)`, and `HIDE_AIR_BAR()` while underwater (plus the just-surfaced cleanup call). This mirrors the supplied source's separation of meter visibility from value updates and counters the game's recurring show/update path. Acceptance of a Scaleform call is not proof that the visible HUD clips are hidden; visual confirmation in the target game remains outstanding.
+
 ## Consolidated JPEXS symbol and asset inventory supplied by the user
 
 This section consolidates the user's December 29 JPEXS inspection notes (Parts B–F and follow-up observations). These findings were already supplied in the project conversation and must be treated as existing research; do not ask the user to repeat the symbol search or resend the same inventory.
