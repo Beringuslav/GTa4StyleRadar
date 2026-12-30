@@ -51,7 +51,7 @@ The intended integration is runtime-only:
 - Identify the exact original health/armor/ability clips that conflict with the new ring design.
 - Suppress only those specific gameplay-HUD elements through a target-build-verified runtime mechanism.
 - Leave satnav, distance, air meter, aircraft indicators, unrelated UI, and pause-menu content unchanged.
-- Add the three live ring segments as a separate ASI-owned overlay, driven by verified game values and colours.
+- First determine whether the original minimap Scaleform can be adapted through its existing meter clips and methods to produce the circular presentation while retaining its game-driven update/render path. Do not introduce an ASI-owned meter renderer unless a target-build-verified limitation makes the original path unsuitable.
 - Do not use the golf layout as a shortcut; it removes normal bars and may disturb satnav.
 
 The public sample class and method catalogs are structural research only. Their exact signatures and behavior must be checked against the installed GTA V Legacy build before any runtime interaction. The ASI must not call an unverified Scaleform method or assume a method signature from another build.
@@ -66,7 +66,7 @@ References:
 - https://fivem-minimaps.com/guides/fivem-minimap-scaleform-health-armour
 - https://tomgrobbe.com/fivem/scaleform/
 
-## 3. User-provided circular mask references and the separate ring overlay
+## 3. User-provided circular mask references and the separate decorative ring asset
 
 The user identified `radarmasksm.png` and `radarmasklg.png` as the starting mask references for the small and expanded gameplay radar. The previously identified archive location is `update/update.rpf/x64/textures/graphics.ytd`.
 
@@ -74,7 +74,7 @@ The user's description is that the black square/rectangular texture canvas conta
 
 The mask references establish the intended circular map shape, but they do not by themselves establish which standalone GTA V Legacy render stage loads or applies them, nor whether blips and GPS use the same clipping path. GTa4StyleRadar must preserve the game's own radar mechanisms and verify the correct mask application point for each supported executable build. Do not substitute a black overlay over a rectangular radar.
 
-The ASI-owned `radardisc/radardisc.png` is a separate visual ring overlay. It must preserve its transparent background. It does not replace the mask references, render the map, or prove circular clipping of map tiles, blips or GPS.
+The ASI-owned `radardisc/radardisc.png` is a separate decorative ring asset with a transparent background. It does not replace the mask references, render the map, or prove circular clipping of map tiles, blips or GPS. Its existence does not authorize replacing the original health/armor/ability/air meter renderer with custom D3D geometry.
 
 Cfx/FiveM exposes framework-specific rounded clipping and texture replacement APIs. Those APIs are not automatically available to a single-player external ASI and must not be called unless an equivalent standalone path is independently verified.
 

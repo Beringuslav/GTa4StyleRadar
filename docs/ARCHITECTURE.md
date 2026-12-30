@@ -17,7 +17,7 @@ The small HUD radar—and its expanded gameplay-HUD state where applicable—mus
 1. **Game-state acquisition** — obtain health, armor, protagonist identity, and special-ability state through verified interfaces or preserve the game's own live Scaleform value updates.
 2. **Radar map and clipping** — retain the original game-rendered map, blips, markers, GPS, rotation, zoom, and contextual radar states.
 3. **Original HUD element suppression** — identify the exact original Scaleform clips/components that should be hidden and suppress only those instances at runtime. Do not edit the movie file or disable the entire minimap movie.
-4. **Ring presentation** — render the three live 120-degree segments in an ASI-owned overlay, without taking ownership of the original map renderer.
+4. **Meter presentation** — adapt the original minimap Scaleform meter presentation first, preserving the game's own live update and render path. An ASI-owned renderer is a fallback only if a verified limitation prevents the original movie from producing the required circular presentation.
 5. **Native runtime helper** — implement only verified single-player runtime interfaces, with build-aware checks and safe teardown.
 
 ## Scaleform runtime-only constraints
@@ -26,7 +26,7 @@ The original `minimap.gfx` is read-only and must remain byte-for-byte untouched 
 
 The ASI must not disable the entire minimap movie: that could remove satnav, air meter, aircraft indicators, labels, or other original behavior. It must identify and hide only the specific original status visuals that the new ring replaces, while preserving the game's original update path and all unrelated clips. Candidate methods include verified runtime Scaleform clip visibility controls or a narrowly scoped HUD draw suppression hook; neither is approved until its availability, lifetime, and exact effect are proven for the target Legacy build.
 
-The ring itself should be drawn by an ASI-owned overlay. The original map renderer remains responsible for map tiles, blips, markers, GPS, and contextual radar states. Do not assume a public ActionScript sample's clip names or method signatures match the target build.
+The original minimap Scaleform is the first-choice presentation path for health, armor, special ability and air. Preserve its game-driven updates, capacities, contextual ability/air handoff, warning animations, colours and timing. Do not substitute a custom renderer simply to avoid investigating the original movie. Only if the target-build Scaleform is proven unable to produce the required circular geometry without modifying `minimap.gfx` may a custom presentation be considered; document the exact limitation before implementing it. The original map renderer remains responsible for map tiles, blips, markers, GPS and contextual radar states. Do not assume a public ActionScript sample's clip names or method signatures match the target build.
 
 ## Circular clipping strategy
 
@@ -89,7 +89,7 @@ Design boundaries for the remaining runtime integration:
 - GameState: validated reads of player and ability state, unless the original movie already supplies the required values.
 - RadarAssets: locate the external `radardisc/radardisc.png` ring texture beside the ASI; preserve the user-provided circular `radarmasksm` / `radarmasklg` references and the game's Scaleform assets without modification.
 - RadarLayout: normal/expanded map geometry, aspect ratio and safe-zone handling.
-- RingPresentation: health, armor and ability arcs.
+- MeterPresentation: first adapt the original minimap Scaleform; keep custom ring geometry/rendering as a gated fallback only.
 - BuildCompatibility: runtime PE identity, executable section views and per-build signature profiles.
 - RuntimeDiagnostics: read-only startup fingerprint and radar-asset report.
 

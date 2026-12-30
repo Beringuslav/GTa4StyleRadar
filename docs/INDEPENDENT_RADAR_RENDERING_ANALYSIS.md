@@ -86,9 +86,9 @@ Questions:
 
 Required result: preserve satnav, air meter, aircraft indicators, labels, and unrelated HUD. Never use a state-changing ability native to obtain a meter reading. A boolean "meter full" state is not a percentage.
 
-### E. Custom ring overlay
+### E. Original meter rendering and presentation
 
-A Direct3D presentation callback can be investigated as a possible place to draw the external `radardisc/radardisc.png` overlay and three ring segments. It is not a substitute for clipping the original map, blips, or GPS.
+Investigate the original minimap Scaleform meter pipeline first. The game already supplies health, armor, ability and air values to its movie methods; determine whether the existing movie clips, transforms, masks or layout variants can be adapted to a circular presentation while retaining original update, warning and transition behavior. A Direct3D callback may be considered for the dynamic meter artwork only after a concrete limitation of the original Scaleform path is verified and documented. It is never a substitute for clipping the original map, blips or GPS.
 
 Before accepting this path, verify:
 - callback timing relative to the game's HUD composition;
@@ -106,7 +106,7 @@ The following are ordered research hypotheses, not claims about the target execu
 
 1. **Find a common original clip.** Determine whether a game-owned circular clip/stencil can be applied around the complete gameplay radar composition, including map, blips, and GPS. This is the preferred result only if verified.
 2. **Find shared internal render stages.** If the three paths differ, identify separate original submission stages and apply narrow, independently validated clipping at each one.
-3. **Preserve the game and add the overlay last.** Use a presentation callback only for the custom ring/meter graphics after proving the correct screen placement and gameplay-only gating.
+3. **Preserve the original meter system first.** Keep the game's own Scaleform update and rendering path for health, armor, special ability and air. Only consider a custom meter renderer if the target-build movie cannot provide the required circular presentation without modifying `minimap.gfx`, and record that limitation before choosing the fallback.
 4. **Fail closed.** If no narrow, verifiable hook exists for a required path, leave that feature disabled rather than installing a speculative hook.
 
 Do not use an external mask overlay as a substitute for clipping. Do not replace the radar with a captured texture or a hand-drawn map.
