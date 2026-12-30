@@ -639,6 +639,11 @@ namespace
         }
         const std::uint8_t* preservedAlphaPixel =
             preservedAlphaPixels.data() + 64 * preservedAlphaResult.rowPitchBytes + 64 * 4;
+        std::cerr << "Disc alpha diagnostic RGBA="
+            << static_cast<unsigned int>(preservedAlphaPixel[0]) << ','
+            << static_cast<unsigned int>(preservedAlphaPixel[1]) << ','
+            << static_cast<unsigned int>(preservedAlphaPixel[2]) << ','
+            << static_cast<unsigned int>(preservedAlphaPixel[3]) << '\\n';
         if (!Check(preservedAlphaPixel[0] < 10 &&
             preservedAlphaPixel[1] < 10 && preservedAlphaPixel[2] < 10 &&
             preservedAlphaPixel[3] >= 120 && preservedAlphaPixel[3] <= 135,
