@@ -434,7 +434,7 @@ namespace
                 }
                 if (pixel[1] > 150 && pixel[0] < 80 &&
                     pixel[2] < 100 && pixel[3] > 240 &&
-                    angle > 125.0 && angle < 175.0)
+                    angle > 125.0 && angle < 235.0)
                 {
                     ++armorPixels;
                 }
@@ -506,7 +506,7 @@ namespace
             return false;
         }
 
-        // The top-right quadrant of this mask is fully transparent. Its alpha
+        // The top-left quadrant of this mask is fully transparent. Its alpha
         // must clip the health fill, while the opaque bottom-right quadrant
         // must leave the armor fill visible. This is independent of wave mode.
         gt4sr::assets::Rgba8Image quadrantMask{};
@@ -558,7 +558,7 @@ namespace
         {
             return maskedPixels.data() + y * maskedResult.rowPitchBytes + x * 4;
         };
-        const std::uint8_t* maskedHealthPixel = maskedPixelAt(83, 45);
+        const std::uint8_t* maskedHealthPixel = maskedPixelAt(45, 45);
         const std::uint8_t* unmaskedArmorPixel = maskedPixelAt(83, 83);
 
         if (!Check(maskedHealthPixel[3] < 16,
@@ -602,7 +602,7 @@ namespace
         {
             return staticPixels.data() + y * staticResult.rowPitchBytes + x * 4;
         };
-        const std::uint8_t* staticMaskedHealthPixel = staticPixelAt(83, 45);
+        const std::uint8_t* staticMaskedHealthPixel = staticPixelAt(45, 45);
         const std::uint8_t* staticUnmaskedArmorPixel = staticPixelAt(83, 83);
 
         return Check(staticMaskedHealthPixel[3] < 16,

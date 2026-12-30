@@ -558,10 +558,11 @@ namespace gt4sr::radar
                     settings.phaseOffset,
                     settings.subdivisionsAcrossBand,
                     mesh)
-                : BuildRingArcTriangleVertices(
+                : BuildRingRadialFillTriangleVertices(
                     plan.band,
-                    plan.meterFills[index],
-                    settings.subdivisionsPerFullCircle,
+                    segmentArc,
+                    normalizedValue,
+                    settings.subdivisionsAcrossBand,
                     mesh);
             if (!fillBuilt ||
                 !AppendMesh(mesh, style.meterColors[index], viewport, settings))

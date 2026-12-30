@@ -78,21 +78,27 @@ namespace gt4sr::radar
         unsigned int subdivisionsPerFullCircle,
         std::vector<RingVertex>& vertices);
 
-    // Animated fill mesh. The wave moves the arc's terminal edge across the
-    // ring thickness, while the segment's start and end boundaries remain
-    // fixed. elapsedSeconds and phaseOffset are supplied by the caller so
-    // this geometry helper remains deterministic and renderer-independent.
-    // subdivisionsAcrossBand controls radial tessellation; angular cells are
-    // added automatically so each triangle pair remains within a convex span.
-    // A zero meter produces an empty mesh; full meters retain the subtle wave
-    // from the reference mechanic while clamping it to the segment boundary.
+    // Static radial fill. A meter fills outward from the inner radius within
+    // its fixed 120-degree sector; zero produces no triangles.
+    bool BuildRingRadialFillTriangleVertices(
+        const RingBandGeometry& band,
+        const ArcRange& segmentArc,
+        double normalizedValue,
+        unsigned int subdivisionsAlongSegment,
+        std::vector<RingVertex>& vertices);
+
+    // Animated radial fill adapted from Bully-ish-HudUi's two-sine liquid edge.
+    // The 48 source columns map to angular distance along the sector; fill depth
+    // is radial. Armor reverses its local horizontal coordinate so its wave
+    // visibly travels left-to-right across the lower sector. A zero meter is
+    // always an empty mesh, and every vertex stays inside the ring band/sector.
     bool BuildRingWaveFillTriangleVertices(
         const RingBandGeometry& band,
         const ArcRange& segmentArc,
         double normalizedValue,
         double elapsedSeconds,
         double phaseOffset,
-        unsigned int subdivisionsAcrossBand,
+        unsigned int subdivisionsAlongSegment,
         std::vector<RingVertex>& vertices);
 
     inline constexpr double kDegreesPerSegment = 120.0;

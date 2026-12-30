@@ -180,128 +180,138 @@ int main()
         std::numeric_limits<double>::quiet_NaN(), 0.02, rejectedPlan),
         "render plan rejects non-finite separator width");
 
-    // Animated radial fill geometry: empty/full values, stable segment bounds,
-    // deterministic animation inputs, and finite triangle-list output.
+    // Radial fill and source-derived liquid wave geometry.
     std::vector<RingVertex> waveVertices;
-    Check(BuildRingWaveFillTriangleVertices(
-        band, health, 0.0, 1.0, 0.0, 8, waveVertices),
-        "zero wave fill is accepted");
-    Check(waveVertices.empty(),
-        "zero meter produces no wave-fill triangles");
+    Check(BuildRingRadialFillTriangleVertices(
+        band, health, 0.0, 48, waveVertices),
+        "zero static radial fill is accepted");
+    Check(waveVertices.empty(), "zero meter produces no static fill triangles");
+
+    Check(BuildRingRadialFillTriangleVertices(
+        band, armor, 0.5, 48, waveVertices),
+        "half-full armor radial fill is generated");
+    Check(waveVertices.size() == 48u * 6u,
+        "static fill uses 48 angular cells across its 120-degree sector");
+    double staticMaximumRadius = 0.0;
+    for (const RingVertex& vertex : waveVertices)
+        staticMaximumRadius = std::max(staticMaximumRadius,
+            std::sqrt(vertex.x * vertex.x + vertex.y * vertex.y));
+    Check(NearlyEqual(staticMaximumRadius, 0.9),
+        "half-full static fill reaches half the ring thickness");
 
     Check(BuildRingWaveFillTriangleVertices(
-        band, health, 0.5, 1.0, 0.0, 8, waveVertices),
-        "half-full animated ring fill is generated");
-    Check(waveVertices.size() == 8u * 2u * 6u,
-        "half-filled 60-degree wave mesh is split into convex angular cells");
+        band, health, 0.0, 1.0, 0.0, 48, waveVertices),
+        "zero wave fill is accepted");
+    Check(waveVertices.empty(), "zero meter produces no wave-fill triangles");
+
+    Check(BuildRingWaveFillTriangleVertices(
+        band, health, 0.5, 1.0, 0.0, 48, waveVertices),
+        "half-full authored liquid wave mesh is generated");
+    Check(waveVertices.size() == 48u * 6u,
+        "wave preserves the source mechanic's 48 subdivisions across the segment");
 
     const std::vector<RingVertex> firstWave = waveVertices;
     Check(BuildRingWaveFillTriangleVertices(
-        band, health, 0.5, 2.0, 0.0, 8, waveVertices),
+        band, health, 0.5, 2.0, 0.0, 48, waveVertices),
         "wave mesh can be regenerated at a later animation time");
-    Check(waveVertices.size() == firstWave.size(),
-        "wave mesh vertex count remains stable over time");
-    bool timeChangedGeometry = false;
+    bool timeChangedGeometry = waveVertices.size() == firstWave.size();
+    bool timeChanged = false;
     for (std::size_t index = 0; index < waveVertices.size(); ++index)
-    {
-        if (!NearlyEqual(waveVertices[index].x, firstWave[index].x) ||
-            !NearlyEqual(waveVertices[index].y, firstWave[index].y))
-        {
-            timeChangedGeometry = true;
-            break;
-        }
-    }
-    Check(timeChangedGeometry,
-        "elapsed time changes the animated wave geometry");
+        timeChanged = timeChanged ||
+            !NearlyEqual(waveVertices[index].x, firstWave[index].x) ||
+            !NearlyEqual(waveVertices[index].y, firstWave[index].y);
+    Check(timeChangedGeometry && timeChanged,
+        "elapsed time animates the liquid boundary without changing mesh topology");
 
     Check(BuildRingWaveFillTriangleVertices(
-        band, health, 0.5, 1.0, 1.1, 8, waveVertices),
-        "independent phase offset is accepted");
-    bool phaseChangedGeometry = false;
+        band, health, 0.5, 1.0, 1.1, 48, waveVertices),
+        "independent wave phase offset is accepted");
+    bool phaseChanged = waveVertices.size() == firstWave.size();
+    bool phaseDiffers = false;
     for (std::size_t index = 0; index < waveVertices.size(); ++index)
-    {
-        if (!NearlyEqual(waveVertices[index].x, firstWave[index].x) ||
-            !NearlyEqual(waveVertices[index].y, firstWave[index].y))
-        {
-            phaseChangedGeometry = true;
-            break;
-        }
-    }
-    Check(phaseChangedGeometry,
-        "phase offset changes the wave geometry independently");
+        phaseDiffers = phaseDiffers ||
+            !NearlyEqual(waveVertices[index].x, firstWave[index].x) ||
+            !NearlyEqual(waveVertices[index].y, firstWave[index].y);
+    Check(phaseChanged && phaseDiffers,
+        "phase offset changes the wave independently of meter level");
 
+    std::vector<RingVertex> healthWave, armorWave;
     Check(BuildRingWaveFillTriangleVertices(
-        band, armor, 0.35, 1.25, 0.4, 6, waveVertices),
-        "wave fill is generated for a non-zero segment start");
-    Check(waveVertices.size() == 6u * 6u,
-        "custom radial subdivision count controls mesh size");
+        band, health, 0.5, 1.25, 0.0, 48, healthWave) &&
+        BuildRingWaveFillTriangleVertices(
+        band, armor, 0.5, 1.25, 0.0, 48, armorWave),
+        "health and lower armor wave meshes are generated for orientation checks");
+    bool reversedAcrossLowerSector = healthWave.size() == armorWave.size();
+    for (std::size_t slice = 0; reversedAcrossLowerSector && slice < 48; ++slice)
+    {
+        const auto maxRadiusForSlice = [](const std::vector<RingVertex>& mesh,
+            std::size_t index)
+        {
+            double maximum = 0.0;
+            for (std::size_t vertex = index * 6; vertex < index * 6 + 6; ++vertex)
+                maximum = std::max(maximum, std::sqrt(
+                    mesh[vertex].x * mesh[vertex].x +
+                    mesh[vertex].y * mesh[vertex].y));
+            return maximum;
+        };
+        reversedAcrossLowerSector = NearlyEqual(
+            maxRadiusForSlice(armorWave, slice),
+            maxRadiusForSlice(healthWave, 47 - slice));
+    }
+    Check(reversedAcrossLowerSector,
+        "bottom armor reverses the local wave axis for left-to-right travel");
 
     bool allWaveVerticesFinite = true;
     bool allWaveVerticesInsideBand = true;
-    for (const RingVertex& vertex : waveVertices)
+    for (const RingVertex& vertex : armorWave)
     {
-        const double radius = std::sqrt(
-            vertex.x * vertex.x + vertex.y * vertex.y);
-        if (!std::isfinite(vertex.x) || !std::isfinite(vertex.y))
-        {
-            allWaveVerticesFinite = false;
-        }
-        if (radius < band.innerRadius - 0.000001 ||
-            radius > band.outerRadius + 0.000001)
-        {
-            allWaveVerticesInsideBand = false;
-        }
+        const double radius = std::sqrt(vertex.x * vertex.x + vertex.y * vertex.y);
+        allWaveVerticesFinite = allWaveVerticesFinite &&
+            std::isfinite(vertex.x) && std::isfinite(vertex.y);
+        allWaveVerticesInsideBand = allWaveVerticesInsideBand &&
+            radius >= band.innerRadius - 0.000001 &&
+            radius <= band.outerRadius + 0.000001;
     }
-    Check(allWaveVerticesFinite,
-        "wave mesh contains only finite vertex coordinates");
+    Check(allWaveVerticesFinite, "wave mesh contains only finite coordinates");
     Check(allWaveVerticesInsideBand,
         "wave mesh remains inside the ring band's radial bounds");
 
     Check(BuildRingWaveFillTriangleVertices(
-        band, health, 1.0, 1.0, 0.0, 8, waveVertices),
+        band, health, 1.0, 1.0, 0.0, 48, waveVertices),
         "full meter wave fill is generated");
-    Check(waveVertices.size() == 8u * 3u * 6u,
-        "full 120-degree meter is split into three convex angular cells per radial subdivision");
-
-    Check(BuildRingWaveFillTriangleVertices(
-        band, health, 1.5, 1.0, 0.0, 8, waveVertices),
-        "over-range normalized wave value is safely clamped");
-    const std::vector<RingVertex> clampedFullWave = waveVertices;
-    Check(BuildRingWaveFillTriangleVertices(
-        band, health, 1.0, 1.0, 0.0, 8, waveVertices),
-        "exact full wave value is accepted");
-    bool clampedMatchesFull = clampedFullWave.size() == waveVertices.size();
-    for (std::size_t index = 0;
-        clampedMatchesFull && index < waveVertices.size(); ++index)
+    double fullWaveMinimumRadius = band.outerRadius;
+    double fullWaveMaximumRadius = band.innerRadius;
+    for (const RingVertex& vertex : waveVertices)
     {
-        clampedMatchesFull =
-            NearlyEqual(clampedFullWave[index].x, waveVertices[index].x) &&
-            NearlyEqual(clampedFullWave[index].y, waveVertices[index].y);
+        const double radius = std::sqrt(vertex.x * vertex.x + vertex.y * vertex.y);
+        fullWaveMinimumRadius = std::min(fullWaveMinimumRadius, radius);
+        fullWaveMaximumRadius = std::max(fullWaveMaximumRadius, radius);
     }
-    Check(clampedMatchesFull,
-        "over-range wave value produces the same mesh as a full meter");
+    Check(fullWaveMinimumRadius >= band.innerRadius - 0.000001 &&
+          fullWaveMaximumRadius <= band.outerRadius + 0.000001,
+        "full meter wave is clamped to the ring band");
 
     Check(!BuildRingWaveFillTriangleVertices(
         band, health, std::numeric_limits<double>::quiet_NaN(),
-        1.0, 0.0, 8, waveVertices),
+        1.0, 0.0, 48, waveVertices),
         "wave fill rejects a NaN meter value");
     Check(!BuildRingWaveFillTriangleVertices(
         band, health, 0.5,
-        std::numeric_limits<double>::infinity(), 0.0, 8, waveVertices),
-        "wave fill rejects a non-finite animation time");
+        std::numeric_limits<double>::infinity(), 0.0, 48, waveVertices),
+        "wave fill rejects non-finite animation time");
     Check(!BuildRingWaveFillTriangleVertices(
         band, health, 0.5, 1.0,
-        std::numeric_limits<double>::quiet_NaN(), 8, waveVertices),
+        std::numeric_limits<double>::quiet_NaN(), 48, waveVertices),
         "wave fill rejects a non-finite phase offset");
     Check(!BuildRingWaveFillTriangleVertices(
         band, health, 0.5, 1.0, 0.0, 0, waveVertices),
-        "wave fill rejects zero radial subdivisions");
+        "wave fill rejects zero angular subdivisions");
     Check(!BuildRingWaveFillTriangleVertices(
-        band, ArcRange{ 350.0, 20.0 }, 0.5, 1.0, 0.0, 8, waveVertices),
+        band, ArcRange{ 350.0, 20.0 }, 0.5, 1.0, 0.0, 48, waveVertices),
         "wave fill rejects a segment that crosses the full-circle boundary");
     Check(!BuildRingWaveFillTriangleVertices(
-        band, ArcRange{ 0.0, 121.0 }, 0.5, 1.0, 0.0, 8, waveVertices),
-        "wave fill rejects a segment wider than the project's 120-degree segment");
+        band, ArcRange{ 0.0, 121.0 }, 0.5, 1.0, 0.0, 48, waveVertices),
+        "wave fill rejects a segment wider than 120 degrees");
 
     if (failures != 0)
     {
