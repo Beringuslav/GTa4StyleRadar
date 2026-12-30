@@ -336,7 +336,7 @@ namespace
         const std::array<double, 3> meterValues{ 100.0, 50.0, 0.0 };
         const std::array<double, 3> meterMaxima{ 100.0, 100.0, 100.0 };
         if (!Check(BuildRingRenderPlan(
-            band, meterValues, meterMaxima, 1.5, plan),
+            band, meterValues, meterMaxima, 0.05, plan),
             "ring render plan is prepared for the D3D11 renderer"))
         {
             return false;
@@ -448,15 +448,6 @@ namespace
             }
         }
 
-        const std::uint8_t* healthProbe = pixelAt(48, 64);
-        const std::uint8_t* armorProbe = pixelAt(64, 79);
-        std::cerr << "D3D11 probes health=" << unsigned(healthProbe[0]) << ','
-            << unsigned(healthProbe[1]) << ',' << unsigned(healthProbe[2]) << ','
-            << unsigned(healthProbe[3]) << " armor=" << unsigned(armorProbe[0]) << ','
-            << unsigned(armorProbe[1]) << ',' << unsigned(armorProbe[2]) << ','
-            << unsigned(armorProbe[3]) << " counts=" << healthPixels << ','
-            << armorPixels << ',' << abilityPixels << '\\n';
-
         const bool discIsTranslucentBlack = discArtworkPixel[0] < 10 &&
             discArtworkPixel[1] < 10 && discArtworkPixel[2] < 10 &&
             discArtworkPixel[3] >= 170 && discArtworkPixel[3] <= 190;
@@ -565,7 +556,7 @@ namespace
         }
 
         // The top-right quadrant of this mask is fully transparent. Its alpha
-        // must clip the right-hand health fill, while the opaque bottom-left
+        // must clip the right-hand ability fill, while the opaque bottom-left
         // quadrant leaves the left half of the bottom armor sector visible.
         gt4sr::assets::Rgba8Image quadrantMask{};
         quadrantMask.width = 4;
@@ -584,7 +575,7 @@ namespace
             band,
             std::array<double, 3>{ 100.0, 50.0, 100.0 },
             meterMaxima,
-            1.5,
+            0.05,
             maskedPlan),
             "mask-specific plan includes a full right-hand ability segment"))
         {
