@@ -169,6 +169,25 @@ namespace
         return output.str();
     }
 
+    constexpr bool IsApprovedScriptHookFileVersion(
+        const gt4sr::runtime::FileVersion& version) noexcept
+    {
+        // Script Hook V 1.0.1158.13 reports its Windows file version as
+        // 3889.0.1158.13. The leading 3889 is the file-version major field,
+        // not the API release's "1.0" label.
+        return version.major == 3889 &&
+            version.minor == 0 &&
+            version.build == 1158 &&
+            version.revision == 13;
+    }
+
+    static_assert(IsApprovedScriptHookFileVersion(
+        gt4sr::runtime::FileVersion{3889, 0, 1158, 13}));
+    static_assert(!IsApprovedScriptHookFileVersion(
+        gt4sr::runtime::FileVersion{1, 0, 1158, 13}));
+    static_assert(!IsApprovedScriptHookFileVersion(
+        gt4sr::runtime::FileVersion{3889, 0, 1158, 12}));
+
     bool IsApprovedScaleformProbePair(
         const VS_FIXEDFILEINFO& gameVersion,
         const gt4sr::runtime::FileVersion& scriptHookVersion)
@@ -180,13 +199,7 @@ namespace
              HIWORD(gameVersion.dwFileVersionLS) == 3889) &&
             LOWORD(gameVersion.dwFileVersionLS) == 0;
 
-        const bool scriptHookMatches =
-            scriptHookVersion.major == 1 &&
-            scriptHookVersion.minor == 0 &&
-            scriptHookVersion.build == 1158 &&
-            scriptHookVersion.revision == 13;
-
-        return gameMatches && scriptHookMatches;
+        return gameMatches && IsApprovedScriptHookFileVersion(scriptHookVersion);
     }
 }
 
