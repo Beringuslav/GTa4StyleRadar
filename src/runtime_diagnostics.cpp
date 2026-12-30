@@ -206,16 +206,15 @@ namespace gt4sr::runtime
             return 0;
         }
 
-        // The ASI can receive DLL_PROCESS_ATTACH before ScriptHookV.dll has
-        // finished loading. Wait outside the loader lock, then resolve exports
-        // and register the script thread from this worker thread.
+        // DllMain already attempted the SDK's normal registration path. If
+        // ScriptHookV.dll was not loaded yet, retry after it appears.
         for (unsigned attempt = 0;
              attempt < 300 && GetModuleHandleW(L"ScriptHookV.dll") == nullptr;
              ++attempt)
         {
             Sleep(100);
         }
-        const bool scriptHookRegistrationStarted = RegisterScaleformProbe(self);
+        RegisterScaleformProbe(self);
 
         std::ostringstream log;
         log << "\r\n[GTa4StyleRadar] runtime diagnostics start\r\n";
@@ -291,17 +290,17 @@ namespace gt4sr::runtime
                     : "legacy_1.0.3889.0_shv_1.0.1158.13")
                 : "disabled_unapproved_pair")
             << "\r\n";
-        log << "scripthookv_registration_attempted="
-            << (scriptHookRegistrationStarted ? 1 : 0) << "\r\n";
-
         const ScaleformProbeStatus scaleformStatus = GetScaleformProbeStatus();
         log << "scripthookv_exports="
             << (scaleformStatus.requiredExportsResolved ? "resolved" : "unavailable") << "\r\n";
         log << "scripthookv_export_mask=0x" << std::hex
             << std::uppercase << scaleformStatus.resolvedExportMask
             << std::dec << "\r\n";
-        log << "scripthookv_script_thread="
-            << (scaleformStatus.scriptThreadRegistered ? "registered" : "not_registered") << "\r\n";
+        log << "scripthookv_script_register_call_completed="
+            << (scaleformStatus.scriptRegisterCallCompleted ? 1 : 0) << "\r\n";
+        log << "scripthookv_script_main="
+            << (scaleformStatus.scriptMainEntered ? "entered" : "not_entered_at_snapshot")
+            << "\r\n";
 
         std::wstring radardiscPath;
         const bool radardiscFound = gt4sr::assets::ResolveRadardiscPath(self, radardiscPath);

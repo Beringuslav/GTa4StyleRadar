@@ -16,7 +16,10 @@ namespace gt4sr::runtime
         bool scriptHookModuleFound = false;
         bool requiredExportsResolved = false;
         std::uint32_t resolvedExportMask = 0;
-        bool scriptThreadRegistered = false;
+        // Script Hook V's scriptRegister returns void; this confirms only that
+        // the registration call returned, not that the callback has executed.
+        bool scriptRegisterCallCompleted = false;
+        bool scriptMainEntered = false;
         bool approvalResolved = false;
         bool approvedBuild = false;
         bool movieRequestCompleted = false;

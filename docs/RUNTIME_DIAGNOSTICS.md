@@ -2,12 +2,12 @@
 
 ## Startup behavior
 
-On process attach, the ASI starts a one-shot worker and immediately returns from DllMain. The worker runs after the loader lock is released. It waits up to 30 seconds for an already-loaded `ScriptHookV.dll`, then resolves the Script Hook V x64 SDK entry points by their MSVC-decorated export names and attempts to register a script thread. The script thread performs no native calls until the main executable and Script Hook V file versions match one of the explicitly approved combinations:
+On process attach, the ASI first checks whether `ScriptHookV.dll` is already loaded. If so, it attempts the standard Script Hook V SDK registration call during `DLL_PROCESS_ATTACH`, matching the SDK NativeTrainer sample. It then starts a one-shot diagnostics worker and returns from DllMain. The worker runs after the loader lock is released. If Script Hook V was not present during process attach, the worker waits up to 30 seconds for the module and retries registration. The resolver uses the Script Hook V x64 SDK entry points' MSVC-decorated export names. The script callback logs `scripthookv_script_main=entered` when Script Hook V actually invokes it. It performs no native calls until the main executable and Script Hook V file versions match one of the explicitly approved combinations:
 
 - GTA V Legacy `1.0.3725.0` + Script Hook V `1.0.1158.13`;
 - GTA V Legacy `1.0.3889.0` + Script Hook V `1.0.1158.13`.
 
-On an approved pair, it requests the original `minimap` Scaleform movie and checks whether the returned handle reports as loaded. This does not yet prove that the handle is the active game-owned HUD movie. That identity requires the opt-in visual visibility test in a real game session.
+Because `scriptRegister` returns `void`, `scripthookv_script_register_call_completed=1` means only that the registration call returned; `scripthookv_script_main=entered` is the separate runtime confirmation. On an approved pair, the callback requests the original `minimap` Scaleform movie and checks whether the returned handle reports as loaded. This does not yet prove that the handle is the active game-owned HUD movie. That identity requires the opt-in visual visibility test in a real game session.
 
 The worker also reads the loaded main executable PE fingerprint, checks the optional ASI-relative `radardisc/radardisc.png` path, and appends the results to `GTa4StyleRadar.log` beside the ASI.
 

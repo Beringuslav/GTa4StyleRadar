@@ -26,7 +26,9 @@ namespace gt4sr::runtime
         HMODULE g_owner = nullptr;
         HMODULE g_scriptHookModule = nullptr;
         std::atomic<bool> g_running{ false };
-        std::atomic<bool> g_scriptThreadRegistered{ false };
+        std::atomic<bool> g_registrationAttempted{ false };
+        std::atomic<bool> g_scriptRegisterCallCompleted{ false };
+        std::atomic<bool> g_scriptMainEntered{ false };
         std::atomic<bool> g_approvalResolved{ false };
         std::atomic<bool> g_approvedBuild{ false };
         std::atomic<bool> g_movieRequestCompleted{ false };
@@ -155,6 +157,13 @@ namespace gt4sr::runtime
                 return;
             }
 
+            if (!g_scriptMainEntered.exchange(true, std::memory_order_acq_rel))
+            {
+                AppendRuntimeLog(
+                    g_owner,
+                    "[GTa4StyleRadar] scripthookv_script_main=entered\r\n");
+            }
+
             bool approvalResolved = false;
             for (unsigned frame = 0;
                  frame < kMaximumApprovalWaitFrames &&
@@ -244,13 +253,31 @@ namespace gt4sr::runtime
 
     bool RegisterScaleformProbe(HMODULE owner) noexcept
     {
-        g_owner = owner;
-        g_scriptHookModule = GetModuleHandleW(L"ScriptHookV.dll");
-
-        if (owner == nullptr || g_scriptHookModule == nullptr)
+        if (owner == nullptr)
         {
             return false;
         }
+
+        if (g_registrationAttempted.load(std::memory_order_acquire))
+        {
+            return g_scriptRegisterCallCompleted.load(std::memory_order_acquire);
+        }
+
+        HMODULE scriptHookModule = GetModuleHandleW(L"ScriptHookV.dll");
+        if (scriptHookModule == nullptr)
+        {
+            return false;
+        }
+
+        bool expected = false;
+        if (!g_registrationAttempted.compare_exchange_strong(
+            expected, true, std::memory_order_acq_rel, std::memory_order_acquire))
+        {
+            return g_scriptRegisterCallCompleted.load(std::memory_order_acquire);
+        }
+
+        g_owner = owner;
+        g_scriptHookModule = scriptHookModule;
 
         if (!g_api.Resolve(g_scriptHookModule))
         {
@@ -259,7 +286,9 @@ namespace gt4sr::runtime
 
         g_running.store(true, std::memory_order_release);
         g_api.Register(owner, &ScriptMain);
-        g_scriptThreadRegistered.store(true, std::memory_order_release);
+        // scriptRegister returns void. This records that the SDK call returned;
+        // ScriptMain separately logs when Script Hook V actually invokes it.
+        g_scriptRegisterCallCompleted.store(true, std::memory_order_release);
         return true;
     }
 
@@ -272,13 +301,15 @@ namespace gt4sr::runtime
 
         g_running.store(false, std::memory_order_release);
 
-        if (g_scriptThreadRegistered.exchange(false, std::memory_order_acq_rel) &&
+        if (g_scriptRegisterCallCompleted.exchange(false, std::memory_order_acq_rel) &&
             g_scriptHookModule != nullptr &&
             GetModuleHandleW(L"ScriptHookV.dll") == g_scriptHookModule)
         {
             g_api.Unregister(owner);
         }
 
+        g_scriptMainEntered.store(false, std::memory_order_release);
+        g_registrationAttempted.store(false, std::memory_order_release);
         g_owner = nullptr;
         g_scriptHookModule = nullptr;
         g_api = {};
@@ -296,8 +327,10 @@ namespace gt4sr::runtime
         status.scriptHookModuleFound = g_scriptHookModule != nullptr;
         status.requiredExportsResolved = g_api.IsComplete();
         status.resolvedExportMask = g_api.ResolvedExportMask();
-        status.scriptThreadRegistered =
-            g_scriptThreadRegistered.load(std::memory_order_acquire);
+        status.scriptRegisterCallCompleted =
+            g_scriptRegisterCallCompleted.load(std::memory_order_acquire);
+        status.scriptMainEntered =
+            g_scriptMainEntered.load(std::memory_order_acquire);
         status.approvalResolved =
             g_approvalResolved.load(std::memory_order_acquire);
         status.approvedBuild =
