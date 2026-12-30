@@ -50,7 +50,8 @@ The implementation research should compare these approaches without assuming any
 2. **Blip projection boundary** — if any blip glyphs are submitted outside a common clip, identify the original projection/submission stage and determine whether its perimeter calculation can be adapted while preserving all original filtering and metadata.
 3. **GPS route boundary** — trace route geometry independently. If the route is not covered by the same verified circular clip, identify its own submission path and preserve route ordering, colour, alpha, width, disconnected runs, and special points.
 4. **Scaleform presentation** — identify the target-build runtime mechanism for suppressing only the original health, armor, and ability visuals, while retaining satnav, air meter, aircraft indicators, labels, and all unrelated movie behavior.
-5. **ASI-owned ring overlay** — render the three status arcs independently of the original map renderer, using live game values and colours.
+5. **Original meter presentation first** — preserve the game's own health, armor, special-ability, and oxygen meter update mechanisms, including their live values, capacities, transitions, warning states, colours, and timing. Investigate adapting the original minimap Scaleform presentation so those original mechanisms drive the circular presentation.
+6. **Custom presentation fallback only** — consider an ASI-owned arc renderer only for visual behavior that cannot be achieved through a verified original mechanism. The existing D3D11/WARP triangle renderer is test-only; it is not the chosen production renderer and does not justify replacing the game's meter system.
 
 A mask, projection adjustment, or hook must not be selected merely because it works for the normal HUD. Its effect on expanded gameplay radar, pause map, custom maps, interiors, and other radar states must be established separately.
 

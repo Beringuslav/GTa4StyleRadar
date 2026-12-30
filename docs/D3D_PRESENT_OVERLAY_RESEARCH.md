@@ -1,5 +1,7 @@
 # Script Hook V presentation and texture overlay research
 
+> **Architecture boundary:** The D3D11/WARP ring renderer described below is a test-only experiment for validating geometry, shader output, and pixel readback. It is not the project's selected in-game meter renderer. GTa4StyleRadar's primary design requirement is to preserve GTA V's original health, armor, special-ability, and oxygen meter mechanisms wherever possible, including the game's live value flow and state/transition behavior. Investigate adapting the original minimap/HUD meter presentation first. A custom arc renderer is only a fallback for presentation details that cannot be achieved through a verified original mechanism; it must not silently replace the original meter system.
+
 Status: documented SDK capabilities are now identified, but no overlay is implemented or enabled. The project still has no verified gameplay-only radar context, no selective original-meter suppression, and no circular clipping hook for original map/blip/GPS content.
 
 ## 1. Script Hook V SDK rendering APIs
@@ -152,9 +154,9 @@ References:
 - Microsoft `ID3D11Device1::CreateDeviceContextState`: https://learn.microsoft.com/en-us/windows/win32/api/d3d11_1/nf-d3d11_1-id3d11device1-createdevicecontextstate
 
 
-## Off-screen D3D11 ring renderer
+## WARP-only experimental D3D11 ring renderer
 
-A first renderer backend now converts the existing `RingRenderPlan` into coloured D3D11 triangle geometry and draws it into a caller-supplied render-target view. It uses caller-supplied meter colours and outline colour; it contains no hardcoded game palette values. The health, armor and special-ability fill amounts come from the supplied plan, while the existing radial wave-fill geometry determines the animated terminal edge.
+A test renderer converts the existing `RingRenderPlan` into coloured D3D11 triangle geometry and draws it into a caller-supplied render-target view. This exists solely to exercise geometry and pixel output in an isolated test target; it is not the intended production path for GTA V's status meters. It uses caller-supplied meter colours and outline colour; it contains no hardcoded game palette values. The health, armor and special-ability fill amounts come from the supplied plan, while the existing radial wave-fill geometry determines the animated terminal edge.
 
 The renderer:
 - accepts an existing immediate D3D11 device/context and a caller-selected render target;

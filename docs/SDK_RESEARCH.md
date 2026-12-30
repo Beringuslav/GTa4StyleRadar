@@ -2,6 +2,16 @@
 
 > **Research status clarification (29 December 2026):** This document contains research leads, not proof of a standalone renderer integration point. Cfx/FiveM material is comparative only; Cfx natives, runtime APIs, Scaleform contracts, and clipping behavior must not be treated as available to a standalone GTA V Legacy ASI. No renderer hook, shared map/blip/GPS clip, or gameplay-only call site is currently verified. The independent analysis and evidence gates in [INDEPENDENT_RADAR_RENDERING_ANALYSIS.md](INDEPENDENT_RADAR_RENDERING_ANALYSIS.md) take precedence wherever earlier wording sounds conclusive.
 
+## Project design requirement: preserve the original meter system
+
+The health, armor, special-ability, and underwater oxygen indicators are intended to use GTA V's original minimap/HUD meter mechanisms wherever those mechanisms can provide the required behavior. This is a core design requirement, not an optional optimization.
+
+The preferred path is to preserve the game's own meter lifecycle and data flow: the original game supplies live values, capacities, state changes, transitions, warning behavior, colors, and timing; GTa4StyleRadar changes only the visual presentation needed to achieve the circular three-segment design. In particular, investigate whether the original minimap Scaleform meter methods and their existing update calls can be adapted or extended without replacing their underlying behavior.
+
+Do not assume that reading values through natives and drawing replacement arcs is equivalent to preserving the original system. A custom renderer is a fallback only for presentation work that cannot be achieved through a verified original mechanism, and it must not become the default architecture merely because a standalone geometry test works. Any such fallback must be justified by a documented limitation of the original path and must preserve the original game's values and state transitions.
+
+The D3D11/WARP triangle renderer currently in the repository is a test-only experiment for validating geometry and pixel output. It is not the selected in-game meter renderer and is not evidence that the final HUD should be built from custom triangles.
+
 ## Questions that must be answered
 
 1. Which GTA V Legacy game builds are in scope, and how can the runtime build be identified reliably?
