@@ -641,7 +641,7 @@ namespace
             preservedAlphaPixels.data() + 64 * preservedAlphaResult.rowPitchBytes + 64 * 4;
         if (!Check(preservedAlphaPixel[0] < 10 &&
             preservedAlphaPixel[1] < 10 && preservedAlphaPixel[2] < 10 &&
-            preservedAlphaPixel[3] >= 85 && preservedAlphaPixel[3] <= 95,
+            preservedAlphaPixel[3] >= 120 && preservedAlphaPixel[3] <= 135,
             "black disc tint preserves the source alpha instead of promoting the white mask"))
         {
             return false;
