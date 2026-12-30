@@ -3,6 +3,7 @@
 #include "gt4sr/d3d11_pixel_readback.hpp"
 #include "gt4sr/ring_geometry.hpp"
 #include "gt4sr/radar_overlay_visibility.hpp"
+#include "gt4sr/radar_meter_color.hpp"
 #include <Windows.h>
 #include <dxgi.h>
 #include <wrl/client.h>
@@ -18,7 +19,8 @@ namespace gt4sr::runtime {
 namespace {
 using Microsoft::WRL::ComPtr;
 std::atomic<bool> registrationRequested{false},callbackInvoked{false},visible{false},waveEffectEnabled{true},discArtworkAvailable{false};
-std::atomic<std::uint32_t> healthRatio{0},armorRatio{0},thirdSegmentRatio{0},healthColor{0},armorColor{0},abilityColor{0},separatorColor{0};
+std::atomic<std::uint32_t> healthRatio{0},armorRatio{0},thirdSegmentRatio{0},healthColor{0},armorColor{0},abilityColor{0},separatorColor{0},airWarningColor{0};
+std::atomic<bool> underwaterMeterActive{false};
 std::atomic<std::uint64_t> statePublishedAtMs{0};
 radar::D3D11RingRenderer renderer;
 std::mutex maskImageMutex;
@@ -212,11 +214,16 @@ void OnPresent(void* opaque) noexcept{
   mapRadius,thirdCandidate,sampledThird);
  const double tv=hasThirdSample?sampledThird:
   double(thirdSegmentRatio.load(std::memory_order_relaxed))/10000.0;
- // The third segment is air underwater; special ability remains unresolved.
+ const bool airContext=underwaterMeterActive.load(std::memory_order_acquire);
+ const radar::Rgba8 baseThirdColor=Unpack(abilityColor.load(std::memory_order_relaxed));
+ const radar::Rgba8 renderedThirdColor=airContext&&hasThirdSample
+  ?radar::SelectAirMeterColor(tv,baseThirdColor,
+    Unpack(airWarningColor.load(std::memory_order_relaxed)))
+  :baseThirdColor;
  radar::RingRenderPlan plan{};
  if(!radar::BuildRingRenderPlan(band,{hv,av,tv},{1.0,1.0,1.0},.022,plan))return;
  radar::D3D11RingRenderStyle style{};
- style.meterColors={Unpack(healthColor.load()),Unpack(armorColor.load()),Unpack(abilityColor.load())};
+ style.meterColors={Unpack(healthColor.load()),Unpack(armorColor.load()),renderedThirdColor};
  style.separatorColor=Unpack(separatorColor.load());
  style.discTint={0,0,0,discArtworkAvailable.load(std::memory_order_acquire)?std::uint8_t(180):std::uint8_t(0)};
  radar::D3D11RingRenderSettings settings{};
@@ -243,11 +250,13 @@ void UnregisterRadarOverlayCallback(const ScriptHookVApi& api) noexcept{
  visible.store(false,std::memory_order_release);
  statePublishedAtMs.store(0,std::memory_order_release);
 }
-void PublishRadarOverlayState(bool show,double h,double a,double third,const radar::Rgba8& hc,const radar::Rgba8& ac,const radar::Rgba8& yc,const radar::Rgba8& oc) noexcept{
+void PublishRadarOverlayState(bool show,double h,double a,double third,const radar::Rgba8& hc,const radar::Rgba8& ac,const radar::Rgba8& yc,const radar::Rgba8& oc,bool isUnderwater,const radar::Rgba8& airWarning) noexcept{
  const auto ratio=[](double v) noexcept -> std::uint32_t{return std::isfinite(v)?std::uint32_t(std::lround(std::clamp(v,0.0,1.0)*10000.0)):0;};
  healthRatio.store(ratio(h),std::memory_order_relaxed);armorRatio.store(ratio(a),std::memory_order_relaxed);thirdSegmentRatio.store(ratio(third),std::memory_order_relaxed);
  healthColor.store(Pack(hc),std::memory_order_relaxed);armorColor.store(Pack(ac),std::memory_order_relaxed);
  abilityColor.store(Pack(yc),std::memory_order_relaxed);separatorColor.store(Pack(oc),std::memory_order_relaxed);
+ airWarningColor.store(Pack(airWarning),std::memory_order_relaxed);
+ underwaterMeterActive.store(isUnderwater,std::memory_order_release);
  statePublishedAtMs.store(GetTickCount64(),std::memory_order_release);
  visible.store(show,std::memory_order_release);
 }

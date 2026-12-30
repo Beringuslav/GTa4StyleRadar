@@ -127,7 +127,7 @@ void RunRadarStateSampler() {
     visibilityLogged=true;
    }
   }
-  PublishRadarOverlayState(visible,h,a,third,healthColor,blue,thirdColor,separator);
+  PublishRadarOverlayState(visible,h,a,third,healthColor,blue,thirdColor,separator,underwaterContext,red);
   if(visible&&!logged) {
    AppendRuntimeLog(g_owner,"[GTa4StyleRadar] gameplay_ring_overlay=directional_three_segment_visual_test_candidate segment_layout=health_right_armor_bottom_ability_left health_fill=top_to_bottom armor_fill=right_to_left ability_and_oxygen_fill=top_to_bottom color_source=GET_HUD_COLOUR health_source=GET_ENTITY_HEALTH armor_source=GET_PED_ARMOUR special_ability_source=original_SET_ABILITY_BAR_pending_read_only_frame_sample underwater_air_source=original_SET_AIR_BAR_pending_read_only_frame_sample original_meter_visibility=health_armour_only_ability_air_clips_preserved pause_gate=IS_PAUSE_MENU_ACTIVE+GET_PAUSE_MENU_STATE+fresh_script_snapshot\r\n");
    logged=true;

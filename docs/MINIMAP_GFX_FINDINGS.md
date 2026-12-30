@@ -167,7 +167,7 @@ Community references corroborate that the `minimap` Scaleform owns status UI whi
 
 These are cross-build references, not proof of identical behavior in the target GTA V Legacy build. The user's supplied target-specific source remains authoritative: its `GOLF` symbol contains status-meter groups, and the modified source hides the relevant clips while preserving map, blips and GPS. Do not blindly replace the target layout with `SETUP_HEALTH_ARMOUR(3)`; doing so may change the satnav or attach a different status layout.
 
-The current ASI submits the target's individual visibility methods on each gameplay frame: `SET_HEALTH_ARMOUR_BAR_VISIBLE(false)`, `SET_ABILITY_BAR_VISIBLE(false)`, and `HIDE_AIR_BAR()` while underwater (plus the just-surfaced cleanup call). This mirrors the supplied source's separation of meter visibility from value updates and counters the game's recurring show/update path. Acceptance of a Scaleform call is not proof that the visible HUD clips are hidden; visual confirmation in the target game remains outstanding.
+The current ASI submits only `SET_HEALTH_ARMOUR_BAR_VISIBLE(false)` from the script thread while gameplay radar is active. It deliberately leaves the ability and air clips visible because their rendered fills are the current read-only source for the third ring segment. `HIDE_AIR_BAR()` and `SET_ABILITY_BAR_VISIBLE(false)` are confirmed methods in the supplied source material, but they are not currently invoked by the runtime. Acceptance of the health/armour Scaleform call is not proof that the visible HUD clip is hidden; visual confirmation in the target game remains outstanding.
 
 ## Empty-meter colour evidence boundary
 
@@ -271,12 +271,12 @@ Record the originating game build and the exact `minimap.gfx` identity for the e
 
 ## ASI-side selective visibility integration
 
-The ASI does not copy or modify the movie. It targets the child clips through the target-source methods already recorded in the user's supplied original/modified MINIMAP.as:
+The ASI does not copy or modify the movie. The supplied source material establishes three separate visibility operations:
 
-- SET_HEALTH_ARMOUR_BAR_VISIBLE(false) hides the health/armour bar clip.
-- HIDE_AIR_BAR() hides the oxygen clip and runs the movie's original rescaling logic.
-- SET_ABILITY_BAR_VISIBLE(false) hides the ability parent clip, including its glow children, after any air-bar rescaling.
+- `SET_HEALTH_ARMOUR_BAR_VISIBLE(false)` hides the health/armour bar clip.
+- `HIDE_AIR_BAR()` hides the oxygen clip and runs the movie's original rescaling logic.
+- `SET_ABILITY_BAR_VISIBLE(false)` hides the ability parent clip, including its glow children, after any air-bar rescaling.
 
-The runtime reapplies the health/armour and ability setters every 750 ms during gameplay. It calls HIDE_AIR_BAR only while underwater and once after surfacing, because that method runs rescaleAllBars() and can reveal the ability clip. Ability visibility is set false after any air hide. The previous HIDE_HEALTH_ARMOUR() / SHOW_HEALTH_ARMOUR() probe is not repeated, and no unverified glow-method names are invoked.
+Only the health/armour setter is currently integrated. It is submitted from the script thread while gameplay radar is active. The ability and air methods are intentionally not called yet: the current third-meter sampler needs their original rendered fills to remain visible, and no continuous value-acquisition mechanism independent of those clips has been implemented. Do not describe the original ability/oxygen artwork as hidden or claim full original-meter suppression.
 
-This is a method-level integration claim only. The returned Scaleform handle accepting calls does not prove that the active gameplay HUD clips are hidden; visual suppression and pause-map isolation still require in-game confirmation.
+The previous HIDE_HEALTH_ARMOUR() / SHOW_HEALTH_ARMOUR() probe is not repeated, and no unverified glow-method names are invoked. Even for the health/armour setter, a successful Scaleform BEGIN only proves that the native accepted the request; active movie identity and visible suppression require in-game confirmation. Pause-map isolation also remains unverified.
