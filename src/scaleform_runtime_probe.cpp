@@ -2,6 +2,7 @@
 #include "gt4sr/runtime_diagnostics.hpp"
 #include "gt4sr/scripthookv_api.hpp"
 #include "gt4sr/radar_overlay_runtime.hpp"
+#include "gt4sr/air_meter_state.hpp"
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -18,6 +19,8 @@ constexpr std::uint64_t kMaxHealth=0x15D757606D170C3CULL;
 constexpr std::uint64_t kArmor=0x9483AF821605B1D8ULL;
 constexpr std::uint64_t kMaxArmor=0x92659B4CE1863CB3ULL;
 constexpr std::uint64_t kHudColor=0x7C9C91AB74A0360FULL;
+constexpr std::uint64_t kIsPedSwimmingUnderWater=0xC024869A53992F34ULL;
+constexpr std::uint64_t kGetPlayerUnderwaterTimeRemaining=0xA1FCF8E6AF40B731ULL;
 constexpr unsigned kMaximumEnableWaitFrames=600;
 ScriptHookVApi g_api;
 HMODULE g_owner=nullptr,g_scriptHookModule=nullptr;
@@ -39,11 +42,14 @@ bool ReadHudColor(int index,radar::Rgba8& color) noexcept {
  return true;
 }
 void RunRadarStateSampler() {
- radar::Rgba8 green{},blue{},yellow{},red{},white{};
+ radar::Rgba8 green{},blue{},yellow{},red{},white{},air{};
  const bool paletteReady=ReadHudColor(18,green)&&ReadHudColor(9,blue)&&
   ReadHudColor(12,yellow)&&ReadHudColor(6,red)&&ReadHudColor(0,white);
- double h=0.0,a=0.0;radar::Rgba8 healthColor=green;
- ULONGLONG lastMeterSample=0;bool logged=false;
+ const bool airPaletteReady=ReadHudColor(10,air);
+ double h=0.0,a=0.0,third=0.0;radar::Rgba8 healthColor=green,thirdColor=yellow;
+ ULONGLONG lastMeterSample=0;bool logged=false,airLogged=false;
+ radar::AirMeterState airMeter;
+ std::uint64_t lastPed=0;
  while(g_running.load(std::memory_order_acquire)) {
   const bool visible=paletteReady&&IsGameplayRadarContext();
   const ULONGLONG now=GetTickCount64();
@@ -51,6 +57,31 @@ void RunRadarStateSampler() {
    const auto player=g_api.Invoke(kPlayerId,{});
    const auto ped=g_api.Invoke(kGetPlayerPed,{player});
    if(ped!=0) {
+    if(ped!=lastPed) {
+     airMeter.Reset();
+     lastPed=ped;
+     third=0.0;
+     thirdColor=yellow;
+    }
+
+    const bool underwater=
+     g_api.Invoke(kIsPedSwimmingUnderWater,{ped})!=0;
+    const float remainingAir=
+     g_api.InvokeFloat(kGetPlayerUnderwaterTimeRemaining,{player});
+    const bool airValid=airMeter.Observe(underwater,double(remainingAir));
+    if(underwater&&airValid&&airPaletteReady) {
+     third=airMeter.Ratio();
+     thirdColor=air;
+     if(!airLogged) {
+      AppendRuntimeLog(g_owner,
+       "[GTa4StyleRadar] underwater_air_meter=active source=GET_PLAYER_UNDERWATER_TIME_REMAINING capacity=last_surface_sample\r\n");
+      airLogged=true;
+     }
+    } else {
+     third=0.0;
+     thirdColor=yellow;
+    }
+
     const double health=double(std::int32_t(g_api.Invoke(kHealth,{ped})));
     const double maxHealth=double(std::int32_t(g_api.Invoke(kMaxHealth,{ped})));
     const double armor=double(std::int32_t(g_api.Invoke(kArmor,{ped})));
@@ -59,13 +90,17 @@ void RunRadarStateSampler() {
        std::isfinite(maxArmor)&&maxHealth>0.0) {
      h=std::clamp(health/maxHealth,0.0,1.0);
      a=maxArmor>0.0?std::clamp(armor/maxArmor,0.0,1.0):0.0;
-     healthColor=health<=25.0?red:green;lastMeterSample=now;
+     healthColor=health<=25.0?red:green;
     }
+    lastMeterSample=now;
    }
+  } else if(!visible) {
+   third=0.0;
+   thirdColor=yellow;
   }
-  PublishRadarOverlayState(visible,h,a,healthColor,blue,yellow,white);
+  PublishRadarOverlayState(visible,h,a,third,healthColor,blue,thirdColor,white);
   if(visible&&!logged) {
-   AppendRuntimeLog(g_owner,"[GTa4StyleRadar] gameplay_ring_overlay=active health_source=GET_ENTITY_HEALTH armor_source=GET_PED_ARMOUR ability_source=unresolved pause_menu_excluded=1\r\n");
+   AppendRuntimeLog(g_owner,"[GTa4StyleRadar] gameplay_ring_overlay=active health_source=GET_ENTITY_HEALTH armor_source=GET_PED_ARMOUR special_ability_source=unresolved underwater_air_source=GET_PLAYER_UNDERWATER_TIME_REMAINING pause_menu_excluded=1\r\n");
    logged=true;
   }
   g_api.Wait(0);

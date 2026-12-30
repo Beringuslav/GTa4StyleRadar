@@ -14,7 +14,7 @@ namespace gt4sr::runtime {
 namespace {
 using Microsoft::WRL::ComPtr;
 std::atomic<bool> registered{false},visible{false},waveEffectEnabled{true};
-std::atomic<std::uint32_t> healthRatio{0},armorRatio{0},healthColor{0},armorColor{0},abilityColor{0},outlineColor{0};
+std::atomic<std::uint32_t> healthRatio{0},armorRatio{0},thirdSegmentRatio{0},healthColor{0},armorColor{0},abilityColor{0},outlineColor{0};
 radar::D3D11RingRenderer renderer;
 std::mutex maskImageMutex;
 assets::Rgba8Image maskImage;
@@ -51,9 +51,10 @@ void OnPresent(void* opaque) noexcept{
  radar::RingBandGeometry band{};if(!radar::BuildRingBandGeometry(1.0,.115,band))return;
  const double hv=double(healthRatio.load(std::memory_order_relaxed))/10000.0;
  const double av=double(armorRatio.load(std::memory_order_relaxed))/10000.0;
- // Ability/air is left empty until a verified live source is connected.
+ const double tv=double(thirdSegmentRatio.load(std::memory_order_relaxed))/10000.0;
+ // The third segment is air underwater; special ability remains unresolved.
  radar::RingRenderPlan plan{};
- if(!radar::BuildRingRenderPlan(band,{hv,av,0.0},{1.0,1.0,1.0},.022,.018,plan))return;
+ if(!radar::BuildRingRenderPlan(band,{hv,av,tv},{1.0,1.0,1.0},.022,.018,plan))return;
  radar::D3D11RingRenderStyle style{};
  style.meterColors={Unpack(healthColor.load()),Unpack(armorColor.load()),Unpack(abilityColor.load())};
  style.outlineColor=Unpack(outlineColor.load());
@@ -75,9 +76,9 @@ void UnregisterRadarOverlayCallback(const ScriptHookVApi& api) noexcept{
  {std::lock_guard<std::mutex> lock(maskImageMutex);maskImage={};}
  visible.store(false,std::memory_order_release);
 }
-void PublishRadarOverlayState(bool show,double h,double a,const radar::Rgba8& hc,const radar::Rgba8& ac,const radar::Rgba8& yc,const radar::Rgba8& oc) noexcept{
+void PublishRadarOverlayState(bool show,double h,double a,double third,const radar::Rgba8& hc,const radar::Rgba8& ac,const radar::Rgba8& yc,const radar::Rgba8& oc) noexcept{
  const auto ratio=[](double v) noexcept -> std::uint32_t{return std::isfinite(v)?std::uint32_t(std::lround(std::clamp(v,0.0,1.0)*10000.0)):0;};
- healthRatio.store(ratio(h),std::memory_order_relaxed);armorRatio.store(ratio(a),std::memory_order_relaxed);
+ healthRatio.store(ratio(h),std::memory_order_relaxed);armorRatio.store(ratio(a),std::memory_order_relaxed);thirdSegmentRatio.store(ratio(third),std::memory_order_relaxed);
  healthColor.store(Pack(hc),std::memory_order_relaxed);armorColor.store(Pack(ac),std::memory_order_relaxed);
  abilityColor.store(Pack(yc),std::memory_order_relaxed);outlineColor.store(Pack(oc),std::memory_order_relaxed);
  visible.store(show,std::memory_order_release);

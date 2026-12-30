@@ -306,17 +306,29 @@ Current limitations:
 - The current visibility predicate is not a complete classifier for every frontend, expanded-radar, interior or pause-map state.
 - The ring is positioned using the supplied small-radar mask layout; expanded-radar positioning is not implemented.
 - Health and armor values are sampled through public read natives. The low-health colour transition is currently selected by a code threshold rather than read from the exact active original meter colour.
-- The special-ability percentage has no verified read-only source; its segment remains empty. Underwater air/oxygen substitution is not implemented.
+- The special-ability percentage has no verified read-only source; its segment remains empty on land.
+- Underwater, the third segment reads GET_PLAYER_UNDERWATER_TIME_REMAINING (seconds) and normalizes it against the same ped's last valid above-water sample. If no capacity baseline exists, the segment stays empty until the ped surfaces. The original Scaleform air clip remains visible because no safe suppression method is verified; the new ring segment is only an overlay. This native-driven ratio still requires in-game verification.
 - The `radardisc.png` file is decoded as a bounded square RGBA8 texture and its alpha is applied to the ASI-owned ring. It does not clip the original map, blips or GPS.
 - The Present callback draws an overlay only. It does not reposition or clip the original radar.
 - No original minimap Scaleform movie is requested. No HIDE/SHOW or other meter-visibility method is called.
 - The runtime log reports whether the optional Present callback was registered; registration is not proof of correct in-game rendering.
 
-The current callback integration is a development step, not a game-test-ready radar replacement. Do not prepare a test package until the actual alpha mask, full-radar positioning/rendering path, meter sources, and callback lifecycle have reached their required verification gates.
+The current callback integration is a development step, not a game-test-ready radar replacement. Do not prepare a test package until the actual user-supplied alpha mask is visually validated, the full-radar positioning/rendering path is established, the special-ability source is resolved, and the callback lifecycle has reached its required verification gates.
+
+### Underwater air meter native evidence
+
+The public GTA V native catalogue lists GET_PLAYER_UNDERWATER_TIME_REMAINING(Player), hash 0xA1FCF8E6AF40B731, with a float return measured in seconds. IS_PED_SWIMMING_UNDER_WATER(Ped), hash 0xC024869A53992F34, decides when the third ring segment represents air rather than the unresolved special-ability meter. The runtime samples the remaining time on the Script Hook V thread and decodes the float return from the native result's low 32-bit value.
+
+The native returns remaining seconds, not a normalized percentage. No public getter for the player's maximum underwater time was found. The runtime therefore records the same ped's last valid above-water remaining-time sample as its current capacity baseline, then computes remainingSeconds / capacitySeconds while submerged. It does not call SET_PED_MAX_TIME_UNDERWATER, use a fixed breath-duration constant, or read game memory offsets. If no above-water baseline has been observed (for example, if the mod starts while the ped is already underwater), the air segment stays empty until a surface sample is available. The baseline and underwater predicate require in-game verification, including scuba and character-switch behavior. The original Scaleform air clip is not hidden.
+
+References:
+- GET_PLAYER_UNDERWATER_TIME_REMAINING: https://lsmp.gg/docs/natives/player/get-player-underwater-time-remaining
+- PLAYER native catalogue entry: https://appi-rp.com/natives/player
+- IS_PED_SWIMMING_UNDER_WATER native list: https://runtime.fivem.net/doc/natives/?n_PED=
 
 ### Original minimap Scaleform research boundary
 
 The user's ActionScript exports and public method catalogs remain useful for understanding the original meter clips and update methods. They do not prove that a Scaleform handle requested by an external ASI is the active game-owned HUD movie. The current runtime does not request `REQUEST_SCALEFORM_MOVIE("minimap")`, does not call `HIDE_HEALTH_ARMOUR` or `SHOW_HEALTH_ARMOUR`, and does not write meter values.
 
-Continue treating the original Scaleform as the preferred source of live health, armor, special-ability and underwater-air presentation data. Before any runtime Scaleform interaction is added, establish the exact target-build movie identity and prove that the intended method affects only the desired gameplay-HUD elements while preserving satnav, air behavior, aircraft indicators, movie restarts and the pause-menu map. Do not repeat the earlier HIDE/SHOW diagnostic; it is not part of the current workflow.
+Continue treating the original Scaleform as the preferred presentation path for health, armor, special-ability and air. The current underwater ratio reads the native remaining-time value directly; preserve the original Scaleform air clip until a safe replacement-visibility method is verified. Before any runtime Scaleform interaction is added, establish the exact target-build movie identity and prove that the intended method affects only the desired gameplay-HUD elements while preserving satnav, air behavior, aircraft indicators, movie restarts and the pause-menu map. Do not repeat the earlier HIDE/SHOW diagnostic; it is not part of the current workflow.
 

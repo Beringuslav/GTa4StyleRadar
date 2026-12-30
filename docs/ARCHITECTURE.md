@@ -4,7 +4,7 @@
 
 The current native module is an x64 ASI. Its worker records the main executable's PE identity and file version, Script Hook V version, and optional ring-asset availability. It resolves Script Hook V exports dynamically and defers script-thread and Present-callback registration until outside `DllMain`. Version numbers are diagnostic metadata only; they do not form a hardcoded allowlist.
 
-The registered script thread samples live health and armor values and HUD palette colours. It publishes the sampled state to an optional D3D11 Present callback, which attempts to draw an ASI-owned status ring. Before enabling the script thread, the diagnostics worker decodes the external square `radardisc/radardisc.png` as RGBA8 through Windows Imaging Component. The renderer binds it as a D3D11 shader resource and multiplies each ring pixel's alpha by the sampled texture alpha. The mask is applied for both animated and static fill geometry; `EnableWaveEffect` controls only the wave animation. A missing or invalid mask prevents ring initialization. The callback's availability, ordering, gameplay-only timing, and visual output remain unverified in game. The special-ability percentage has no verified read source and is not synthesized from a boolean native.
+The registered script thread samples live health and armor values and HUD palette colours, and reads underwater breath time through GET_PLAYER_UNDERWATER_TIME_REMAINING. It publishes the sampled state to an optional D3D11 Present callback, which attempts to draw an ASI-owned status ring. Before enabling the script thread, the diagnostics worker decodes the external square `radardisc/radardisc.png` as RGBA8 through Windows Imaging Component. The renderer binds it as a D3D11 shader resource and multiplies each ring pixel's alpha by the sampled texture alpha. The mask is applied for both animated and static fill geometry; `EnableWaveEffect` controls only the wave animation. A missing or invalid mask prevents ring initialization. Underwater air is normalized against the same ped's last valid above-water breath-time sample; the original Scaleform air clip is not suppressed. The callback's availability, ordering, gameplay-only timing, and visual output remain unverified in game. The special-ability percentage has no verified read source and is not synthesized from a boolean native.
 
 No original minimap Scaleform is requested or modified. No original meter-visibility methods are called. No hook currently clips or repositions the game's map, blips, player arrow, GPS, or other original radar content. Runtime `radardisc` alpha masking is implemented only for the ASI-owned ring; it does not mask the game's map. Whole-radar top/bottom positioning is not implemented. Do not expose a `Position` setting until a verified transform covers the complete gameplay radar and bypasses the pause-menu map.
 
@@ -59,7 +59,7 @@ See [SCALEFORM_CLASS_RESEARCH.md](SCALEFORM_CLASS_RESEARCH.md).
 
 - Change only the radar/minimap presentation.
 - Preserve map content, blips, markers, GPS routes, rotation, zoom, perspective, and vehicle/aircraft/swimming behavior.
-- Display actual health, armor and special-ability values.
+- Display actual health, armor and special-ability values on land; use underwater air in the same third segment while submerged.
 - Allocate exactly one third of the ring (120 degrees) to each status segment.
 - Keep the rest of the GTA V HUD and game mechanics unchanged.
 - Preserve satnav, interior maps, underwater air meter and aircraft radar indicators.
@@ -88,7 +88,7 @@ See [SCALEFORM_CLASS_RESEARCH.md](SCALEFORM_CLASS_RESEARCH.md).
 - **D3D11 context-state guard and readback helpers** — preserve/test graphics state, alpha-mask rendering and pixel-readback support; these utilities do not establish a gameplay radar integration point.
 - **Scaleform inspector** — read-only Python tool for ActionScript exported from a target `minimap.gfx`. No runtime Scaleform probe or HIDE/SHOW diagnostic is part of the current workflow.
 
-The geometry and policy helpers remain disconnected from the original game's radar renderer. No production map/blip/GPS clipping, whole-radar positioning, runtime texture mask, original-meter suppression, or verified special-ability percentage is implemented. A successful build or CI run is not proof that the ASI works in game.
+The geometry and policy helpers remain disconnected from the original game's radar renderer. No production map/blip/GPS clipping, whole-radar positioning, original-meter suppression, or verified special-ability percentage is implemented. The runtime alpha mask applies only to the ASI-owned ring, and the underwater-air source still requires in-game verification. A successful build or CI run is not proof that the ASI works in game.
 
 ## Planned modules
 

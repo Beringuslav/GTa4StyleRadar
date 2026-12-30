@@ -126,6 +126,13 @@ if(BUILD_TESTING)
     target_compile_features(GTa4StyleRadarScriptHookVApiTests PRIVATE cxx_std_17)
     add_test(NAME GTa4StyleRadar.ScriptHookVApi COMMAND GTa4StyleRadarScriptHookVApiTests)
 
+    add_executable(GTa4StyleRadarAirMeterStateTests
+        tests/air_meter_state_tests.cpp
+    )
+    target_include_directories(GTa4StyleRadarAirMeterStateTests PRIVATE include)
+    target_compile_features(GTa4StyleRadarAirMeterStateTests PRIVATE cxx_std_17)
+    add_test(NAME GTa4StyleRadar.AirMeterState COMMAND GTa4StyleRadarAirMeterStateTests)
+
     add_executable(GTa4StyleRadarMeterPixelSamplerTests
         tests/meter_pixel_sampler_tests.cpp
         src/meter_pixel_sampler.cpp

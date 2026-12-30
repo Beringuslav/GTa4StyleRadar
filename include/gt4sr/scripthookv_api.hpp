@@ -50,5 +50,8 @@ namespace gt4sr::runtime
         std::uint64_t Invoke(
             std::uint64_t hash,
             std::initializer_list<std::uint64_t> arguments) const noexcept;
+        float InvokeFloat(
+            std::uint64_t hash,
+            std::initializer_list<std::uint64_t> arguments) const noexcept;
     };
 }

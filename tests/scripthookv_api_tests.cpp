@@ -1,6 +1,8 @@
 #include "gt4sr/scripthookv_api.hpp"
 
 #include <cstdint>
+#include <cmath>
+#include <cstring>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -125,6 +127,16 @@ int main()
     Check(g_arguments.size() >= 2 && g_arguments[1] == secondArgument,
         "second native argument keeps its position");
     Check(result == g_resultValue, "native return value is forwarded");
+
+    constexpr float expectedFloat = 12.5f;
+    g_resultValue = 0;
+    std::memcpy(&g_resultValue, &expectedFloat, sizeof(expectedFloat));
+    const float floatResult = api.InvokeFloat(expectedHash, { firstArgument });
+    Check(std::fabs(floatResult - expectedFloat) <= 0.0001f,
+        "float native return value is decoded from the low 32 bits");
+    Check(g_lastHash == expectedHash && g_arguments.size() == 1 &&
+        g_arguments[0] == firstArgument,
+        "float native invocation forwards its hash and arguments");
 
     ScriptHookVApi incomplete{};
     incomplete.nativeInit = &MockNativeInit;

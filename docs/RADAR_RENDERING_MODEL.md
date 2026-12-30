@@ -50,7 +50,7 @@ The intended integration is runtime-only:
 - Preserve the original game's Scaleform movie and all of its native update paths.
 - Identify the exact original health/armor/ability clips that conflict with the new ring design.
 - Suppress only those specific gameplay-HUD elements through a target-build-verified runtime mechanism.
-- Leave satnav, distance, air meter, aircraft indicators, unrelated UI, and pause-menu content unchanged.
+- Leave satnav, distance, aircraft indicators, unrelated UI, and pause-menu content unchanged. The third ring segment is context-sensitive: it represents special ability on land (currently empty because no continuous read source is verified) and underwater air while the ped is swimming underwater. Do not add a fourth segment. Keep the original Scaleform air clip untouched until the active movie and a safe replacement-visibility method are verified.
 - First determine whether the original minimap Scaleform can be adapted through its existing meter clips and methods to produce the circular presentation while retaining its game-driven update/render path. Do not introduce an ASI-owned meter renderer unless a target-build-verified limitation makes the original path unsuitable.
 - Do not use the golf layout as a shortcut; it removes normal bars and may disturb satnav.
 
@@ -61,6 +61,8 @@ The public sample class and method catalogs are structural research only. Their 
 Public Scaleform method catalogs identify methods for health, armor and ability updates, with signatures that vary between published game-build samples. These are research leads, not a target-build contract.
 
 The preferred direction is to preserve the original game-driven value/update path and read the actual live state or original method inputs through a verified runtime adapter. Do not substitute guessed percentages or fight the game's per-frame updates with external polling. The ring geometry module accepts value/capacity pairs and converts them to a 0–120 degree fill.
+
+The third segment follows the user's three-part design: special ability on land, underwater air in its place while swimming underwater, never a fourth segment. The current air path reads GET_PLAYER_UNDERWATER_TIME_REMAINING in seconds and normalizes it against the last valid above-water sample for that ped. If no baseline is available, the air segment stays empty. This native-driven baseline still requires in-game validation; the original Scaleform air clip is not hidden by the current runtime.
 
 References:
 - https://fivem-minimaps.com/guides/fivem-minimap-scaleform-health-armour

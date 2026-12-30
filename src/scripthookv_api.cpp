@@ -133,4 +133,15 @@ namespace gt4sr::runtime
         PUINT64 result = nativeCall();
         return result != nullptr ? result[0] : 0;
     }
+    float ScriptHookVApi::InvokeFloat(
+        std::uint64_t hash,
+        std::initializer_list<std::uint64_t> arguments) const noexcept
+    {
+        const std::uint32_t bits =
+            static_cast<std::uint32_t>(Invoke(hash, arguments));
+        float value = 0.0f;
+        std::memcpy(&value, &bits, sizeof(value));
+        return value;
+    }
+
 }
