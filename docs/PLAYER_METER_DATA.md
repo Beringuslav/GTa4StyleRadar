@@ -33,6 +33,8 @@ The public native references examined identify these state checks:
 
 These functions expose state, not the current meter percentage. In particular:
 
+- ScriptHookVDotNet currently exposes `RemainingSpecialAbilityMeter` and `MaxSpecialAbilityMeter`, but its implementation reads floats from the reverse-engineered primary special-ability structure (fields at structure-relative offsets `0x34` and `0x3C`) through `NativeMemory.GetPrimarySpecialAbilityStructAddress`. That is not a public GTA native getter. GTa4StyleRadar does **not** adopt this route: it depends on internal memory layout/address resolution and violates the project's no-undocumented-offset runtime rule. Treat it as a research lead only, not a supported implementation path. Source: https://github.com/scripthookvdotnet/scripthookvdotnet/blob/main/source/scripting_v3/GTA/Player.cs and https://github.com/scripthookvdotnet/scripthookvdotnet/blob/main/source/core/Game/NativeMemory.cs.
+
 - A full/not-full boolean cannot represent a continuous charge level.
 - `SPECIAL_ABILITY_CHARGE_NORMALIZED` (`0xA0696A65F009EE18`) changes the charge meter; it is not a getter.
 - Fill, deplete, and charge natives must not be used to try to read the meter.

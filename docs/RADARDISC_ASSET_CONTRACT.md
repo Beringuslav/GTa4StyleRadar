@@ -25,7 +25,7 @@ The PNG is an external runtime asset required for the masked ring to render. The
 
 ## Failure behavior
 
-If the folder or PNG is missing, inaccessible, not a regular file, not a PNG, outside the supported resource bounds, or lacks the required alpha/white-field pixels, disable the entire ASI-owned ring overlay. Do not draw unmasked meter fills or divider geometry using the opaque 1x1 fallback. The fallback may remain available to isolated geometry tests, but the runtime fails closed until the real artwork is loaded. Do not crash the game and do not alter the original radar.
+If the folder or PNG is missing, inaccessible, not a regular file, not a PNG, outside the supported resource bounds, or lacks the required alpha/white-field pixels, disable the entire ASI-owned ring overlay. Do not draw unmasked meter fills or divider geometry using the opaque 1x1 fallback. No runtime geometry-only fallback is created: the current loader passes an empty image and disables the complete ring overlay until the real artwork is loaded. Do not crash the game and do not alter the original radar.
 
 The ASI-relative path resolver, WIC RGBA decoder, alpha validation, D3D11 texture/SRV/sampler creation and shader sampling are implemented. The renderer draws the artwork texture as a quad and applies its alpha to the three directional fills and divider strokes. WARP/in-game appearance still requires verification with the user's actual PNG and target game; no visual success is claimed.
 

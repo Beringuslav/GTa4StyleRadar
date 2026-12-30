@@ -16,9 +16,9 @@ The worker resolves the ASI-relative radardisc/radardisc.png path and decodes th
 
 The log distinguishes:
 - radardisc_asset=found / missing_or_unreadable — filesystem path resolution;
-- radardisc_texture=loaded / invalid_or_unsupported / missing — PNG decode and alpha-mask validation.
+- radardisc_texture=loaded / disabled_missing_or_invalid — PNG decode and alpha-mask validation.
 
-If the image is missing or invalid, the D3D11 ring renderer does not initialize and no unmasked ring is drawn. This is a fail-closed visual fallback; the game process continues.
+If the image is missing or invalid, the D3D11 ring renderer does not initialize and no unmasked ring is drawn. The entire ASI-owned ring overlay is disabled; the game process continues and the original radar remains untouched.
 
 ## Script thread and Present callback
 
@@ -32,7 +32,7 @@ The callback is a frame-level overlay path, not a hook into the original radar r
 
 ## Current log fields
 
-The worker records the main executable's PE identity, game and Script Hook V file versions, required export-resolution status, script registration status, script callback entry status, the optional Present callback registration request, and the radar texture path/decode status. The fields are deliberately separate: `present_callback_registration_requested=1` means the SDK registration function was called; `present_callback_invoked=1` is written later by the script thread after the callback function has actually run. Callback invocation still does not prove that the supplied pointer was a valid game swap chain or that the renderer produced a correct image. When a valid underwater sample is first observed, the script thread adds `underwater_air_meter=active` with the native source and maximum-observed-surface-sample capacity method.
+The worker records the main executable's PE identity, game and Script Hook V file versions, required export-resolution status, script registration status, script callback entry status, the optional Present callback registration request, and the radar texture path/decode status. The fields are deliberately separate: `present_callback_registration_requested=1` means the SDK registration function was called; `present_callback_invoked=1` is written later by the script thread after the callback function has actually run. Callback invocation still does not prove that the supplied pointer was a valid game swap chain or that the renderer produced a correct image. When a valid underwater sample is first observed, the script thread records the underwater context separately from the third-meter fill; it does not infer a normalized air percentage from seconds.
 
 The legacy function/file names RegisterScaleformProbe and scaleform_runtime_probe.cpp are retained in the source tree. The current runtime requests the minimap movie and queues only the health/armour visibility setter. The earlier HIDE_HEALTH_ARMOUR / SHOW_HEALTH_ARMOUR diagnostic was inconclusive and must not be repeated. Ability and air visibility remain unsuppressed pending a live-value acquisition path that does not depend on sampling their rendered clips.
 
@@ -48,4 +48,4 @@ The PE machine, timestamp, image size, and file-version fields are diagnostic id
 
 ## Current status
 
-The ring renderer has a runtime alpha-mask path, and WARP tests exercise the shader mask with both animated and static fill geometry. The asynchronous pixel sampler now rejects isolated one-column colour noise, but the complete-stage colour scan and third-meter values remain diagnostic until verified against the target game's small and expanded gameplay radar. Health/armour visibility is submitted through the original Scaleform setter; visual effect is not yet verified. Ability and air clips remain visible so their original live fill can be sampled. Original map/blip/GPS clipping, whole-radar positioning, complete original meter suppression, and continuous special-ability acquisition are not implemented. Do not prepare a final game-test package until these integration gates are resolved.
+The ring renderer has a runtime alpha-mask path, and WARP tests exercise the shader mask with both animated and static fill geometry. The asynchronous pixel sampler rejects isolated one-column colour noise, but its square crop is derived from the estimated small-radar mask bounds and uses a nominal 142-pixel reference scale for the 43%-width run heuristic. It is not a verified exact Scaleform clip rectangle and may match unrelated map/HUD pixels; the third-meter value remains diagnostic until the correct clip transform and colour uniqueness are verified against the target game. Health/armour visibility is submitted through the original Scaleform setter; visual effect is not yet verified. Ability and air clips remain visible so their original live fill can be sampled. Original map/blip/GPS clipping, whole-radar positioning, complete original meter suppression, and continuous special-ability acquisition are not implemented. Do not prepare a final game-test package until these integration gates are resolved.
