@@ -1,6 +1,6 @@
 # Player meter data sources
 
-Research status: public native references and user-supplied target ActionScript findings. The current runtime reads health/armor only. The original target Scaleform already receives the live special-ability and underwater-air values; the remaining task is a read-only observation of those rendered fills. No third-segment placeholder or seconds-based approximation is permitted.
+Research status: public native references and user-supplied target ActionScript findings. The runtime reads health/armor through the existing native path and now samples the original Scaleform ability/air fill through asynchronous D3D11 frame readback. The pixel-derived third-segment value is a diagnostic first pass, not yet validated in-game. No third-segment placeholder, seconds-based approximation, or undocumented memory read is permitted.
 
 ## Health
 
@@ -41,7 +41,7 @@ The user's original target `MINIMAP.as` confirms `SET_ABILITY_BAR(newAbilityValu
 
 The user's target `SET_AIR_BAR(newAirValue)` updates the air fill using the same `0.43` width scale, shows the air clip, and hides the ability clip. `HIDE_AIR_BAR()` hides air and runs the original rescale/handoff logic so the ability clip returns when the player is no longer underwater. Thus the original movie already owns the exact ability/air context switch. The current ASI must preserve these methods and their game-fed values.
 
-The exact game-side call site and the current fill width still need a read-only observation. The documented native catalogue does not provide a continuous ability getter; do not use `IS_SPECIAL_ABILITY_METER_FULL` as a substitute, and do not call any charge/fill/deplete setter to read it. The next implementation step is to connect the existing asynchronous D3D11 frame readback and colour-run sampler to the verified ability/air clip bounds. Until those bounds are tied to the target GFX export, no screen rectangle or percentage may be guessed.
+The runtime now observes the original rendered fill without invoking a getter or changing the game's meter. It scans the complete 142x142 minimap Scaleform stage, with the crop positioned and scaled from the gameplay minimap-mask bounds. The maximum fill width is derived from the target ActionScript's 0.43 factor (43 stage units at 100%). The current ability/air HUD colour is supplied by the script thread; the Present callback uses a three-slot asynchronous D3D11 readback and accepts a colour run only after its start column and row remain stable across three completed samples. No fixed bar rectangle or percentage is guessed. The exact clip coordinates remain unextracted from the GFX timeline, so this full-stage scan remains diagnostic and must be validated against map colour collisions and both small/expanded radar layouts.
 
 The preferred path is to preserve the game's own minimap Scaleform update flow for the ability bar, then change only its presentation into the yellow third of the ring. If that path does not expose enough information, the exact Legacy build's internal state must be researched before any custom read is implemented.
 
@@ -160,11 +160,11 @@ A separate, read-only diagnostic candidate is to sample the original minimap met
 5. Convert the contiguous filled width to a normalized visual fill. This reproduces the visible Scaleform meter state without reading undocumented game memory.
 6. Use the sampled fill only as a diagnostic/reference for the original meter state. Do not draw replacement meter geometry or suppress the original bars as a consequence of this sampling path. A custom presentation remains a fallback only after a target-build limitation of the original Scaleform rendering path has been demonstrated.
 
-The pure CPU sampler is now implemented and unit-tested in `meter_pixel_sampler.cpp`. It accepts a bounded RGBA image view, a caller-supplied meter region, the maximum fill width and one or more candidate HUD colours. It finds the longest contiguous horizontal colour run anywhere in the region, so it does not assume that a Flash clip scales from its left edge. It returns the normalized visual fill, run start, observed colour and confidence measure. It is not connected to a D3D readback or runtime callback yet.
+The CPU sampler is implemented and unit-tested in `meter_pixel_sampler.cpp`. It reports normalized visual fill, run start column and row, run height, raw run width, observed colour and confidence. It is connected to the Present callback through the three-slot asynchronous D3D11 readback helper. A synthetic WARP test covers a full 142x142 stage and verifies that a 22-pixel fill against the 43-unit maximum returns the expected normalized value and pixel bounds.
 
 ### Important limitations
 
-- The exact screen rectangles for the three meters must be derived from the target Legacy movie/layout and verified for small and expanded gameplay radar, resolution, aspect ratio and safe zone.
+- The runtime scans the complete 142x142 minimap stage rather than assuming a screen-space rectangle for the ability/air clips. The crop follows the current gameplay minimap-mask bounds. Exact clip bounds remain unextracted from the GFX timeline; the full-stage scan and stable-anchor filter are a diagnostic workaround, not proof that every map colour collision is impossible.
 - The sample measures the rendered visual fill, not the underlying raw gameplay scalar. It is suitable only if matching the visible meter is the project's intended source of truth.
 - Anti-aliasing, alpha blending, post-processing, compression/format conversion and overlapping HUD elements can reduce confidence. Low-confidence samples must be rejected rather than fabricated.
 - A zero-filled bar and a missing/unrendered bar are distinguishable only when the caller has independently verified that the expected movie/layout is active.
@@ -172,7 +172,7 @@ The pure CPU sampler is now implemented and unit-tested in `meter_pixel_sampler.
 - The Present callback must not call game natives. Any state gating and palette queries must be sampled on the Script Hook V script thread and transferred to the renderer as a thread-safe snapshot.
 - The pause-menu map remains excluded. No overlay or pixel patch may run while the pause menu is active or the active map context is uncertain.
 
-This is a research-backed diagnostic candidate, not an enabled runtime feature and not the selected production meter-rendering path. Microsoft documents the required readback primitives:
+This read-only sampling path is now enabled in the experimental runtime, but it is not production-verified and has not been validated in-game. The ASI-owned ring uses the sampled original Scaleform value for the third segment; it does not replace the game's ability/air update logic. Microsoft documents the required readback primitives:
 - `CopySubresourceRegion`: https://learn.microsoft.com/en-us/windows/desktop/api/d3d11/nf-d3d11-id3d11devicecontext-copysubresourceregion
 - Staging resources: https://learn.microsoft.com/en-us/windows/desktop/api/d3d11/ne-d3d11-d3d11_usage
 - Event queries and completion: https://learn.microsoft.com/en-us/windows/win32/direct3d11/how-to--use-dynamic-resources
@@ -194,7 +194,7 @@ Therefore, do **not** assume that `SETUP_HEALTH_ARMOUR(3)` hides the normal bars
 The target movie's palette IDs observed in the user's `HudColour` material are: green 18, blue 9, yellow 12, light blue 10, and red 6. These are ActionScript palette identifiers, not hard-coded RGB values. A future sampler may obtain the actual RGBA palette values on the Script Hook V script thread and use them as colour candidates. Confirm that the standalone native palette query returns the same colours before enabling it.
 
 
-The D3D11 helper `D3D11PixelReadback` is implemented as a three-slot asynchronous crop-readback component. It supports the common 8-bit RGBA/BGRA UNORM and SRGB backbuffer formats, handles multisample resolve, and copies completed crops into a caller-provided buffer. It is compile-checked by CI but is not yet connected to the Script Hook V Present callback; no crop coordinates or game-state gate have been enabled.
+The D3D11 helper `D3D11PixelReadback` is connected to the Script Hook V Present callback. It uses three asynchronous slots, supports the common 8-bit RGBA/BGRA UNORM and SRGB backbuffer formats, handles multisample resolve, and copies the full minimap-stage crop into a caller-provided buffer. The Present callback makes no game-native calls; it consumes the palette colour and visibility snapshot published by the script thread.
 
 
 ## Additional ability-bar HUD native — setter, not a getter
