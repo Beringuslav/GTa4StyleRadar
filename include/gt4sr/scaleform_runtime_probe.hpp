@@ -14,7 +14,8 @@ struct ScaleformProbeStatus {
  std::uint32_t resolvedExportMask=0;
  bool scriptRegisterCallCompleted=false;
  bool scriptMainEntered=false;
- bool presentCallbackRegistered=false;
+ bool presentCallbackRegistrationRequested=false;
+ bool presentCallbackInvoked=false;
  bool probeEnableDecisionResolved=false;
  bool probeEnabled=false;
 };

@@ -13,7 +13,7 @@
 namespace gt4sr::runtime {
 namespace {
 using Microsoft::WRL::ComPtr;
-std::atomic<bool> registered{false},visible{false},waveEffectEnabled{true};
+std::atomic<bool> registrationRequested{false},callbackInvoked{false},visible{false},waveEffectEnabled{true};
 std::atomic<std::uint32_t> healthRatio{0},armorRatio{0},thirdSegmentRatio{0},healthColor{0},armorColor{0},abilityColor{0},outlineColor{0};
 radar::D3D11RingRenderer renderer;
 std::mutex maskImageMutex;
@@ -23,7 +23,9 @@ bool initAttempted=false;
 std::uint32_t Pack(const radar::Rgba8& c) noexcept{return std::uint32_t(c.r)|(std::uint32_t(c.g)<<8)|(std::uint32_t(c.b)<<16)|(std::uint32_t(c.a)<<24);}
 radar::Rgba8 Unpack(std::uint32_t c) noexcept{return {std::uint8_t(c),std::uint8_t(c>>8),std::uint8_t(c>>16),std::uint8_t(c>>24)};}
 void OnPresent(void* opaque) noexcept{
- if(!registered.load(std::memory_order_acquire)||!visible.load(std::memory_order_acquire)||!opaque)return;
+ if(!registrationRequested.load(std::memory_order_acquire))return;
+ callbackInvoked.store(true,std::memory_order_release);
+ if(!visible.load(std::memory_order_acquire)||!opaque)return;
  auto* chain=static_cast<IDXGISwapChain*>(opaque); DXGI_SWAP_CHAIN_DESC sd{};
  if(FAILED(chain->GetDesc(&sd))||!sd.OutputWindow||!sd.BufferDesc.Width||!sd.BufferDesc.Height)return;
  ComPtr<ID3D11Device> device;
@@ -67,11 +69,12 @@ void OnPresent(void* opaque) noexcept{
 }
 bool RegisterRadarOverlayCallback(const ScriptHookVApi& api) noexcept{
  if(!api.HasPresentCallbackApi())return false;
- bool expected=false;if(!registered.compare_exchange_strong(expected,true,std::memory_order_acq_rel))return true;
+ bool expected=false;if(!registrationRequested.compare_exchange_strong(expected,true,std::memory_order_acq_rel))return true;
+ callbackInvoked.store(false,std::memory_order_release);
  api.RegisterPresentCallback(&OnPresent);return true;
 }
 void UnregisterRadarOverlayCallback(const ScriptHookVApi& api) noexcept{
- if(registered.exchange(false,std::memory_order_acq_rel))api.UnregisterPresentCallback(&OnPresent);
+ if(registrationRequested.exchange(false,std::memory_order_acq_rel))api.UnregisterPresentCallback(&OnPresent);
  renderer.Reset();rendererDevice.Reset();initAttempted=false;
  {std::lock_guard<std::mutex> lock(maskImageMutex);maskImage={};}
  visible.store(false,std::memory_order_release);
@@ -87,5 +90,6 @@ void SetRadarWaveEffectEnabled(bool enabled) noexcept{waveEffectEnabled.store(en
 void SetRadarOverlayMaskImage(assets::Rgba8Image&& image) noexcept{
  std::lock_guard<std::mutex> lock(maskImageMutex);maskImage=std::move(image);
 }
-bool IsRadarOverlayCallbackRegistered() noexcept{return registered.load(std::memory_order_acquire);}
+bool IsRadarOverlayCallbackRegistrationRequested() noexcept{return registrationRequested.load(std::memory_order_acquire);}
+bool WasRadarOverlayCallbackInvoked() noexcept{return callbackInvoked.load(std::memory_order_acquire);}
 }

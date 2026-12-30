@@ -47,10 +47,14 @@ void RunRadarStateSampler() {
   ReadHudColor(12,yellow)&&ReadHudColor(6,red)&&ReadHudColor(0,white);
  const bool airPaletteReady=ReadHudColor(10,air);
  double h=0.0,a=0.0,third=0.0;radar::Rgba8 healthColor=green,thirdColor=yellow;
- ULONGLONG lastMeterSample=0;bool logged=false,airLogged=false;
+ ULONGLONG lastMeterSample=0;bool logged=false,airLogged=false,callbackInvocationLogged=false;
  radar::AirMeterState airMeter;
  std::uint64_t lastPed=0;
  while(g_running.load(std::memory_order_acquire)) {
+  if(!callbackInvocationLogged&&WasRadarOverlayCallbackInvoked()) {
+   AppendRuntimeLog(g_owner,"[GTa4StyleRadar] present_callback_invoked=1\\r\\n");
+   callbackInvocationLogged=true;
+  }
   const bool visible=paletteReady&&IsGameplayRadarContext();
   const ULONGLONG now=GetTickCount64();
   if(visible&&now-lastMeterSample>=50) {
@@ -166,7 +170,8 @@ ScaleformProbeStatus GetScaleformProbeStatus() noexcept {
  s.resolvedExportMask=g_api.ResolvedExportMask();
  s.scriptRegisterCallCompleted=g_scriptRegisterCallCompleted.load(std::memory_order_acquire);
  s.scriptMainEntered=g_scriptMainEntered.load(std::memory_order_acquire);
- s.presentCallbackRegistered=IsRadarOverlayCallbackRegistered();
+ s.presentCallbackRegistrationRequested=IsRadarOverlayCallbackRegistrationRequested();
+ s.presentCallbackInvoked=WasRadarOverlayCallbackInvoked();
  s.probeEnableDecisionResolved=g_probeEnableDecisionResolved.load(std::memory_order_acquire);
  s.probeEnabled=g_probeEnabled.load(std::memory_order_acquire);
  return s;

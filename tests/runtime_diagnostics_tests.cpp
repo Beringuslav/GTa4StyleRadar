@@ -1,5 +1,6 @@
 #include "gt4sr/runtime_diagnostics.hpp"
 #include "gt4sr/scripthookv_runtime_probe.hpp"
+#include "gt4sr/radar_overlay_runtime.hpp"
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -18,6 +19,22 @@
 namespace
 {
     int failures = 0;
+    gt4sr::runtime::ScriptHookVApi::PresentCallback g_presentCallback = nullptr;
+
+    void MockPresentCallbackRegister(
+        gt4sr::runtime::ScriptHookVApi::PresentCallback callback)
+    {
+        g_presentCallback = callback;
+    }
+
+    void MockPresentCallbackUnregister(
+        gt4sr::runtime::ScriptHookVApi::PresentCallback callback)
+    {
+        if (g_presentCallback == callback)
+        {
+            g_presentCallback = nullptr;
+        }
+    }
 
     void Check(bool condition, const char* message)
     {
@@ -127,8 +144,10 @@ int main()
                         "diagnostics records the point-in-time Script Hook V module probe");
                     Check(contents.find("scripthookv_script_register_call_completed=0") != std::string::npos,
                         "diagnostics does not claim Script Hook V registration without the module");
-                    Check(contents.find("present_callback_registered=0") != std::string::npos,
-                        "diagnostics records that no Present callback was registered");
+                    Check(contents.find("present_callback_registration_requested=0") != std::string::npos,
+                        "diagnostics records that no Present callback registration was requested");
+                    Check(contents.find("present_callback_invoked=0") != std::string::npos,
+                        "diagnostics does not claim that a Present callback ran");
                     Check(contents.find("runtime_overlay=callback_unavailable") != std::string::npos,
                         "diagnostics reports that the runtime overlay callback is unavailable");
                     Check(contents.find("radardisc_asset=missing_or_unreadable") != std::string::npos,
@@ -143,6 +162,25 @@ int main()
 
         DeleteFileW(logPath.c_str());
     }
+
+    gt4sr::runtime::ScriptHookVApi callbackApi{};
+    callbackApi.presentCallbackRegister = &MockPresentCallbackRegister;
+    callbackApi.presentCallbackUnregister = &MockPresentCallbackUnregister;
+    Check(gt4sr::runtime::RegisterRadarOverlayCallback(callbackApi),
+        "Present callback registration request succeeds when both optional exports exist");
+    Check(gt4sr::runtime::IsRadarOverlayCallbackRegistrationRequested(),
+        "Present callback registration request is tracked separately");
+    Check(!gt4sr::runtime::WasRadarOverlayCallbackInvoked(),
+        "registration request alone does not claim callback invocation");
+    if (g_presentCallback != nullptr)
+    {
+        g_presentCallback(nullptr);
+    }
+    Check(gt4sr::runtime::WasRadarOverlayCallbackInvoked(),
+        "callback invocation is observed independently of registration");
+    gt4sr::runtime::UnregisterRadarOverlayCallback(callbackApi);
+    Check(!gt4sr::runtime::IsRadarOverlayCallbackRegistrationRequested(),
+        "Present callback registration request is cleared on unregister");
 
     if (failures != 0)
     {

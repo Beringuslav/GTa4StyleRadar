@@ -10,5 +10,6 @@ namespace gt4sr::runtime {
   const radar::Rgba8& abilityColor,const radar::Rgba8& outlineColor) noexcept;
  void SetRadarWaveEffectEnabled(bool enabled) noexcept;
 void SetRadarOverlayMaskImage(assets::Rgba8Image&& image) noexcept;
- bool IsRadarOverlayCallbackRegistered() noexcept;
+ bool IsRadarOverlayCallbackRegistrationRequested() noexcept;
+ bool WasRadarOverlayCallbackInvoked() noexcept;
 }

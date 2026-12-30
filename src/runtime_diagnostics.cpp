@@ -342,11 +342,13 @@ namespace gt4sr::runtime
         log << "scripthookv_script_main="
             << (scaleformStatus.scriptMainEntered ? "entered" : "not_entered_at_snapshot")
             << "\r\n";
-        log << "present_callback_registered="
-            << (scaleformStatus.presentCallbackRegistered ? 1 : 0) << "\r\n";
+        log << "present_callback_registration_requested="
+            << (scaleformStatus.presentCallbackRegistrationRequested ? 1 : 0) << "\r\n";
+        log << "present_callback_invoked="
+            << (scaleformStatus.presentCallbackInvoked ? 1 : 0) << "\r\n";
         log << "runtime_overlay="
-            << (scaleformStatus.presentCallbackRegistered
-                ? "present_callback_registered"
+            << (scaleformStatus.presentCallbackRegistrationRequested
+                ? "present_callback_registration_requested"
                 : "callback_unavailable") << "\r\n";
 
         WriteLog(self, log.str());
