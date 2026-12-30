@@ -90,6 +90,8 @@ if(BUILD_TESTING)
         src/radar_asset_paths.cpp
         src/radar_texture_asset.cpp
         src/radar_overlay_runtime.cpp
+        src/d3d11_pixel_readback.cpp
+        src/meter_pixel_sampler.cpp
         src/d3d11_ring_renderer.cpp
         src/d3d11_context_state_guard.cpp
         src/ring_geometry.cpp
