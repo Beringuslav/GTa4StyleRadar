@@ -178,7 +178,7 @@ No claim is made that the current ASI:
 - clips map imagery, blips, or GPS in game;
 - suppresses original Scaleform meter visuals;
 - reads the original special-ability percentage or dynamic HUD colours;
-- renders the custom ring;
+- integrates the original minimap Scaleform meter rendering into the circular design;
 - leaves the pause map untouched at runtime (the current absence of hooks means no such runtime modification is being made).
 
 The next implementation step is not a speculative hook. It is to gather direct evidence about the target Legacy executable's map, blip, GPS, and Scaleform paths, then choose the narrowest approach supported by that evidence.

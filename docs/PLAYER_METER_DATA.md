@@ -143,18 +143,18 @@ No fabricated or approximated meter values. A segment may be implemented only wh
 - Scaleform health/armor/ability research: https://fivem-minimaps.com/guides/fivem-minimap-scaleform-health-armour
 
 
-## Read-only rendered-meter sampling candidate
+## Diagnostic-only rendered-meter sampling candidate
 
 The public native catalogues examined so far do not expose a continuous scalar getter for the special-ability meter. The existing Scaleform method receives the value, but there is no documented standalone getter for reading that method's current arguments. The project must not substitute undocumented third-party memory offsets or guessed game globals.
 
-A separate, read-only candidate is to sample the original minimap meter pixels from the rendered frame:
+A separate, read-only diagnostic candidate is to sample the original minimap meter pixels from the rendered frame. Its purpose is to observe and validate the game's existing meter output, not to replace the original meter renderer or make a custom ring renderer the default:
 
 1. Use the Script Hook V SDK's documented Present callback, which runs immediately before the swap-chain Present call, to access the completed frame.
 2. Copy only the small screen region containing the original health, armor and third contextual meter into a D3D11 staging texture.
 3. Use an asynchronous event query to avoid mapping the staging texture before the GPU has completed the copy. Microsoft documents `CopySubresourceRegion` as asynchronous and `D3D11_QUERY_EVENT` / `GetData` as the completion mechanism.
 4. Run a CPU-side colour-run sampler over the copied pixels. Expected palette colours are supplied by the target HUD palette or inferred from the actual rendered pixels; RGB values are not hard-coded.
 5. Convert the contiguous filled width to a normalized visual fill. This reproduces the visible Scaleform meter state without reading undocumented game memory.
-6. Only after sampling, draw the ring and suppress the old bar pixels in the same frame. The sampler must never cover map tiles, blips, GPS or pause-menu content.
+6. Use the sampled fill only as a diagnostic/reference for the original meter state. Do not draw replacement meter geometry or suppress the original bars as a consequence of this sampling path. A custom presentation remains a fallback only after a target-build limitation of the original Scaleform rendering path has been demonstrated.
 
 The pure CPU sampler is now implemented and unit-tested in `meter_pixel_sampler.cpp`. It accepts a bounded RGBA image view, a caller-supplied meter region, the maximum fill width and one or more candidate HUD colours. It finds the longest contiguous horizontal colour run anywhere in the region, so it does not assume that a Flash clip scales from its left edge. It returns the normalized visual fill, run start, observed colour and confidence measure. It is not connected to a D3D readback or runtime callback yet.
 
@@ -168,7 +168,7 @@ The pure CPU sampler is now implemented and unit-tested in `meter_pixel_sampler.
 - The Present callback must not call game natives. Any state gating and palette queries must be sampled on the Script Hook V script thread and transferred to the renderer as a thread-safe snapshot.
 - The pause-menu map remains excluded. No overlay or pixel patch may run while the pause menu is active or the active map context is uncertain.
 
-This is a research-backed implementation candidate, not yet an enabled runtime feature. Microsoft documents the required readback primitives:
+This is a research-backed diagnostic candidate, not an enabled runtime feature and not the selected production meter-rendering path. Microsoft documents the required readback primitives:
 - `CopySubresourceRegion`: https://learn.microsoft.com/en-us/windows/desktop/api/d3d11/nf-d3d11-id3d11devicecontext-copysubresourceregion
 - Staging resources: https://learn.microsoft.com/en-us/windows/desktop/api/d3d11/ne-d3d11-d3d11_usage
 - Event queries and completion: https://learn.microsoft.com/en-us/windows/win32/direct3d11/how-to--use-dynamic-resources

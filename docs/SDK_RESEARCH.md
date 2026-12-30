@@ -303,9 +303,11 @@ Scope limitation: this confirms the user's ASI mod setup, not every Script Hook 
 
 
 
-### Existing minimap Scaleform suppression candidate
+### Original minimap Scaleform meter access and visibility controls
 
-The target ActionScript provided by the user includes `SETUP_HEALTH_ARMOUR(healthType)` and the golf-layout branch. This makes the original movie's own layout selector a candidate for suppressing the original health/armor/ability bar art without editing or replacing `minimap.gfx`.
+The original minimap Scaleform is the preferred owner of health, armor, special-ability and underwater-air values, state transitions, warning behavior, colors and timing. The target ActionScript supplied by the user contains the original value-update methods. A separate public build-3889 decompile also exposes individual visibility controls, including `HIDE_HEALTH_ARMOUR`, `SHOW_HEALTH_ARMOUR`, `SET_HEALTH_ARMOUR_BAR_VISIBLE`, `SET_ABILITY_BAR_VISIBLE` and `HIDE_AIR_BAR`. The read-only inspector now reports these methods and their direct clip visibility assignments.
+
+The visibility methods are distinct from the original update methods: hiding a visual clip does not inherently stop `SET_PLAYER_HEALTH`, `SET_PLAYER_ARMOUR`, `SET_ABILITY_BAR` or `SET_AIR_BAR` from updating the movie's internal meter state. This is a candidate for preserving the original controller and its data flow. It does **not** by itself change the linear meter artwork into circular segments.
 
 The public GTA V Scaleform native sequence is:
 
@@ -314,24 +316,27 @@ The public GTA V Scaleform native sequence is:
 | Request movie by name | `REQUEST_SCALEFORM_MOVIE` | `0x11FE353CF9733E6F` |
 | Check load completion | `HAS_SCALEFORM_MOVIE_LOADED` | `0x85F01B8D5B90570E` |
 | Begin method call | `BEGIN_SCALEFORM_MOVIE_METHOD` | `0xF6E48914C7A8694E` |
+| Push boolean argument | `SCALEFORM_MOVIE_METHOD_ADD_PARAM_BOOL` | `0xC58424BA936EB458` |
 | Push integer argument | `SCALEFORM_MOVIE_METHOD_ADD_PARAM_INT` | `0xC3D0841A0CC546A6` |
 | Finish method call | `END_SCALEFORM_MOVIE_METHOD` | `0xC6796A8FFA375E53` |
 
-A FiveM-oriented public guide describes requesting `"minimap"`, waiting for it to load, and calling `SETUP_HEALTH_ARMOUR(3)` to select the golf layout without the normal bars. It also reports that the game may reinitialize the minimap movie after big-map transitions, pause-menu restarts, respawn, component layout changes and resolution changes.
+A public FiveM guide describes requesting `"minimap"` and calling methods on the returned handle without drawing the movie separately. That handle-sharing claim is comparative FiveM evidence only. The standalone Legacy ASI must verify that a handle requested by `REQUEST_SCALEFORM_MOVIE("minimap")` addresses the active gameplay HUD movie before relying on it.
 
-**Standalone limitation:** the native call sequence is part of the ordinary GTA V graphics/Scaleform native surface, but the guide's assertion that requesting `"minimap"` returns a handle to the already-running gameplay HUD movie is based on FiveM use. The standalone Legacy target must verify that the handle addresses the live gameplay movie. The target ActionScript's satnav setup must be checked alongside the golf branch; do not assume that choosing the golf layout preserves every auxiliary element automatically.
+**Do not use `SETUP_HEALTH_ARMOUR(3)` as a universal hiding switch.** The user's target ActionScript description differs from the public build-3889 decompile: the public build-3889 branch attaches a hidden golf layout and skips the standard meter setup, while the user's target description shows a different type-3 sequence. The exact target export is authoritative, and the golf branch may also affect satnav or other elements.
+
+**Rendering boundary:** these native calls can preserve and control the original Scaleform movie; they do not prove that the original movie has a circular meter layout or a public method for transforming its linear fills into radial segments. Continue investigating the original movie's existing clips, masks, transforms and layout variants. Do not select an ASI-owned meter renderer unless a specific target-build limitation of the original path is verified and documented.
 
 The Cfx-only `CALL_MINIMAP_SCALEFORM_FUNCTION` is not an alternative: Cfx defines it as a call into a minimap overlay's timeline. It is not established as an original standalone native and must not be used.
 
-No runtime method call is implemented yet. This candidate must pass standalone verification for active movie identity, all three bar visuals, satnav, air meter, aircraft indicators, restart behavior, pause-map isolation and absence of flicker before it is enabled.
+No runtime method call is implemented yet. Standalone verification must establish active movie identity, method acceptance, preservation of live updates, all three meter states, satnav, air behavior, aircraft indicators, restart behavior, pause-map isolation and absence of flicker before any visibility method is enabled.
 
 References:
 - https://lsmp.gg/docs/natives/graphics/request-scaleform-movie
 - https://lsmp.gg/docs/natives/graphics/begin-scaleform-movie-method
+- https://lsmp.gg/docs/natives/graphics/scaleform-movie-method-add-param-bool
 - https://lsmp.gg/docs/natives/graphics
 - https://fam-tools.com/guides/fivem-minimap-scaleform-health-armour (comparative FiveM evidence only)
 - https://github.com/citizenfx/fivem/blob/master/ext/native-decls/CallMinimapScaleformFunction.md
-
 
 ### Passive Script Hook V module diagnostics (30 December 2026)
 
