@@ -2,7 +2,7 @@
 
 > **Research status clarification (29 December 2026):** This document contains research leads, not proof of a standalone renderer integration point. Cfx/FiveM material is comparative only; Cfx natives, runtime APIs, Scaleform contracts, and clipping behavior must not be treated as available to a standalone GTA V Legacy ASI. No renderer hook, shared map/blip/GPS clip, or gameplay-only call site is currently verified. The independent analysis and evidence gates in [INDEPENDENT_RADAR_RENDERING_ANALYSIS.md](INDEPENDENT_RADAR_RENDERING_ANALYSIS.md) take precedence wherever earlier wording sounds conclusive.
 
-Status: target-build research only. No radar hook is approved or installed. The ASI has a version-gated Script Hook V Scaleform request/load probe. By default it does not call meter methods; an opt-in, one-time diagnostic can call the original health/armor hide-and-restore methods while the gameplay radar is active. It is disabled by default and does not render the radar.
+Status: target-build research only. No map, blip, GPS, clipping, or whole-radar positioning hook is approved or installed. The current ASI resolves Script Hook V APIs at runtime, samples health/armor and HUD colours on its script thread, and attempts to draw an ASI-owned ring through an optional D3D11 Present callback. It does not request the game's `minimap` Scaleform or call original meter-visibility methods. The callback and its gameplay-only timing remain unverified in game.
 
 ## Required result
 
@@ -109,7 +109,7 @@ Public native references list:
 - `IS_PAUSEMAP_IN_INTERIOR_MODE()` — `0x9049FE339D5F6F6F`.
 - `SET_BIGMAP_ACTIVE(toggleBigMap, showFullMap)` — `0x231C8F89D0539D8F`, a state-changing operation.
 
-These do not provide a complete context classifier. Pause-menu-active is not equivalent to pause-map-page-active; pause-map-interior-mode only identifies an interior mode; minimap-rendering does not provide viewport bounds. The original-game native catalogue lists `SET_BIGMAP_ACTIVE` but the `IS_BIGMAP_ACTIVE` query seen in Cfx material is not established as a standalone native. Do not call `SET_BIGMAP_ACTIVE` to infer state. These values may be logged during a future controlled diagnostic pass, but no clipping or overlay gate may depend on them until their behavior is observed across all relevant states on the exact target build.
+These do not provide a complete context classifier. Pause-menu-active is not equivalent to pause-map-page-active; pause-map-interior-mode only identifies an interior mode; minimap-rendering does not provide viewport bounds. The original-game native catalogue lists `SET_BIGMAP_ACTIVE` but the `IS_BIGMAP_ACTIVE` query seen in Cfx material is not established as a standalone native. Do not call `SET_BIGMAP_ACTIVE` to infer state. These values are not sufficient by themselves to classify every radar context. No clipping, repositioning, or overlay gate may depend on them until their behavior is observed across all relevant states on the exact target build.
 
 References:
 - https://lsmp.gg/docs/natives/hud/is-minimap-rendering

@@ -173,18 +173,18 @@ Compilation, a matching byte pattern, or a successful ASI load is not runtime pr
 
 ## 8. Current repository status
 
-The current repository has pure C++ geometry helpers, a pure radar-scope policy model, tests, bootstrap code, and diagnostics. A version-gated Script Hook V script thread can request the original `minimap` Scaleform and check whether it loads on GTA V Legacy 1.0.3889.0 + Script Hook V 1.0.1158.13. By default it does not call Scaleform meter methods. An opt-in, one-time diagnostic can call the original health/armor hide and restore methods while the gameplay radar is active; it is disabled by default and is not production suppression.
+The current repository has pure C++ geometry helpers, a radar-scope policy model, tests, bootstrap code, and diagnostics. The ASI resolves Script Hook V APIs at runtime, registers its script thread outside `DllMain`, samples live health and armor values plus HUD palette colours, and publishes that state to an optional Present callback. The D3D11 callback currently attempts to draw the ASI-owned status ring; the special-ability percentage is still unresolved, and the callback's availability, ordering, and gameplay-only behavior have not been verified in game. `EnableWaveEffect` controls the ring fill animation. The runtime does not request the game's `minimap` Scaleform or call its meter-visibility methods.
 
 No claim is made that the current ASI:
 - clips map imagery, blips, or GPS in game;
-- identifies the requested Scaleform handle as the active game-owned gameplay HUD movie;
-- changes original Scaleform meter visibility during normal operation (the optional one-time diagnostic is disabled by default);
+- identifies or modifies the game's active `minimap` Scaleform movie;
+- calls `HIDE_HEALTH_ARMOUR()`, `SHOW_HEALTH_ARMOUR()`, or other original meter-visibility methods;
 - suppresses original Scaleform meter visuals;
 - reads the original special-ability percentage or dynamic HUD colours;
-- integrates the original minimap Scaleform meter rendering into the circular design;
+- reads the special-ability meter percentage through a verified live source;
 - leaves the pause map untouched at runtime (the current absence of hooks means no such runtime modification is being made).
 
-The next implementation step is to run the optional one-time hide/restore diagnostic in game and verify that the requested Scaleform handle addresses the active gameplay HUD movie. After that, validate the exact target-build meter methods and their reset/visibility behavior without disturbing the game's original value updates, satnav, air meter, aircraft indicators, or pause map. The current request/load probe alone is not proof of active movie identity.
+The next implementation gate is to identify a target-build-verified GTA V Legacy mechanism that can reposition and clip the complete gameplay radar (map, blips, player arrow, GPS, mask, and status ring) while explicitly bypassing the pause-menu map. Separately, the special-ability meter source and Present callback timing/context must be verified before the ring can be considered complete. No Scaleform hide/show diagnostic is part of the current workflow.
 
 
 ## 9. Comparative reference: shared radar anchor in Bully-ish-HudUi

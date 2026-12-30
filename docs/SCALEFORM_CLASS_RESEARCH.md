@@ -186,7 +186,7 @@ These are ordinary GTA V Scaleform natives. The separate `CALL_MINIMAP_SCALEFORM
 
 The public examples showing `REQUEST_SCALEFORM_MOVIE("minimap")` returning a handle to the already-running gameplay HUD movie are FiveM examples. The target standalone Legacy build must also verify whether this handle addresses the live gameplay HUD movie rather than a separate instance. Do not treat FiveM behavior as proof of standalone behavior.
 
-The runtime has an opt-in, one-time diagnostic that calls original `HIDE_HEALTH_ARMOUR()` and `SHOW_HEALTH_ARMOUR()` methods only when `GTa4StyleRadar.ini` explicitly enables it and the gameplay radar is active. It is disabled by default, skips the test while the pause menu is active or the radar is hidden/not rendering, and restores the original visibility after at most 60 frames. It does not write meter values and is not a production suppression mechanism. The normal runtime still makes no meter-visibility changes. `minimap.gfx` remains read-only.
+The current runtime does not call `HIDE_HEALTH_ARMOUR()`, `SHOW_HEALTH_ARMOUR()`, `SETUP_HEALTH_ARMOUR()`, or other original meter-visibility methods. No hide/show diagnostic is part of the current workflow. The game's `minimap.gfx` remains read-only; active movie identity and any safe, selective runtime presentation mechanism remain unverified.
 
 References:
 - GTA V `REQUEST_SCALEFORM_MOVIE`: https://lsmp.gg/docs/natives/graphics/request-scaleform-movie
