@@ -323,6 +323,7 @@ The native returns remaining seconds, not a normalized percentage. No public get
 
 References:
 - GET_PLAYER_UNDERWATER_TIME_REMAINING: https://lsmp.gg/docs/natives/player/get-player-underwater-time-remaining
+- _SET_PLAYER_UNDERWATER_TIME_REMAINING (PLAYER reference used only to confirm the getter's time scale; the mod does not call this setter): https://cfxnatives.dev/natives/_SET_PLAYER_UNDERWATER_TIME_REMAINING
 - PLAYER native catalogue entry: https://appi-rp.com/natives/player
 - IS_PED_SWIMMING_UNDER_WATER native list: https://runtime.fivem.net/doc/natives/?n_PED=
 
