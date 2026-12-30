@@ -336,7 +336,7 @@ namespace
         const std::array<double, 3> meterValues{ 100.0, 50.0, 0.0 };
         const std::array<double, 3> meterMaxima{ 100.0, 100.0, 100.0 };
         if (!Check(BuildRingRenderPlan(
-            band, meterValues, meterMaxima, 0.8, 0.8, plan),
+            band, meterValues, meterMaxima, 1.5, plan),
             "ring render plan is prepared for the D3D11 renderer"))
         {
             return false;
@@ -348,7 +348,7 @@ namespace
             Rgba8{ 20, 180, 60, 255 },
             Rgba8{ 30, 80, 220, 255 }
         };
-        style.outlineColor = { 0, 0, 0, 255 };
+        style.separatorColor = { 0, 0, 0, 255 };
 
         D3D11RingRenderSettings settings{};
         settings.centerX = 64.0;
@@ -400,9 +400,9 @@ namespace
         };
 
         const std::uint8_t* center = pixelAt(64, 64);
-        // Sample the outer stroke at a pixel center inside its 29.6..30.4
-        // radius band; the previous cardinal sample was just inside the fill.
-        const std::uint8_t* outerContour = pixelAt(84, 42);
+        // The texture supplies the perimeter. Sample the 12-o'clock divider
+        // stroke instead of expecting the renderer to create an outer contour.
+        const std::uint8_t* topDivider = pixelAt(64, 37);
 
         std::size_t healthPixels = 0;
         std::size_t armorPixels = 0;
@@ -428,7 +428,7 @@ namespace
 
                 if (pixel[0] > 200 && pixel[1] < 80 &&
                     pixel[2] < 80 && pixel[3] > 240 &&
-                    angle > 245.0 && angle < 355.0)
+                    angle > 5.0 && angle < 115.0)
                 {
                     ++healthPixels;
                 }
@@ -440,7 +440,7 @@ namespace
                 }
                 if (pixel[2] > 150 && pixel[0] < 80 &&
                     pixel[1] < 120 && pixel[3] > 240 &&
-                    angle > 5.0 && angle < 115.0)
+                    angle > 245.0 && angle < 355.0)
                 {
                     ++abilityPixels;
                 }
@@ -453,9 +453,9 @@ namespace
         const bool healthRed = healthPixels > 100;
         const bool armorGreen = armorPixels > 40;
         const bool emptyAbilityTransparent = abilityPixels == 0;
-        const bool contourBlack = outerContour[0] < 10 &&
-            outerContour[1] < 10 && outerContour[2] < 10 &&
-            outerContour[3] > 240;
+        const bool separatorBlack = topDivider[0] < 10 &&
+            topDivider[1] < 10 && topDivider[2] < 10 &&
+            topDivider[3] > 240;
 
         if (!Check(centerIsTranslucentBlack,
             "ring renderer samples black texture RGB and applies translucent disc alpha") ||
@@ -465,8 +465,8 @@ namespace
                 "half armor segment is rasterized with its supplied colour") ||
             !Check(emptyAbilityTransparent,
                 "zero special-ability value leaves its segment empty") ||
-            !Check(contourBlack,
-                "outer contour is rasterized with the supplied outline colour"))
+            !Check(separatorBlack,
+                "the 120-degree sector divider is rasterized with the supplied separator colour"))
         {
             return false;
         }
@@ -509,7 +509,7 @@ namespace
             return false;
         }
         const std::uint8_t* opaqueMeterPixel =
-            translucentPixels.data() + 64 * translucentResult.rowPitchBytes + 36 * 4;
+            translucentPixels.data() + 64 * translucentResult.rowPitchBytes + 92 * 4;
         if (!Check(opaqueMeterPixel[0] > 200 && opaqueMeterPixel[1] < 80 &&
             opaqueMeterPixel[2] < 80 && opaqueMeterPixel[3] > 240,
             "translucent disc artwork does not fade the health fill"))
@@ -552,16 +552,16 @@ namespace
             return false;
         }
 
-        // The top-left quadrant of this mask is fully transparent. Its alpha
-        // must clip the health fill, while the opaque bottom-right quadrant
-        // must leave the armor fill visible. This is independent of wave mode.
+        // The top-right quadrant of this mask is fully transparent. Its alpha
+        // must clip the right-hand health fill, while the opaque bottom-left
+        // quadrant leaves the left half of the bottom armor sector visible.
         gt4sr::assets::Rgba8Image quadrantMask{};
         quadrantMask.width = 4;
         quadrantMask.height = 4;
         quadrantMask.pixels.resize(4 * 4 * 4, 255);
         for (std::size_t y = 0; y < 2; ++y)
         {
-            for (std::size_t x = 0; x < 2; ++x)
+            for (std::size_t x = 2; x < 4; ++x)
             {
                 quadrantMask.pixels[(y * 4 + x) * 4 + 3] = 0;
             }
@@ -604,8 +604,8 @@ namespace
         {
             return maskedPixels.data() + y * maskedResult.rowPitchBytes + x * 4;
         };
-        const std::uint8_t* maskedHealthPixel = maskedPixelAt(45, 45);
-        const std::uint8_t* unmaskedArmorPixel = maskedPixelAt(82, 82);
+        const std::uint8_t* maskedHealthPixel = maskedPixelAt(82, 45);
+        const std::uint8_t* unmaskedArmorPixel = maskedPixelAt(45, 82);
 
         if (!Check(maskedHealthPixel[3] < 16,
             "transparent radardisc alpha removes the matching health-fill pixels") ||
@@ -648,8 +648,8 @@ namespace
         {
             return staticPixels.data() + y * staticResult.rowPitchBytes + x * 4;
         };
-        const std::uint8_t* staticMaskedHealthPixel = staticPixelAt(45, 45);
-        const std::uint8_t* staticUnmaskedArmorPixel = staticPixelAt(82, 82);
+        const std::uint8_t* staticMaskedHealthPixel = staticPixelAt(82, 45);
+        const std::uint8_t* staticUnmaskedArmorPixel = staticPixelAt(45, 82);
 
         return Check(staticMaskedHealthPixel[3] < 16,
             "transparent radardisc alpha clips static health fill") &&

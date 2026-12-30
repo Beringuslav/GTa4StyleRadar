@@ -412,7 +412,7 @@ namespace gt4sr::radar
         constexpr double primarySpeed = 2.4;
         constexpr double secondarySpeed = 1.65;
         constexpr double secondaryAmplitude = 0.28;
-        const double waveAmplitude = enableWaveEffect
+        const double waveAmplitude = enableWaveEffect && value < 1.0
             ? std::min(band.outerRadius * 2.0 * 0.012, extent * value * 0.18)
             : 0.0;
 

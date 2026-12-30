@@ -203,6 +203,17 @@ int main()
     Check(BuildRingDirectionalFillTriangleVertices(
         band, RingSegment::Health, 0.0, false, 0.0, 0.0, 48, directional) &&
         directional.empty(), "empty directional meter generates no triangles");
+    const std::vector<RingVertex> fullDirectionalStatic = directional;
+    Check(BuildRingDirectionalFillTriangleVertices(
+        band, RingSegment::Health, 1.0, true, 1.25, 0.7, 48, directional),
+        "full meter remains fully filled when the wave option is enabled");
+    bool fullWaveMatchesStatic = directional.size() == fullDirectionalStatic.size();
+    for (std::size_t index = 0; fullWaveMatchesStatic && index < directional.size(); ++index)
+        fullWaveMatchesStatic = NearlyEqual(directional[index].x, fullDirectionalStatic[index].x) &&
+            NearlyEqual(directional[index].y, fullDirectionalStatic[index].y);
+    Check(fullWaveMatchesStatic,
+        "wave animation does not carve gaps into a completely full meter");
+
     Check(BuildRingDirectionalFillTriangleVertices(
         band, RingSegment::SpecialAbility, 0.5, true, 1.25, 0.7, 48, directional),
         "left ability supports the optional animated depletion edge");
