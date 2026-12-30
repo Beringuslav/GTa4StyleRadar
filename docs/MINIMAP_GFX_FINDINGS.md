@@ -154,6 +154,77 @@ The modified `SETUP_HEALTH_ARMOUR` initially sets `HEALTH_ARMOUR_ABILITY._visibl
 
 
 
+
+## Consolidated JPEXS symbol and asset inventory supplied by the user
+
+This section consolidates the user's December 29 JPEXS inspection notes (Parts B–F and follow-up observations). These findings were already supplied in the project conversation and must be treated as existing research; do not ask the user to repeat the symbol search or resend the same inventory.
+
+### Status-meter symbols and hierarchy
+
+The movie contains the status-layout symbols:
+
+- `HEALTH_ARMOUR_ABILITY_SMALL`
+- `HEALTH_ARMOUR_ABILITY_BIG`
+- `GOLF`
+
+They are exported timeline/character symbols, not ActionScript classes. JPEXS lists scripts as separate `.as` files (for example `altimeter_colour.as`); the absence of a script named after a status symbol is expected and does not mean the symbol is missing.
+
+The reported common status layout contains:
+
+- `bar_bg`
+- `healthArmourMC`
+  - `healthTrough`
+  - `armourTrough`
+  - `healthBarRed`
+  - `healthBar`
+  - `armourBar`
+- `abilityMC`
+  - `abilityTrough`
+  - `abilityBar`
+  - `barGlowMC`
+  - `abilityBarGlowPointMC`
+- `airMC`
+  - `airTrough`
+  - `airBar`
+  - `airBarRed`
+- `wantedOverlaySP`
+- `healthHitMC`
+- `minimapFlashMC`
+
+The user reported the same major health/armour/ability/air indicator groups in the `GOLF` symbol. Therefore, `GOLF` must not be assumed to be a meter-free replacement. The target `MINIMAP.as` setup branch and the symbol contents must be considered together: type 3 follows the big status-container path and additionally attaches `GOLF` in the user's target source. This is not equivalent to proof that the standard meter artwork is hidden.
+
+### Other minimap symbols and components recorded
+
+The user's inventory also included the following elements:
+
+- **Masks:** `mapMaskSquare`, `mapMaskSquareBig`, `mapMaskSquarePause`, `mapMaskGolf`, and `mapMaskGallery`. These names identify distinct mask symbols; names alone do not prove which runtime display instances consume them.
+- **Blip/map structure:** `blipLayer`, `blipContainer`, crosshair, and `blipLabel`. This is symbol/hierarchy evidence, not proof of the complete engine-side world-to-radar projection or perimeter clamp.
+- **Satnav:** a navigation clip with frame labels `BLANK`, `FORWARD`, `BACK`, `LEFT`, `RIGHT`, `SLIPROAD_LEFT`, `SLIPROAD_RIGHT`, `DIAGONAL_LEFT`, `DIAGONAL_RIGHT`, `MERGE_LEFT`, `MERGE_RIGHT`, and `U_TURN`, plus `distanceTF`.
+- **Depth / underwater-related display:** `depth_bar` with `distanceToFloorTF` and `distanceToSurfaceTF`, and `depthIndicator`.
+- **Aircraft instruments:** `altimeterVertical`, `altimeterHorizontal`, `altimeterIndicator`, `altimeterTicks`, `altimeterWarning`, `stallwarning`, and `stallTF`.
+- **Other contextual indicators:** `sonar`, `stealth_blip_sonar`, `stealth_blip_sonar_fill`, and `gang_area_1` through `gang_area_41`.
+- **Icon/texture inventory:** radar and blip symbol families (`radar_*` and `blip_*`), including the reported pickup, weapon, navigation, player-position, police-chase, and scuba-gear icon families, plus related DDS texture entries.
+
+The user separately recorded five vector-mask names in both `minimap.gfx` and `minimap_main_map.gfx`. The latter movie is a shared-context asset and remains read-only under the project boundary; do not infer that the presence of similarly named masks makes it safe to modify.
+
+### Additional file-format and export observations
+
+- The inspected GFX files were identified in the user's JPEXS notes as SWF8 / Scaleform GFx 4.x with ActionScript 2.0.
+- The relevant inspection model is therefore the exported symbol/character table, MovieClip hierarchy, timeline frames/actions, and AS2 method declarations—not guessed executable offsets.
+- The user's initial symbol inventory was a textual/visual JPEXS inspection, not a byte-for-byte binary extraction manifest. The exact `minimap.gfx` file hash and originating game build were not recorded in the retained evidence. Do not claim build-matched binary provenance.
+- The initial broad symbol dump was truncated before the complete `DoInitAction` / `DoAction` material. Later separately supplied `MINIMAP.as` fragments provide the method-level facts recorded earlier in this document; the truncated dump itself must not be treated as a complete script export.
+
+### What remains genuinely unresolved
+
+The existing inventory is useful and should not be recollected. Remaining gaps are narrower:
+
+1. Exact numeric root transforms, registration points, bounds, and nested transforms for each small, big, and golf status instance.
+2. Frame-by-frame visibility and layering behavior of the status symbols, especially the `GOLF` symbol in the type-3 layout.
+3. Exact mapping from the named mask symbols to active gameplay HUD instances and whether all live blip/GPS layers share the same clipping path.
+4. Engine-side call sites and native argument types/order for the meter methods.
+
+Do not ask the user to find the three symbol names again. Work from this recorded inventory and the already supplied source fragments; only request genuinely missing evidence if it becomes essential after the repository-side analysis is exhausted.
+
 ## Meter symbol placement: evidence still missing
 
 The additional user-supplied JPEXS snippets narrow the timeline evidence but do not provide the meter transforms:
