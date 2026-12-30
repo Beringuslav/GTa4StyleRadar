@@ -47,6 +47,39 @@ namespace gt4sr::assets
             }
             return false;
         }
+
+        // Match the shader's smoothstep(0.72, 0.96, luminance) white-field test.
+        // White RGB in transparent pixels does not count as a usable meter field.
+        bool HasUsableWhiteMeterField() const noexcept
+        {
+            if (!IsValid())
+            {
+                return false;
+            }
+
+            for (std::size_t offset = 0; offset < pixels.size(); offset += 4)
+            {
+                if (pixels[offset + 3] == 0)
+                {
+                    continue;
+                }
+
+                const double whiteLevel =
+                    (0.2126 * pixels[offset] +
+                     0.7152 * pixels[offset + 1] +
+                     0.0722 * pixels[offset + 2]) / 255.0;
+                if (whiteLevel > 0.72)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        bool HasUsableDiscMask() const noexcept
+        {
+            return HasUsableAlphaMask() && HasUsableWhiteMeterField();
+        }
     };
 
     // Decodes a PNG into straight-alpha RGBA8 pixels using Windows Imaging

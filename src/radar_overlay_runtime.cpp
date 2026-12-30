@@ -46,7 +46,7 @@ void OnPresent(void* opaque) noexcept{
  if(!renderer.IsInitialized()){
   if(initAttempted)return;
   std::lock_guard<std::mutex> lock(maskImageMutex);
-  if(!maskImage.IsValid()||!maskImage.HasUsableAlphaMask())return;
+  if(!maskImage.HasUsableDiscMask())return;
   initAttempted=true;
   if(!renderer.Initialize(device.Get(),context.Get(),maskImage))return;
  }

@@ -474,6 +474,85 @@ namespace
             return false;
         }
 
+        // The alpha silhouette alone is not the meter mask: only the authored
+        // white RGB field may admit fill. Opaque black pixels must block it.
+        gt4sr::assets::Rgba8Image whiteFieldMask{};
+        whiteFieldMask.width = 4;
+        whiteFieldMask.height = 4;
+        whiteFieldMask.pixels.resize(4u * 4u * 4u);
+        for (std::size_t y = 0; y < 4; ++y)
+        {
+            for (std::size_t x = 0; x < 4; ++x)
+            {
+                const std::size_t offset = (y * 4 + x) * 4;
+                const bool whiteField = x < 2;
+                whiteFieldMask.pixels[offset + 0] = whiteField ? 255 : 0;
+                whiteFieldMask.pixels[offset + 1] = whiteField ? 255 : 0;
+                whiteFieldMask.pixels[offset + 2] = whiteField ? 255 : 0;
+                whiteFieldMask.pixels[offset + 3] = 255;
+            }
+        }
+        whiteFieldMask.pixels[(0u * 4u + 3u) * 4u + 3u] = 0;
+        if (!Check(whiteFieldMask.HasUsableDiscMask(),
+            "white-field mask satisfies the runtime asset contract"))
+        {
+            return false;
+        }
+
+        RingRenderPlan maskedPlan{};
+        const std::array<double, 3> maskedValues{ 100.0, 0.0, 100.0 };
+        if (!Check(BuildRingRenderPlan(
+            band, maskedValues, meterMaxima, 0.05, maskedPlan),
+            "white-field mask test plan is prepared"))
+        {
+            return false;
+        }
+
+        D3D11RingRenderer whiteFieldRenderer;
+        if (!Check(whiteFieldRenderer.Initialize(
+            device, context, whiteFieldMask),
+            "D3D11 renderer initializes a white-field/black-silhouette mask"))
+        {
+            return false;
+        }
+        context->ClearRenderTargetView(target.Get(), clearColor);
+        if (!Check(whiteFieldRenderer.Render(
+            target.Get(), maskedPlan, style, settings),
+            "white-field mask renders the three meter sectors"))
+        {
+            return false;
+        }
+        context->Flush();
+        D3D11PixelReadback whiteFieldReadback;
+        if (!Check(whiteFieldReadback.Queue(
+            device, context, texture.Get(), fullTarget, 104),
+            "white-field mask target is queued for pixel verification"))
+        {
+            return false;
+        }
+        std::array<std::uint8_t, targetWidth * targetHeight * 4> whiteFieldPixels{};
+        D3D11ReadbackResult whiteFieldResult{};
+        if (!Check(WaitForReadback(whiteFieldReadback, context,
+            whiteFieldPixels.data(), targetWidth * 4,
+            whiteFieldPixels.size(), whiteFieldResult),
+            "white-field mask target is read back from WARP"))
+        {
+            return false;
+        }
+        const std::uint8_t* leftAbilityPixel =
+            whiteFieldPixels.data() + 64 * whiteFieldResult.rowPitchBytes + 48 * 4;
+        const std::uint8_t* rightHealthPixel =
+            whiteFieldPixels.data() + 64 * whiteFieldResult.rowPitchBytes + 80 * 4;
+        if (!Check(leftAbilityPixel[2] > 150 &&
+            leftAbilityPixel[0] < 80 && leftAbilityPixel[1] < 120,
+            "white RGB field admits the left ability fill") ||
+            !Check(rightHealthPixel[0] < 80 &&
+            rightHealthPixel[1] < 80 && rightHealthPixel[2] < 80,
+            "opaque black RGB field blocks the right health fill"))
+        {
+            return false;
+        }
+
         // A translucent black-disc alpha must still act as a solid silhouette
         // for the colored meters; otherwise the artwork opacity washes them out.
         gt4sr::assets::Rgba8Image translucentMask{};

@@ -28,7 +28,11 @@ int main()
     if (!Check(image.IsValid() && image.width == 4 && image.height == 4,
         "decoded image has the expected dimensions") ||
         !Check(image.HasUsableAlphaMask(),
-            "decoded PNG retains both transparent and visible alpha pixels"))
+            "decoded PNG retains both transparent and visible alpha pixels") ||
+        !Check(image.HasUsableWhiteMeterField(),
+            "decoded PNG retains a nontransparent white meter field") ||
+        !Check(image.HasUsableDiscMask(),
+            "decoded PNG satisfies the combined disc silhouette and white-field contract"))
     {
         return 1;
     }
@@ -43,6 +47,28 @@ int main()
             "WIC preserves opaque pixels in the top-left quadrant") ||
         !Check(alphaAt(3, 3) == 255,
             "WIC preserves opaque pixels in the bottom-right quadrant"))
+    {
+        return 1;
+    }
+
+    gt4sr::assets::Rgba8Image alphaOnly;
+    alphaOnly.width = 2;
+    alphaOnly.height = 1;
+    alphaOnly.pixels = { 0, 0, 0, 255, 0, 0, 0, 0 };
+    if (!Check(alphaOnly.HasUsableAlphaMask(),
+        "alpha-only black silhouette remains a valid alpha mask") ||
+        !Check(!alphaOnly.HasUsableDiscMask(),
+            "alpha-only silhouette without a white RGB field is rejected"))
+    {
+        return 1;
+    }
+
+    gt4sr::assets::Rgba8Image transparentWhite;
+    transparentWhite.width = 2;
+    transparentWhite.height = 1;
+    transparentWhite.pixels = { 255, 255, 255, 0, 0, 0, 0, 255 };
+    if (!Check(!transparentWhite.HasUsableDiscMask(),
+        "transparent white RGB cannot satisfy the visible meter-field requirement"))
     {
         return 1;
     }
