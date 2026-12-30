@@ -24,6 +24,11 @@ namespace gt4sr::runtime
         static ScaleformParameter Float(float value) noexcept;
     };
 
+    // Queue the original minimap's own clip-visibility methods. This does not
+    // replace the minimap movie or disable its value-update logic.
+    bool HideOriginalMinimapMeters(
+        const ScriptHookVApi& api, int scaleformHandle) noexcept;
+
     class ScaleformNativeCalls
     {
     public:

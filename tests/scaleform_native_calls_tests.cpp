@@ -134,6 +134,30 @@ int main()
         "mixed call ends the Scaleform method");
 
     g_calls.clear();
+    g_beginResult = 1;
+    Check(HideOriginalMinimapMeters(api, handle),
+        "original minimap meter visibility methods are queued");
+    Check(g_calls.size() == 7,
+        "meter suppression queues three methods and one boolean parameter");
+    Check(g_calls.size() >= 1 &&
+        std::strcmp(reinterpret_cast<const char*>(static_cast<std::uintptr_t>(
+            g_calls[0].arguments[1])), "HIDE_HEALTH_ARMOUR") == 0,
+        "health and armour clip is hidden through its original Scaleform method");
+    Check(g_calls.size() >= 3 &&
+        std::strcmp(reinterpret_cast<const char*>(static_cast<std::uintptr_t>(
+            g_calls[2].arguments[1])), "HIDE_AIR_BAR") == 0,
+        "oxygen clip is hidden before ability visibility is disabled");
+    Check(g_calls.size() >= 5 &&
+        std::strcmp(reinterpret_cast<const char*>(static_cast<std::uintptr_t>(
+            g_calls[4].arguments[1])), "SET_ABILITY_BAR_VISIBLE") == 0,
+        "ability clip is hidden after air rescaling");
+    Check(g_calls.size() >= 6 &&
+        g_calls[5].hash == addBoolHash &&
+        g_calls[5].arguments.size() == 1 &&
+        g_calls[5].arguments[0] == 0,
+        "ability visibility receives an explicit false boolean");
+
+    g_calls.clear();
     g_beginResult = 0;
     Check(!calls.CallBool(handle, abilityMethod, true),
         "method call fails when BEGIN rejects the method");

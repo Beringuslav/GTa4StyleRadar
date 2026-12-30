@@ -129,4 +129,18 @@ namespace gt4sr::runtime
             methodName,
             { ScaleformParameter::Boolean(value) });
     }
+    bool HideOriginalMinimapMeters(const ScriptHookVApi& api, int scaleformHandle) noexcept
+    {
+        ScaleformNativeCalls calls(api);
+        // HIDE_AIR_BAR runs rescaleAllBars(), which may reveal the ability clip.
+        // Hide ability last so both contextual third-meter clips remain suppressed.
+        const bool healthArmourHidden = calls.CallNoArgs(
+            scaleformHandle, "HIDE_HEALTH_ARMOUR");
+        const bool airHidden = calls.CallNoArgs(
+            scaleformHandle, "HIDE_AIR_BAR");
+        const bool abilityHidden = calls.CallBool(
+            scaleformHandle, "SET_ABILITY_BAR_VISIBLE", false);
+        return healthArmourHidden && airHidden && abilityHidden;
+    }
+
 }
