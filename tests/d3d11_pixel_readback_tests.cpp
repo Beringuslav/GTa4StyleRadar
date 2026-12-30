@@ -2,6 +2,7 @@
 #include "gt4sr/d3d11_context_state_guard.hpp"
 #include "gt4sr/d3d11_ring_renderer.hpp"
 #include "gt4sr/ring_geometry.hpp"
+#include "gt4sr/radar_texture_asset.hpp"
 #include <d3d11_1.h>
 
 #include <wrl/client.h>
@@ -358,9 +359,14 @@ namespace
         settings.subdivisionsAcrossBand = 64;
         settings.subdivisionsPerFullCircle = 128;
 
+        gt4sr::assets::Rgba8Image opaqueMask{};
+        opaqueMask.width = 1;
+        opaqueMask.height = 1;
+        opaqueMask.pixels = { 255, 255, 255, 255 };
+
         D3D11RingRenderer renderer;
-        if (!Check(renderer.Initialize(device, context),
-            "D3D11 ring renderer initializes on WARP"))
+        if (!Check(renderer.Initialize(device, context, opaqueMask),
+            "D3D11 ring renderer initializes with an opaque test mask on WARP"))
         {
             return false;
         }
@@ -449,16 +455,79 @@ namespace
             outerContour[1] < 10 && outerContour[2] < 10 &&
             outerContour[3] > 240;
 
-        return Check(centerTransparent,
-            "ring renderer leaves the center transparent") &&
-            Check(healthRed,
-                "full health segment is rasterized with its supplied colour") &&
-            Check(armorGreen,
-                "half armor segment is rasterized with its supplied colour") &&
-            Check(emptyAbilityTransparent,
-                "zero special-ability value leaves its segment empty") &&
-            Check(contourBlack,
-                "outer contour is rasterized with the supplied outline colour");
+        if (!Check(centerTransparent,
+            "ring renderer leaves the center transparent") ||
+            !Check(healthRed,
+                "full health segment is rasterized with its supplied colour") ||
+            !Check(armorGreen,
+                "half armor segment is rasterized with its supplied colour") ||
+            !Check(emptyAbilityTransparent,
+                "zero special-ability value leaves its segment empty") ||
+            !Check(contourBlack,
+                "outer contour is rasterized with the supplied outline colour"))
+        {
+            return false;
+        }
+
+        // The top-right quadrant of this mask is fully transparent. Its alpha
+        // must clip the health fill, while the opaque bottom-right quadrant
+        // must leave the armor fill visible. This is independent of wave mode.
+        gt4sr::assets::Rgba8Image quadrantMask{};
+        quadrantMask.width = 4;
+        quadrantMask.height = 4;
+        quadrantMask.pixels.resize(4 * 4 * 4, 255);
+        for (std::size_t y = 0; y < 2; ++y)
+        {
+            for (std::size_t x = 2; x < 4; ++x)
+            {
+                quadrantMask.pixels[(y * 4 + x) * 4 + 3] = 0;
+            }
+        }
+
+        D3D11RingRenderer maskedRenderer;
+        if (!Check(maskedRenderer.Initialize(device, context, quadrantMask),
+            "D3D11 ring renderer initializes the transparent quadrant mask") )
+        {
+            return false;
+        }
+
+        context->ClearRenderTargetView(target.Get(), clearColor);
+        if (!Check(maskedRenderer.Render(target.Get(), plan, style, settings),
+            "D3D11 ring renderer applies the alpha mask to ring geometry"))
+        {
+            return false;
+        }
+
+        context->Flush();
+        D3D11PixelReadback maskedReadback;
+        if (!Check(maskedReadback.Queue(
+            device, context, texture.Get(), fullTarget, 100),
+            "alpha-masked ring target is queued for pixel verification"))
+        {
+            return false;
+        }
+
+        std::array<std::uint8_t, targetWidth * targetHeight * 4> maskedPixels{};
+        D3D11ReadbackResult maskedResult{};
+        if (!Check(WaitForReadback(
+            maskedReadback, context, maskedPixels.data(),
+            targetWidth * 4, maskedPixels.size(), maskedResult),
+            "alpha-masked ring target is read back from WARP"))
+        {
+            return false;
+        }
+
+        const auto maskedPixelAt = [&](std::size_t x, std::size_t y) -> const std::uint8_t*
+        {
+            return maskedPixels.data() + y * maskedResult.rowPitchBytes + x * 4;
+        };
+        const std::uint8_t* maskedHealthPixel = maskedPixelAt(83, 45);
+        const std::uint8_t* unmaskedArmorPixel = maskedPixelAt(83, 83);
+
+        return Check(maskedHealthPixel[3] < 16,
+            "transparent radardisc alpha removes the matching health-fill pixels") &&
+            Check(unmaskedArmorPixel[1] > 150 && unmaskedArmorPixel[3] > 240,
+                "opaque radardisc alpha preserves fill in a different quadrant");
     }
 
     bool TestRgbaCropAndMeterSampling(ID3D11Device* device,

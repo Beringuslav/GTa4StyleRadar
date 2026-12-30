@@ -1,6 +1,6 @@
 # Standalone GTA V Legacy radar runtime research
 
-> **Research status clarification (29 December 2026):** This document contains research leads, not proof of a standalone renderer integration point. Cfx/FiveM material is comparative only; Cfx natives, runtime APIs, Scaleform contracts, and clipping behavior must not be treated as available to a standalone GTA V Legacy ASI. No renderer hook, shared map/blip/GPS clip, or gameplay-only call site is currently verified. The independent analysis and evidence gates in [INDEPENDENT_RADAR_RENDERING_ANALYSIS.md](INDEPENDENT_RADAR_RENDERING_ANALYSIS.md) take precedence wherever earlier wording sounds conclusive.
+> **Research status clarification (30 December 2026):** This document contains research leads, not proof of a standalone gameplay-radar renderer integration point. Cfx/FiveM material is comparative only; Cfx natives, runtime APIs, Scaleform contracts, and clipping behavior must not be treated as available to a standalone GTA V Legacy ASI. The optional Script Hook V Present callback is a frame-level overlay path only; no gameplay map-renderer hook, shared map/blip/GPS clip, or gameplay-specific render call site is verified. The independent analysis and evidence gates in [INDEPENDENT_RADAR_RENDERING_ANALYSIS.md](INDEPENDENT_RADAR_RENDERING_ANALYSIS.md) take precedence wherever earlier wording sounds conclusive.
 
 Status: target-build research only. No map, blip, GPS, clipping, or whole-radar positioning hook is approved or installed. The current ASI resolves Script Hook V APIs at runtime, samples health/armor and HUD colours on its script thread, and attempts to draw an ASI-owned ring through an optional D3D11 Present callback. It does not request the game's `minimap` Scaleform or call original meter-visibility methods. The callback and its gameplay-only timing remain unverified in game.
 
@@ -26,7 +26,7 @@ A generated translation or non-Windows representation of game behavior is not th
 - Script Hook V and ScriptHookVDotNet expose selected HUD/radar controls, but the public APIs examined so far do not establish a general standalone API for changing the renderer's circular clipping boundary.
 - Public Scaleform research indicates that the minimap movie participates in HUD presentation, but sample movie structures and signatures from other builds must not be assumed to match the user's installed Legacy executable.
 - The user-provided `radarmasksm` and `radarmasklg` references are the starting point for the small and expanded gameplay radar. The user's description is a black square/rectangular texture canvas with a circular map region filled by map imagery. Their exact bytes, provenance and alpha semantics have not been independently inspected here; do not label them verified, unmodified Rockstar originals. Keep the supplied references read-only and do not replace or edit them as part of the ASI.
-- `radardisc.png` is a separate, transparent, ASI-owned visual ring asset. It is not the user's circular map-mask reference and cannot by itself clip map imagery, blips or GPS.
+- `radardisc.png` is a separate, transparent, ASI-owned RGBA8 alpha-mask texture. The runtime decodes it and the D3D11 shader applies its alpha to the ASI-owned ring in both wave and static-fill modes. It is not the user's circular map-mask reference and does not clip original map imagery, blips or GPS.
 
 References:
 - https://fivem-minimaps.com/guides/fivem-round-minimap
@@ -86,7 +86,7 @@ If any item is unknown or ambiguous, the hook must remain disabled. A build matc
 
 The repository contains tested, pure geometry helpers for radial point projection, icon-safe clamping, circle-segment/polyline clipping, and local ellipse-mask polygon generation. It also contains a pure policy model for distinguishing gameplay contexts from pause/custom/hidden contexts.
 
-These helpers are not connected to the GTA V renderer. The ASI does not currently clip the map, blips, or GPS; suppress original Scaleform elements; read live player meters; or draw the ring. No in-game behavior is claimed.
+Pure geometry and policy helpers are not connected to the game's map renderer. The ASI now samples health/armor and HUD colours on its Script Hook V script thread, decodes the external `radardisc.png` alpha mask through WIC, and attempts to draw an ASI-owned status ring through the optional D3D11 Present callback. WARP tests exercise the alpha mask independently of wave fill. This does not clip or reposition the original map, blips, or GPS; does not suppress original Scaleform elements; and does not provide a verified special-ability percentage. The callback and visual result remain unverified in game.
 
 
 ## Additional public rendering and state evidence (29 December 2026)

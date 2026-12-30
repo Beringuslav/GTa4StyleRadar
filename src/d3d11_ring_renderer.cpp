@@ -21,12 +21,14 @@ namespace gt4sr::radar
             {
                 float2 position : POSITION;
                 float4 color : TEXCOORD0;
+                float2 uv : TEXCOORD1;
             };
 
             struct VertexOutput
             {
                 float4 position : SV_POSITION;
                 float4 color : TEXCOORD0;
+                float2 uv : TEXCOORD1;
             };
 
             VertexOutput VSMain(VertexInput input)
@@ -34,6 +36,7 @@ namespace gt4sr::radar
                 VertexOutput output;
                 output.position = float4(input.position, 0.0f, 1.0f);
                 output.color = input.color;
+                output.uv = input.uv;
                 return output;
             }
         )";
@@ -43,11 +46,19 @@ namespace gt4sr::radar
             {
                 float4 position : SV_POSITION;
                 float4 color : TEXCOORD0;
+                float2 uv : TEXCOORD1;
             };
+
+            Texture2D alphaMaskTexture : register(t0);
+            SamplerState alphaMaskSampler : register(s0);
 
             float4 PSMain(PixelInput input) : SV_TARGET
             {
-                return input.color;
+                float maskAlpha = alphaMaskTexture.Sample(
+                    alphaMaskSampler, input.uv).a;
+                return float4(
+                    input.color.rgb,
+                    input.color.a * maskAlpha);
             }
         )";
 
@@ -119,10 +130,12 @@ namespace gt4sr::radar
 
     bool D3D11RingRenderer::Initialize(
         ID3D11Device* device,
-        ID3D11DeviceContext* context)
+        ID3D11DeviceContext* context,
+        const assets::Rgba8Image& alphaMask)
     {
         Reset();
         if (device == nullptr || context == nullptr ||
+            !alphaMask.IsSquare() ||
             !contextStateGuard_.Initialize(device, context))
         {
             Reset();
@@ -131,6 +144,48 @@ namespace gt4sr::radar
 
         device_ = device;
         context_ = context;
+
+        D3D11_TEXTURE2D_DESC maskTextureDesc{};
+        maskTextureDesc.Width = alphaMask.width;
+        maskTextureDesc.Height = alphaMask.height;
+        maskTextureDesc.MipLevels = 1;
+        maskTextureDesc.ArraySize = 1;
+        maskTextureDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        maskTextureDesc.SampleDesc.Count = 1;
+        maskTextureDesc.Usage = D3D11_USAGE_IMMUTABLE;
+        maskTextureDesc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+
+        D3D11_SUBRESOURCE_DATA maskInitialData{};
+        maskInitialData.pSysMem = alphaMask.pixels.data();
+        maskInitialData.SysMemPitch = alphaMask.width * 4u;
+        maskInitialData.SysMemSlicePitch =
+            static_cast<UINT>(alphaMask.pixels.size());
+
+        if (FAILED(device_->CreateTexture2D(
+            &maskTextureDesc,
+            &maskInitialData,
+            alphaMaskTexture_.GetAddressOf())) ||
+            FAILED(device_->CreateShaderResourceView(
+                alphaMaskTexture_.Get(),
+                nullptr,
+                alphaMaskView_.GetAddressOf())))
+        {
+            Reset();
+            return false;
+        }
+
+        D3D11_SAMPLER_DESC maskSamplerDesc{};
+        maskSamplerDesc.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+        maskSamplerDesc.AddressU = D3D11_TEXTURE_ADDRESS_CLAMP;
+        maskSamplerDesc.AddressV = D3D11_TEXTURE_ADDRESS_CLAMP;
+        maskSamplerDesc.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+        maskSamplerDesc.MaxLOD = D3D11_FLOAT32_MAX;
+        if (FAILED(device_->CreateSamplerState(
+            &maskSamplerDesc, alphaMaskSampler_.GetAddressOf())))
+        {
+            Reset();
+            return false;
+        }
 
         HMODULE compilerModule = LoadLibraryW(L"d3dcompiler_47.dll");
         if (compilerModule == nullptr)
@@ -160,7 +215,11 @@ namespace gt4sr::radar
         const D3D11_INPUT_ELEMENT_DESC inputElements[] = {
             { "POSITION", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 0,
                 D3D11_INPUT_PER_VERTEX_DATA, 0 },
-            { "TEXCOORD", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, static_cast<UINT>(offsetof(Vertex, r)),
+            { "TEXCOORD", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0,
+                static_cast<UINT>(offsetof(Vertex, r)),
+                D3D11_INPUT_PER_VERTEX_DATA, 0 },
+            { "TEXCOORD", 1, DXGI_FORMAT_R32G32_FLOAT, 0,
+                static_cast<UINT>(offsetof(Vertex, u)),
                 D3D11_INPUT_PER_VERTEX_DATA, 0 }
         };
         const bool shadersCreated =
@@ -178,7 +237,7 @@ namespace gt4sr::radar
                 pixelShader_.GetAddressOf())) &&
             SUCCEEDED(device_->CreateInputLayout(
                 inputElements,
-                2,
+                3,
                 vertexBytecode->GetBufferPointer(),
                 vertexBytecode->GetBufferSize(),
                 inputLayout_.GetAddressOf()));
@@ -195,8 +254,9 @@ namespace gt4sr::radar
             return false;
         }
 
-        static_assert(sizeof(Vertex) == sizeof(float) * 6);
+        static_assert(sizeof(Vertex) == sizeof(float) * 8);
         static_assert(offsetof(Vertex, r) == sizeof(float) * 2);
+        static_assert(offsetof(Vertex, u) == sizeof(float) * 6);
 
         D3D11_BUFFER_DESC bufferDesc{};
         bufferDesc.ByteWidth = static_cast<UINT>(
@@ -279,13 +339,27 @@ namespace gt4sr::radar
             return false;
         }
 
+        if (!std::isfinite(maskUvRadius_) || maskUvRadius_ <= 0.0)
+        {
+            return false;
+        }
+
+        const double u = 0.5 + point.x / (2.0 * maskUvRadius_);
+        const double v = 0.5 + point.y / (2.0 * maskUvRadius_);
+        if (!std::isfinite(u) || !std::isfinite(v))
+        {
+            return false;
+        }
+
         vertices_.push_back({
             static_cast<float>(normalizedX * 2.0 - 1.0),
             static_cast<float>(1.0 - normalizedY * 2.0),
             static_cast<float>(color.r) / 255.0f,
             static_cast<float>(color.g) / 255.0f,
             static_cast<float>(color.b) / 255.0f,
-            static_cast<float>(color.a) / 255.0f
+            static_cast<float>(color.a) / 255.0f,
+            static_cast<float>(u),
+            static_cast<float>(v)
         });
         return true;
     }
@@ -404,6 +478,24 @@ namespace gt4sr::radar
             return false;
         }
 
+        maskUvRadius_ = plan.band.outerRadius;
+        for (const RingContourGeometry& contour : plan.contours)
+        {
+            maskUvRadius_ = std::max(
+                maskUvRadius_,
+                contour.radius + contour.strokeWidth * 0.5);
+        }
+        for (const RingSeparatorGeometry& separator : plan.separators)
+        {
+            maskUvRadius_ = std::max(
+                maskUvRadius_,
+                separator.outerRadius + separator.strokeWidth * 0.5);
+        }
+        if (!std::isfinite(maskUvRadius_) || maskUvRadius_ <= 0.0)
+        {
+            return false;
+        }
+
         vertices_.clear();
         std::vector<RingVertex> mesh;
 
@@ -503,6 +595,10 @@ namespace gt4sr::radar
         context_->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
         context_->VSSetShader(vertexShader_.Get(), nullptr, 0);
         context_->PSSetShader(pixelShader_.Get(), nullptr, 0);
+        ID3D11ShaderResourceView* maskView = alphaMaskView_.Get();
+        ID3D11SamplerState* maskSampler = alphaMaskSampler_.Get();
+        context_->PSSetShaderResources(0, 1, &maskView);
+        context_->PSSetSamplers(0, 1, &maskSampler);
         context_->Draw(static_cast<UINT>(vertices_.size()), 0);
 
         return contextStateGuard_.End();
@@ -513,6 +609,9 @@ namespace gt4sr::radar
         contextStateGuard_.Reset();
         vertices_.clear();
         vertexBuffer_.Reset();
+        alphaMaskSampler_.Reset();
+        alphaMaskView_.Reset();
+        alphaMaskTexture_.Reset();
         depthStencilState_.Reset();
         rasterizerState_.Reset();
         blendState_.Reset();
@@ -521,6 +620,7 @@ namespace gt4sr::radar
         vertexShader_.Reset();
         context_.Reset();
         device_.Reset();
+        maskUvRadius_ = 0.0;
         initialized_ = false;
     }
 }

@@ -23,6 +23,7 @@ add_library(GTa4StyleRadar SHARED
     src/scaleform_runtime_probe.cpp
     src/scaleform_native_calls.cpp
     src/radar_asset_paths.cpp
+    src/radar_texture_asset.cpp
     src/meter_pixel_sampler.cpp
     src/d3d11_pixel_readback.cpp
     src/d3d11_context_state_guard.cpp
@@ -31,7 +32,7 @@ add_library(GTa4StyleRadar SHARED
 )
 target_include_directories(GTa4StyleRadar PRIVATE include)
 target_compile_features(GTa4StyleRadar PRIVATE cxx_std_17)
-target_link_libraries(GTa4StyleRadar PRIVATE d3d11 dxgi Version)
+target_link_libraries(GTa4StyleRadar PRIVATE d3d11 dxgi Version windowscodecs ole32)
 
 include(CTest)
 if(BUILD_TESTING)
@@ -87,6 +88,7 @@ if(BUILD_TESTING)
         src/build_identity.cpp
         src/pattern_scan.cpp
         src/radar_asset_paths.cpp
+        src/radar_texture_asset.cpp
         src/radar_overlay_runtime.cpp
         src/d3d11_ring_renderer.cpp
         src/d3d11_context_state_guard.cpp
@@ -94,7 +96,7 @@ if(BUILD_TESTING)
     )
     target_include_directories(GTa4StyleRadarRuntimeDiagnosticsTests PRIVATE include)
     target_compile_definitions(GTa4StyleRadarRuntimeDiagnosticsTests PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
-    target_link_libraries(GTa4StyleRadarRuntimeDiagnosticsTests PRIVATE Version d3d11 dxgi)
+    target_link_libraries(GTa4StyleRadarRuntimeDiagnosticsTests PRIVATE Version d3d11 dxgi windowscodecs ole32)
     target_compile_features(GTa4StyleRadarRuntimeDiagnosticsTests PRIVATE cxx_std_17)
     add_test(NAME GTa4StyleRadar.RuntimeDiagnostics COMMAND GTa4StyleRadarRuntimeDiagnosticsTests)
 
@@ -139,6 +141,18 @@ if(BUILD_TESTING)
     target_include_directories(GTa4StyleRadarAssetPathTests PRIVATE include)
     target_compile_features(GTa4StyleRadarAssetPathTests PRIVATE cxx_std_17)
     add_test(NAME GTa4StyleRadar.AssetPaths COMMAND GTa4StyleRadarAssetPathTests)
+
+    add_executable(GTa4StyleRadarTextureAssetTests
+        tests/radar_texture_asset_tests.cpp
+        src/radar_texture_asset.cpp
+    )
+    target_include_directories(GTa4StyleRadarTextureAssetTests PRIVATE include)
+    target_compile_features(GTa4StyleRadarTextureAssetTests PRIVATE cxx_std_17)
+    target_compile_definitions(GTa4StyleRadarTextureAssetTests PRIVATE
+        GT4SR_TEST_PNG_PATH="${CMAKE_CURRENT_SOURCE_DIR}/tests/assets/radardisc_alpha_test.png"
+    )
+    target_link_libraries(GTa4StyleRadarTextureAssetTests PRIVATE windowscodecs ole32)
+    add_test(NAME GTa4StyleRadar.TextureAsset COMMAND GTa4StyleRadarTextureAssetTests)
 
     add_executable(GTa4StyleRadarD3D11ReadbackTests
         tests/d3d11_pixel_readback_tests.cpp

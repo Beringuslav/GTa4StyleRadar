@@ -1,6 +1,7 @@
 #pragma once
 #include "gt4sr/meter_pixel_sampler.hpp"
 #include "gt4sr/scripthookv_api.hpp"
+#include "gt4sr/radar_texture_asset.hpp"
 namespace gt4sr::runtime {
  bool RegisterRadarOverlayCallback(const ScriptHookVApi& api) noexcept;
  void UnregisterRadarOverlayCallback(const ScriptHookVApi& api) noexcept;
@@ -8,5 +9,6 @@ namespace gt4sr::runtime {
   const radar::Rgba8& healthColor,const radar::Rgba8& armorColor,
   const radar::Rgba8& abilityColor,const radar::Rgba8& outlineColor) noexcept;
  void SetRadarWaveEffectEnabled(bool enabled) noexcept;
+void SetRadarOverlayMaskImage(assets::Rgba8Image&& image) noexcept;
  bool IsRadarOverlayCallbackRegistered() noexcept;
 }

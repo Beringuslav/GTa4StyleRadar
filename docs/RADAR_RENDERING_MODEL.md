@@ -74,7 +74,7 @@ The user's description is that the black square/rectangular texture canvas conta
 
 The mask references establish the intended circular map shape, but they do not by themselves establish which standalone GTA V Legacy render stage loads or applies them, nor whether blips and GPS use the same clipping path. GTa4StyleRadar must preserve the game's own radar mechanisms and verify the correct mask application point for each supported executable build. Do not substitute a black overlay over a rectangular radar.
 
-The ASI-owned `radardisc/radardisc.png` is a separate decorative ring asset with a transparent background. It does not replace the mask references, render the map, or prove circular clipping of map tiles, blips or GPS. Its existence does not authorize replacing the original health/armor/ability/air meter renderer with custom D3D geometry.
+The ASI-owned `radardisc/radardisc.png` is a separate square RGBA8 alpha-mask texture for the ASI-owned ring geometry. The runtime decodes it through WIC and the D3D11 pixel shader samples its alpha channel for both animated and static fill. It does not replace the map-mask references, render the map, or clip the original map tiles, blips or GPS. This ring overlay remains an experimental presentation path and does not authorize suppressing or replacing the original health/armor/ability/air meter renderer.
 
 Cfx/FiveM exposes framework-specific rounded clipping and texture replacement APIs. Those APIs are not automatically available to a single-player external ASI and must not be called unless an equivalent standalone path is independently verified.
 
@@ -115,9 +115,9 @@ The pause-menu map is explicitly excluded from this project. Its map, mask, layo
 
 ## 5. Direct3D presentation is not a clipping solution
 
-The Microsoft DXGI contract defines `IDXGISwapChain::Present` as presentation of a rendered image. It is not a radar-specific event. A Present-stage overlay may eventually draw the ASI-owned ring, but it cannot by itself clip already-submitted map pixels, blip sprites, or GPS geometry, and it cannot establish whether the current frame contains a gameplay radar or a pause-menu map.
+The Microsoft DXGI contract defines `IDXGISwapChain::Present` as presentation of a rendered image. It is not a radar-specific event. The public Script Hook V D3D11 hook dispatches registered callbacks from its Present detour before calling the original Present function. The current project uses that callback as an optional frame-level overlay to draw its ASI-owned ring. It cannot by itself clip already-submitted map pixels, blip sprites, or GPS geometry, and it does not identify whether the frame contains a gameplay radar or a pause-menu map.
 
-A Present hook is therefore not approved as the radar implementation. Before even considering it for the ring overlay, the target build must prove the active swap-chain API, render-thread timing, backbuffer dimensions/format, correct ordering relative to HUD composition, safe graphics-state restoration, resize/device-reset handling, and a reliable gameplay-only visibility gate.
+The callback is not approved as the whole-radar implementation. Its availability, ordering, gameplay-only timing, and visual output still require in-game verification. The map/blip/GPS clipping and whole-radar positioning features require a separate target-build-verified integration point. The current overlay must continue to preserve D3D11 state and handle resize/device-reset conditions.
 
 References:
 - https://learn.microsoft.com/en-us/windows/win32/api/dxgi/nf-dxgi-idxgiswapchain-present

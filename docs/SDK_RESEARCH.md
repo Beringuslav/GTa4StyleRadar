@@ -268,7 +268,7 @@ The public Script Hook V implementation clarifies the callback contract. Its D3D
 
 The current project resolves the six required script/native exports dynamically and the two Present callback exports as optional capabilities. The diagnostics worker waits for Script Hook V and performs registration after `DllMain` has returned. The script thread samples game state; the Present callback consumes the published snapshot and attempts to draw the status ring. No native calls are made from the Present callback. The runtime callback and its exact timing/visual behavior have not yet been verified in game.
 
-The current project does **not** use Script Hook V's `createTexture`/`drawTexture` API. It uses its own D3D11 triangle renderer. The external `radardisc/radardisc.png` is currently only located and reported by diagnostics; its pixels are not loaded into a shader resource, and its alpha is not yet applied as a mask. The `EnableWaveEffect` setting controls only the generated fill geometry and is independent of the still-unimplemented texture alpha mask.
+The current project does **not** use Script Hook V's `createTexture`/`drawTexture` API. It uses its own D3D11 triangle renderer. The diagnostics worker decodes `radardisc/radardisc.png` through WIC before enabling the script thread. The renderer binds the decoded RGBA texture as a shader resource and multiplies ring-pixel alpha by the sampled texture alpha. The same shader mask is used for wave and static fill, so `EnableWaveEffect` remains independent of alpha masking.
 
 Sources:
 - Script Hook V SDK header: https://github.com/Give-Two/ScriptHookV/blob/master/SDK/inc/main.h
@@ -305,10 +305,10 @@ Current limitations:
 - The ring is positioned using the supplied small-radar mask layout; expanded-radar positioning is not implemented.
 - Health and armor values are sampled through public read natives. The low-health colour transition is currently selected by a code threshold rather than read from the exact active original meter colour.
 - The special-ability percentage has no verified read-only source; its segment remains empty. Underwater air/oxygen substitution is not implemented.
-- The `radardisc.png` file is checked for presence but is not decoded or bound as a D3D11 texture. Alpha masking is not implemented.
+- The `radardisc.png` file is decoded as a bounded square RGBA8 texture and its alpha is applied to the ASI-owned ring. It does not clip the original map, blips or GPS.
 - The Present callback draws an overlay only. It does not reposition or clip the original radar.
 - No original minimap Scaleform movie is requested. No HIDE/SHOW or other meter-visibility method is called.
-- The runtime log's legacy `runtime_hooks=disabled` line does not accurately describe the optional Present callback registration and should be corrected in a code change.
+- The runtime log reports whether the optional Present callback was registered; registration is not proof of correct in-game rendering.
 
 The current callback integration is a development step, not a game-test-ready radar replacement. Do not prepare a test package until the actual alpha mask, full-radar positioning/rendering path, meter sources, and callback lifecycle have reached their required verification gates.
 

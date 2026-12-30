@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <mutex>
+#include <utility>
 #include <cstdint>
 namespace gt4sr::runtime {
 namespace {
@@ -14,6 +16,8 @@ using Microsoft::WRL::ComPtr;
 std::atomic<bool> registered{false},visible{false},waveEffectEnabled{true};
 std::atomic<std::uint32_t> healthRatio{0},armorRatio{0},healthColor{0},armorColor{0},abilityColor{0},outlineColor{0};
 radar::D3D11RingRenderer renderer;
+std::mutex maskImageMutex;
+assets::Rgba8Image maskImage;
 ComPtr<ID3D11Device> rendererDevice;
 bool initAttempted=false;
 std::uint32_t Pack(const radar::Rgba8& c) noexcept{return std::uint32_t(c.r)|(std::uint32_t(c.g)<<8)|(std::uint32_t(c.b)<<16)|(std::uint32_t(c.a)<<24);}
@@ -26,7 +30,13 @@ void OnPresent(void* opaque) noexcept{
  if(FAILED(chain->GetDevice(__uuidof(ID3D11Device),reinterpret_cast<void**>(device.GetAddressOf())))||!device)return;
  if(rendererDevice.Get()!=device.Get()){renderer.Reset();rendererDevice=device;initAttempted=false;}
  ComPtr<ID3D11DeviceContext> context;device->GetImmediateContext(context.GetAddressOf());if(!context)return;
- if(!renderer.IsInitialized()){if(initAttempted)return;initAttempted=true;if(!renderer.Initialize(device.Get(),context.Get()))return;}
+ if(!renderer.IsInitialized()){
+  if(initAttempted)return;
+  std::lock_guard<std::mutex> lock(maskImageMutex);
+  if(!maskImage.IsSquare())return;
+  initAttempted=true;
+  if(!renderer.Initialize(device.Get(),context.Get(),maskImage))return;
+ }
  ComPtr<ID3D11Texture2D> back;
  if(FAILED(chain->GetBuffer(0,__uuidof(ID3D11Texture2D),reinterpret_cast<void**>(back.GetAddressOf())))||!back)return;
  ComPtr<ID3D11RenderTargetView> target;
@@ -61,7 +71,9 @@ bool RegisterRadarOverlayCallback(const ScriptHookVApi& api) noexcept{
 }
 void UnregisterRadarOverlayCallback(const ScriptHookVApi& api) noexcept{
  if(registered.exchange(false,std::memory_order_acq_rel))api.UnregisterPresentCallback(&OnPresent);
- renderer.Reset();rendererDevice.Reset();initAttempted=false;visible.store(false,std::memory_order_release);
+ renderer.Reset();rendererDevice.Reset();initAttempted=false;
+ {std::lock_guard<std::mutex> lock(maskImageMutex);maskImage={};}
+ visible.store(false,std::memory_order_release);
 }
 void PublishRadarOverlayState(bool show,double h,double a,const radar::Rgba8& hc,const radar::Rgba8& ac,const radar::Rgba8& yc,const radar::Rgba8& oc) noexcept{
  const auto ratio=[](double v) noexcept -> std::uint32_t{return std::isfinite(v)?std::uint32_t(std::lround(std::clamp(v,0.0,1.0)*10000.0)):0;};
@@ -71,5 +83,8 @@ void PublishRadarOverlayState(bool show,double h,double a,const radar::Rgba8& hc
  visible.store(show,std::memory_order_release);
 }
 void SetRadarWaveEffectEnabled(bool enabled) noexcept{waveEffectEnabled.store(enabled,std::memory_order_release);}
+void SetRadarOverlayMaskImage(assets::Rgba8Image&& image) noexcept{
+ std::lock_guard<std::mutex> lock(maskImageMutex);maskImage=std::move(image);
+}
 bool IsRadarOverlayCallbackRegistered() noexcept{return registered.load(std::memory_order_acquire);}
 }

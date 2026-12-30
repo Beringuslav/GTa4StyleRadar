@@ -127,10 +127,14 @@ int main()
                         "diagnostics records the point-in-time Script Hook V module probe");
                     Check(contents.find("scripthookv_script_register_call_completed=0") != std::string::npos,
                         "diagnostics does not claim Script Hook V registration without the module");
-                    Check(contents.find("runtime_hooks=disabled") != std::string::npos,
-                        "diagnostics explicitly records that hooks remain disabled");
+                    Check(contents.find("present_callback_registered=0") != std::string::npos,
+                        "diagnostics records that no Present callback was registered");
+                    Check(contents.find("runtime_overlay=callback_unavailable") != std::string::npos,
+                        "diagnostics reports that the runtime overlay callback is unavailable");
                     Check(contents.find("radardisc_asset=missing_or_unreadable") != std::string::npos,
-                        "diagnostics reports a missing optional radar disc asset");
+                        "diagnostics reports a missing radar disc asset");
+                    Check(contents.find("radardisc_texture=missing") != std::string::npos,
+                        "diagnostics reports that no alpha-mask texture was loaded");
                 }
 
                 CloseHandle(file);

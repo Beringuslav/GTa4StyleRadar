@@ -3,6 +3,7 @@
 #include "gt4sr/d3d11_context_state_guard.hpp"
 #include "gt4sr/ring_geometry.hpp"
 #include "gt4sr/meter_pixel_sampler.hpp"
+#include "gt4sr/radar_texture_asset.hpp"
 
 #include <d3d11.h>
 #include <wrl/client.h>
@@ -42,7 +43,10 @@ namespace gt4sr::radar
         D3D11RingRenderer(const D3D11RingRenderer&) = delete;
         D3D11RingRenderer& operator=(const D3D11RingRenderer&) = delete;
 
-        bool Initialize(ID3D11Device* device, ID3D11DeviceContext* context);
+        bool Initialize(
+            ID3D11Device* device,
+            ID3D11DeviceContext* context,
+            const assets::Rgba8Image& alphaMask);
         bool Render(
             ID3D11RenderTargetView* target,
             const RingRenderPlan& plan,
@@ -60,6 +64,8 @@ namespace gt4sr::radar
             float g;
             float b;
             float a;
+            float u;
+            float v;
         };
 
         bool AppendMesh(
@@ -84,11 +90,15 @@ namespace gt4sr::radar
         Microsoft::WRL::ComPtr<ID3D11PixelShader> pixelShader_;
         Microsoft::WRL::ComPtr<ID3D11InputLayout> inputLayout_;
         Microsoft::WRL::ComPtr<ID3D11Buffer> vertexBuffer_;
+        Microsoft::WRL::ComPtr<ID3D11Texture2D> alphaMaskTexture_;
+        Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> alphaMaskView_;
+        Microsoft::WRL::ComPtr<ID3D11SamplerState> alphaMaskSampler_;
         Microsoft::WRL::ComPtr<ID3D11BlendState> blendState_;
         Microsoft::WRL::ComPtr<ID3D11RasterizerState> rasterizerState_;
         Microsoft::WRL::ComPtr<ID3D11DepthStencilState> depthStencilState_;
         D3D11ContextStateGuard contextStateGuard_;
         std::vector<Vertex> vertices_;
+        double maskUvRadius_ = 0.0;
         bool initialized_ = false;
     };
 }

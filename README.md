@@ -68,9 +68,9 @@ Here, `X:\GTA 5` is only an example game-installation path. If using a `mods` fo
 
 The ASI does not perform this replacement automatically. The runtime method that applies the masks to the gameplay radar is still subject to the research and verification requirements below; preparing the texture dictionary alone does not mean circular clipping is already implemented. The pause-menu map must remain untouched.
 
-## External radar ring texture
+## External radar ring alpha-mask texture
 
-The optional ring texture is distributed beside the ASI:
+The ring alpha-mask texture is expected beside the ASI:
 
 ```text
 GTA V/

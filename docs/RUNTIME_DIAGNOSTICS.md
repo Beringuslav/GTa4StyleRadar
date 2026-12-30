@@ -1,30 +1,49 @@
 # Runtime diagnostics
 
-## Startup behavior
+## Startup and registration
 
-On process attach, the ASI first checks whether `ScriptHookV.dll` is already loaded. If so, it attempts the standard Script Hook V SDK registration call during `DLL_PROCESS_ATTACH`, matching the SDK NativeTrainer sample. It then starts a one-shot diagnostics worker and returns from DllMain. The worker runs after the loader lock is released. If Script Hook V was not present during process attach, the worker waits up to 30 seconds for the module and retries registration. The resolver uses the Script Hook V x64 SDK entry points' MSVC-decorated export names. The script callback logs `scripthookv_script_main=entered` when Script Hook V actually invokes it. It performs no native calls until the main executable and Script Hook V file versions match one of the explicitly approved combinations:
+The ASI's DllMain performs only minimal module bookkeeping and starts the diagnostics worker. It does not resolve Script Hook V exports, register the script thread, register the Present callback, decode image assets, or create D3D11 resources while the loader lock is held.
 
-- GTA V Legacy `1.0.3725.0` + Script Hook V `1.0.1158.13`;
-- GTA V Legacy `1.0.3889.0` + Script Hook V `1.0.1158.13`.
+The worker waits briefly for ScriptHookV.dll, resolves the six required x64 SDK exports (scriptWait, scriptRegister, scriptUnregister, nativeInit, nativePush64, and nativeCall), and resolves the Present callback registration pair as optional capabilities. If the required exports are unavailable, no script thread is registered. If the optional callback pair is unavailable, the script thread may still run but the D3D11 overlay remains inactive.
 
-Because `scriptRegister` returns `void`, `scripthookv_script_register_call_completed=1` means only that the registration call returned; `scripthookv_script_main=entered` is the separate runtime confirmation. On an approved pair, the callback requests the original `minimap` Scaleform movie and checks whether the returned handle reports as loaded. This does not yet prove that the handle is the active game-owned HUD movie. That identity requires the opt-in visual visibility test in a real game session.
+Registration is deferred until the worker is running outside DllMain. Because scriptRegister returns void, scripthookv_script_register_call_completed=1 means only that the registration call returned. scripthookv_script_main=entered is the separate confirmation that Script Hook V invoked the script callback.
 
-The worker also reads the loaded main executable PE fingerprint, checks the optional ASI-relative `radardisc/radardisc.png` path, and appends the results to `GTa4StyleRadar.log` beside the ASI.
+Game and Script Hook V file versions are diagnostic metadata, not an allowlist. The runtime attempts capability resolution and registration without rejecting an unfamiliar version string. This does not guarantee that every game/runtime combination is compatible; missing exports or failed runtime behavior must leave the dependent feature inactive.
 
-No game memory is patched and no gameplay hooks are installed. By default, no Scaleform meter methods are called and the HUD is unchanged. If explicitly enabled in `GTa4StyleRadar.ini`, the one-time visibility diagnostic calls the original health/armor hide and restore methods only while the gameplay radar is active; it does not write meter values or render a replacement ring.
+## Radar alpha-mask asset
 
-Failure to create the worker, read the PE headers, resolve the optional asset, resolve Script Hook V exports, or write the log must not terminate the game. Unknown game/Script Hook V pairs remain inert.
+The worker resolves the ASI-relative radardisc/radardisc.png path and decodes the PNG through Windows Imaging Component before enabling the script thread. The loader accepts only a bounded square PNG with RGBA8 output and both fully transparent and visible pixels. The decoded alpha is retained for D3D11 texture creation.
 
-## Evidence policy
+The log distinguishes:
+- radardisc_asset=found / missing_or_unreadable — filesystem path resolution;
+- radardisc_texture=loaded / invalid_or_unsupported / missing — PNG decode and alpha-mask validation.
 
-No external mod byte patterns, symbols, offsets, or implementation details are included in runtime diagnostics. Any future game-specific signature must be independently derived and validated against the exact target executable, with permission and provenance established for every source used.
+If the image is missing or invalid, the D3D11 ring renderer does not initialize and no unmasked ring is drawn. This is a fail-closed visual fallback; the game process continues.
 
-A signature is not approved merely because it matches: its function purpose, call sites, ABI, thread constraints, lifetime, and gameplay-HUD-only effect must all be established first.
+## Script thread and Present callback
+
+The Script Hook V script thread samples health, armor, and HUD palette colours using native calls. Its current gameplay visibility predicate checks that the pause menu is closed, the radar is not hidden, and minimap rendering is enabled. This predicate is provisional; it is not yet a complete classifier for every frontend, expanded-radar, interior, or pause-map state.
+
+The script thread publishes a snapshot for the optional Present callback. The callback receives the swap-chain pointer, obtains the D3D11 device/context/backbuffer, and attempts to draw the ASI-owned status ring. It does not call game natives. The ring renderer samples the radardisc.png alpha channel in its pixel shader. That mask is applied identically when EnableWaveEffect=1 and when EnableWaveEffect=0; the INI setting changes only the fill geometry animation.
+
+The callback is a frame-level overlay path, not a hook into the original radar renderer. It cannot reposition or clip the original map tiles, blips, off-screen indicators, or GPS route. The callback's actual availability, ordering, gameplay-only timing, and visual output remain unverified in game.
+
+## Current log fields
+
+The worker records the main executable's PE identity, game and Script Hook V file versions, required export-resolution status, script registration status, script callback entry status, optional Present callback registration, and radar texture path/decode status. runtime_overlay=present_callback_registered reports registration only; it is not proof that the callback executed or produced a correct image.
+
+The legacy function/file names RegisterScaleformProbe and scaleform_runtime_probe.cpp are retained in the source tree, but the current runtime path does not request the minimap Scaleform movie and does not call HIDE_HEALTH_ARMOUR, SHOW_HEALTH_ARMOUR, or other meter-visibility methods. The earlier opt-in HIDE/SHOW experiment is not part of the current workflow and must not be repeated.
+
+## Failure behavior
+
+Failure to create the worker, read the PE headers, resolve the optional asset, decode the PNG, resolve Script Hook V exports, register the optional callback, create D3D11 resources, or write the log must not terminate the game. Missing capabilities disable only the dependent overlay path. The original HUD and pause-menu map must remain untouched.
+
+No game memory is patched. No external mod byte patterns, symbols, offsets, or implementation details are included in runtime diagnostics. Any future game-specific signature must be independently derived and validated against the exact target executable, with permission and provenance established for every source used.
 
 ## Multi-build use
 
-The PE machine, timestamp, and image size are diagnostic identity fields only. They do not prove compatibility. Each supported GTA V Legacy build requires independent runtime validation and in-game verification.
+The PE machine, timestamp, image size, and file-version fields are diagnostic identity fields only. They do not prove compatibility. The project's compatibility policy is capability-based runtime detection rather than a hardcoded version-pair gate. Each supported GTA V Legacy build still requires independent in-game verification of the actual Script Hook V API behavior and the relevant HUD states.
 
 ## Current status
 
-The Script Hook V API resolver and Scaleform load probe are implemented, but the active identity of the returned `minimap` handle remains unverified until the opt-in visibility diagnostic is observed in the target game. Circular clipping, map/blip/GPS integration, original Scaleform element suppression as a production feature, live meter acquisition, and ring rendering are not installed.
+The ring renderer now has a runtime alpha-mask path, and WARP tests exercise the shader mask independently of wave fill. The optional Present callback and the visual ring remain unverified in game. Original map/blip/GPS clipping, whole-radar positioning, original Scaleform element suppression, a verified special-ability percentage, and underwater air/oxygen substitution are not implemented. Do not prepare a game-test package until the whole-radar integration and meter-source gates are resolved.

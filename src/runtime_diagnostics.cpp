@@ -2,6 +2,7 @@
 
 #include "gt4sr/build_identity.hpp"
 #include "gt4sr/radar_asset_paths.hpp"
+#include "gt4sr/radar_texture_asset.hpp"
 #include "gt4sr/radar_overlay_runtime.hpp"
 #include "gt4sr/scripthookv_runtime_probe.hpp"
 #include "gt4sr/scaleform_runtime_probe.hpp"
@@ -11,6 +12,7 @@
 #include <mutex>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #pragma comment(lib, "Version.lib")
@@ -284,25 +286,29 @@ namespace gt4sr::runtime
         log << "compatibility_policy=version_agnostic_runtime_detection\r\n";
         log << "compatibility_profile=not_version_gated\r\n";
 
-        // The script callback performs live API and Scaleform checks. A version
-        // string is not evidence of API compatibility and is not an approval gate.
-        SetScaleformProbeEnabled(true);
-        log << "scaleform_probe_profile=runtime_api_validation\r\n";
-        const ScaleformProbeStatus scaleformStatus = GetScaleformProbeStatus();
-        log << "scripthookv_exports="
-            << (scaleformStatus.requiredExportsResolved ? "resolved" : "unavailable") << "\r\n";
-        log << "scripthookv_export_mask=0x" << std::hex
-            << std::uppercase << scaleformStatus.resolvedExportMask
-            << std::dec << "\r\n";
-        log << "scripthookv_script_register_call_completed="
-            << (scaleformStatus.scriptRegisterCallCompleted ? 1 : 0) << "\r\n";
-        log << "scripthookv_script_main="
-            << (scaleformStatus.scriptMainEntered ? "entered" : "not_entered_at_snapshot")
-            << "\r\n";
-
+        // Decode the alpha mask before enabling the script thread. This keeps
+        // the Present callback from drawing an unmasked ring on its first frame.
         std::wstring radardiscPath;
-        const bool radardiscFound = gt4sr::assets::ResolveRadardiscPath(self, radardiscPath);
-        log << "radardisc_asset=" << (radardiscFound ? "found" : "missing_or_unreadable")
+        const bool radardiscFound =
+            gt4sr::assets::ResolveRadardiscPath(self, radardiscPath);
+        gt4sr::assets::Rgba8Image radardiscImage;
+        const bool radardiscTextureLoaded =
+            radardiscFound && gt4sr::assets::LoadPngRgba8(
+                radardiscPath, radardiscImage);
+        if (radardiscTextureLoaded)
+        {
+            SetRadarOverlayMaskImage(std::move(radardiscImage));
+        }
+        else
+        {
+            SetRadarOverlayMaskImage(gt4sr::assets::Rgba8Image{});
+        }
+
+        log << "radardisc_asset="
+            << (radardiscFound ? "found" : "missing_or_unreadable") << "\r\n";
+        log << "radardisc_texture="
+            << (radardiscTextureLoaded ? "loaded" :
+                (radardiscFound ? "invalid_or_unsupported" : "missing"))
             << "\r\n";
         if (!radardiscPath.empty())
         {
@@ -321,7 +327,28 @@ namespace gt4sr::runtime
             }
         }
 
-        log << "runtime_hooks=disabled\r\n";
+        // The script thread performs native sampling; the Present callback
+        // consumes only its published snapshot and the decoded alpha mask.
+        SetScaleformProbeEnabled(true);
+        log << "runtime_probe_profile=runtime_api_validation\r\n";
+        const ScaleformProbeStatus scaleformStatus = GetScaleformProbeStatus();
+        log << "scripthookv_exports="
+            << (scaleformStatus.requiredExportsResolved ? "resolved" : "unavailable") << "\r\n";
+        log << "scripthookv_export_mask=0x" << std::hex
+            << std::uppercase << scaleformStatus.resolvedExportMask
+            << std::dec << "\r\n";
+        log << "scripthookv_script_register_call_completed="
+            << (scaleformStatus.scriptRegisterCallCompleted ? 1 : 0) << "\r\n";
+        log << "scripthookv_script_main="
+            << (scaleformStatus.scriptMainEntered ? "entered" : "not_entered_at_snapshot")
+            << "\r\n";
+        log << "present_callback_registered="
+            << (scaleformStatus.presentCallbackRegistered ? 1 : 0) << "\r\n";
+        log << "runtime_overlay="
+            << (scaleformStatus.presentCallbackRegistered
+                ? "present_callback_registered"
+                : "callback_unavailable") << "\r\n";
+
         WriteLog(self, log.str());
         return 0;
     }
