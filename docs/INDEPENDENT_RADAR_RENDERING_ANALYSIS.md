@@ -185,3 +185,36 @@ No claim is made that the current ASI:
 - leaves the pause map untouched at runtime (the current absence of hooks means no such runtime modification is being made).
 
 The next implementation step is to run the optional one-time hide/restore diagnostic in game and verify that the requested Scaleform handle addresses the active gameplay HUD movie. After that, validate the exact target-build meter methods and their reset/visibility behavior without disturbing the game's original value updates, satnav, air meter, aircraft indicators, or pause map. The current request/load probe alone is not proof of active movie identity.
+
+
+## 9. Comparative reference: shared radar anchor in Bully-ish-HudUi
+
+The user's separate repository `Beringuslav/Bully-ish-HudUi` was inspected read-only at its current `main` branch, specifically `source/Radar.cpp` and `resources/LeedsHUD.ini`. This is a comparative design reference only; its RenderWare hooks, executable addresses, types, and game-specific implementation are not portable to GTA V and are not copied.
+
+### What the reference actually does
+
+- `Radar.cpp` defines one radar center, `mLeedsHudPos`, and derives the live X/Y coordinates from it using the screen-height scale.
+- The replacement radar-disc drawing uses that shared center.
+- The map world-to-screen translation uses the same center and a common radar scale. This is the important part: changing only the decorative disc coordinate would not move map content.
+- The player/vehicle radar plane (the heading/plane indicator) is also drawn around the same center.
+- The translation function has a separate branch for the game's map/frontend context. That branch continues to use the original map zoom and base coordinates rather than the gameplay-radar anchor. This is the reference's pause/frontend isolation principle.
+- The inspected `LeedsHUD.ini` does **not** contain a radar top/bottom position option. The reference currently uses a fixed source-level radar center; it does not provide an existing `Position=0/1` implementation.
+
+### GTa4StyleRadar requirement derived from this reference
+
+The intended `[Radar]` setting is a new GTa4StyleRadar feature:
+
+- `Position=0`: original GTA V gameplay-HUD bottom position (default).
+- `Position=1`: top position.
+- Invalid or missing values must safely fall back to `0`.
+- `EnableWaveEffect` remains independent.
+
+A valid implementation must apply one coherent position transform to every verified gameplay-radar path: map viewport/map tiles, blip projection and glyphs, off-screen indicators, player heading/arrow, GPS route, circular mask, and the status ring. It must handle small and expanded gameplay-HUD radar states deliberately. The pause-menu map must bypass the transform and remain unchanged.
+
+The top anchor must be derived from the target GTA V Legacy gameplay layout and viewport/safe-zone behavior, using the user's supplied frontend layout as evidence. Do not copy the Bully coordinates or guess a vertical offset.
+
+### Current integration gate
+
+GTa4StyleRadar's current D3D11 Present callback draws only an ASI-owned status ring. A Present-stage ring cannot move the game's already-rendered map, blips, or GPS. The repository's current research also has no target-build-verified GTA V render/projection hook that safely covers all those paths while excluding the pause map.
+
+Therefore, do not add a visible-but-nonfunctional `Position` INI entry or move only the ring and claim that the radar has moved. The next implementation gate is to identify and validate the original GTA V Legacy gameplay-radar positioning/render path (or a runtime layout mechanism proven to affect the complete gameplay group only). Until that evidence exists, the whole-radar position feature remains unimplemented.
