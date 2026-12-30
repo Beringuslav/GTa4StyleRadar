@@ -129,28 +129,4 @@ namespace gt4sr::runtime
             methodName,
             { ScaleformParameter::Boolean(value) });
     }
-    bool ApplyOriginalMinimapMeterVisibilityOverride(
-        const ScriptHookVApi& api, int scaleformHandle) noexcept
-    {
-        ScaleformNativeCalls calls(api);
-        // Reapply the original movie's direct child-clip visibility controls.
-        // HIDE_AIR_BAR runs rescaleAllBars(), which may reveal the ability clip.
-        // Hide ability and its glow effects after the air clip has been reset.
-        const bool healthArmourHidden = calls.CallBool(
-            scaleformHandle, "SET_HEALTH_ARMOUR_BAR_VISIBLE", false);
-        const bool airHidden = calls.CallNoArgs(
-            scaleformHandle, "HIDE_AIR_BAR");
-        const bool abilityHidden = calls.CallBool(
-            scaleformHandle, "SET_ABILITY_BAR_VISIBLE", false);
-        const bool abilityGlowHidden = calls.CallBool(
-            scaleformHandle, "SET_ABILITY_BAR_GLOW", false);
-        const bool abilityGlowPointHidden = calls.Call(
-            scaleformHandle, "SET_ABILITY_BAR_GLOW_POINT", {
-                ScaleformParameter::Boolean(false),
-                ScaleformParameter::Boolean(false)
-            });
-        return healthArmourHidden && airHidden && abilityHidden &&
-            abilityGlowHidden && abilityGlowPointHidden;
-    }
-
 }

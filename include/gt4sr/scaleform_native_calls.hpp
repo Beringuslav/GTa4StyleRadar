@@ -24,11 +24,6 @@ namespace gt4sr::runtime
         static ScaleformParameter Float(float value) noexcept;
     };
 
-    // Reapply the original minimap's own child-clip visibility controls. This
-    // does not replace the movie or disable its meter value-update logic.
-    bool ApplyOriginalMinimapMeterVisibilityOverride(
-        const ScriptHookVApi& api, int scaleformHandle) noexcept;
-
     class ScaleformNativeCalls
     {
     public:

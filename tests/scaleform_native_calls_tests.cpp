@@ -134,39 +134,6 @@ int main()
         "mixed call ends the Scaleform method");
 
     g_calls.clear();
-    g_beginResult = 1;
-    Check(ApplyOriginalMinimapMeterVisibilityOverride(api, handle),
-        "original minimap child-clip visibility overrides are queued");
-    Check(g_calls.size() == 15,
-        "meter suppression queues five original methods and four false booleans");
-    const auto methodNameAt = [](std::size_t index, const char* expected)
-    {
-        return index < g_calls.size() &&
-            g_calls[index].arguments.size() == 2 &&
-            std::strcmp(reinterpret_cast<const char*>(static_cast<std::uintptr_t>(
-                g_calls[index].arguments[1])), expected) == 0;
-    };
-    Check(methodNameAt(0, "SET_HEALTH_ARMOUR_BAR_VISIBLE"),
-        "health and armour use the direct visibility setter, not the old HIDE/SHOW probe");
-    Check(g_calls.size() >= 2 && g_calls[1].hash == addBoolHash &&
-        g_calls[1].arguments.size() == 1 && g_calls[1].arguments[0] == 0,
-        "health and armour visibility receives false");
-    Check(methodNameAt(3, "HIDE_AIR_BAR"),
-        "oxygen clip is hidden before ability rescaling is suppressed");
-    Check(methodNameAt(5, "SET_ABILITY_BAR_VISIBLE"),
-        "ability clip is hidden after air rescaling");
-    Check(methodNameAt(8, "SET_ABILITY_BAR_GLOW"),
-        "ability glow is hidden");
-    Check(methodNameAt(11, "SET_ABILITY_BAR_GLOW_POINT"),
-        "ability glow point is hidden");
-    Check(g_calls.size() >= 14 &&
-        g_calls[12].hash == addBoolHash && g_calls[12].arguments.size() == 1 &&
-        g_calls[12].arguments[0] == 0 &&
-        g_calls[13].hash == addBoolHash && g_calls[13].arguments.size() == 1 &&
-        g_calls[13].arguments[0] == 0,
-        "glow point receives two false boolean arguments");
-
-    g_calls.clear();
     g_beginResult = 0;
     Check(!calls.CallBool(handle, abilityMethod, true),
         "method call fails when BEGIN rejects the method");
