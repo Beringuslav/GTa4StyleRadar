@@ -7,7 +7,7 @@ namespace gt4sr::runtime {
  void UnregisterRadarOverlayCallback(const ScriptHookVApi& api) noexcept;
  void PublishRadarOverlayState(bool visible,double health,double armor,double thirdSegment,
   const radar::Rgba8& healthColor,const radar::Rgba8& armorColor,
-  const radar::Rgba8& abilityColor,const radar::Rgba8& outlineColor) noexcept;
+  const radar::Rgba8& abilityColor,const radar::Rgba8& separatorColor) noexcept;
  void SetRadarWaveEffectEnabled(bool enabled) noexcept;
 void SetRadarOverlayMaskImage(assets::Rgba8Image&& image, bool hasDiscArtwork) noexcept;
  bool IsRadarOverlayCallbackRegistrationRequested() noexcept;

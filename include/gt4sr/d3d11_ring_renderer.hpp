@@ -19,7 +19,7 @@ namespace gt4sr::radar
     {
         Rgba8 discTint{ 255, 255, 255, 180 };
         std::array<Rgba8, 3> meterColors{};
-        Rgba8 outlineColor{};
+        Rgba8 separatorColor{};
     };
 
     struct D3D11RingRenderSettings

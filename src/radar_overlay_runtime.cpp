@@ -15,7 +15,7 @@ namespace gt4sr::runtime {
 namespace {
 using Microsoft::WRL::ComPtr;
 std::atomic<bool> registrationRequested{false},callbackInvoked{false},visible{false},waveEffectEnabled{true},discArtworkAvailable{false};
-std::atomic<std::uint32_t> healthRatio{0},armorRatio{0},thirdSegmentRatio{0},healthColor{0},armorColor{0},abilityColor{0},outlineColor{0};
+std::atomic<std::uint32_t> healthRatio{0},armorRatio{0},thirdSegmentRatio{0},healthColor{0},armorColor{0},abilityColor{0},separatorColor{0};
 std::atomic<std::uint64_t> statePublishedAtMs{0};
 radar::D3D11RingRenderer renderer;
 std::mutex maskImageMutex;
@@ -63,10 +63,10 @@ void OnPresent(void* opaque) noexcept{
  const double tv=double(thirdSegmentRatio.load(std::memory_order_relaxed))/10000.0;
  // The third segment is air underwater; special ability remains unresolved.
  radar::RingRenderPlan plan{};
- if(!radar::BuildRingRenderPlan(band,{hv,av,tv},{1.0,1.0,1.0},.022,.018,plan))return;
+ if(!radar::BuildRingRenderPlan(band,{hv,av,tv},{1.0,1.0,1.0},.022,plan))return;
  radar::D3D11RingRenderStyle style{};
  style.meterColors={Unpack(healthColor.load()),Unpack(armorColor.load()),Unpack(abilityColor.load())};
- style.outlineColor=Unpack(outlineColor.load());
+ style.separatorColor=Unpack(separatorColor.load());
  style.discTint={255,255,255,discArtworkAvailable.load(std::memory_order_acquire)?std::uint8_t(180):std::uint8_t(0)};
  radar::D3D11RingRenderSettings settings{};settings.centerX=cx;settings.centerY=cy;
  settings.pixelsPerUnit=radius;settings.elapsedSeconds=double(GetTickCount64())/1000.0;
@@ -93,7 +93,7 @@ void PublishRadarOverlayState(bool show,double h,double a,double third,const rad
  const auto ratio=[](double v) noexcept -> std::uint32_t{return std::isfinite(v)?std::uint32_t(std::lround(std::clamp(v,0.0,1.0)*10000.0)):0;};
  healthRatio.store(ratio(h),std::memory_order_relaxed);armorRatio.store(ratio(a),std::memory_order_relaxed);thirdSegmentRatio.store(ratio(third),std::memory_order_relaxed);
  healthColor.store(Pack(hc),std::memory_order_relaxed);armorColor.store(Pack(ac),std::memory_order_relaxed);
- abilityColor.store(Pack(yc),std::memory_order_relaxed);outlineColor.store(Pack(oc),std::memory_order_relaxed);
+ abilityColor.store(Pack(yc),std::memory_order_relaxed);separatorColor.store(Pack(oc),std::memory_order_relaxed);
  statePublishedAtMs.store(GetTickCount64(),std::memory_order_release);
  visible.store(show,std::memory_order_release);
 }

@@ -498,12 +498,6 @@ namespace gt4sr::radar
         }
 
         maskUvRadius_ = plan.band.outerRadius;
-        for (const RingContourGeometry& contour : plan.contours)
-        {
-            maskUvRadius_ = std::max(
-                maskUvRadius_,
-                contour.radius + contour.strokeWidth * 0.5);
-        }
         for (const RingSeparatorGeometry& separator : plan.separators)
         {
             maskUvRadius_ = std::max(
@@ -550,24 +544,17 @@ namespace gt4sr::radar
         };
         for (std::size_t index = 0; index < segments.size(); ++index)
         {
-            const ArcRange segmentArc = GetSegmentArc(segments[index]);
             const double normalizedValue =
-                plan.meterFills[index].sweepDegrees / segmentArc.sweepDegrees;
-            const bool fillBuilt = settings.enableWaveEffect
-                ? BuildRingWaveFillTriangleVertices(
-                    plan.band,
-                    segmentArc,
-                    normalizedValue,
-                    settings.elapsedSeconds,
-                    settings.phaseOffset + (index == 0 ? 0.0 : 1.4),
-                    settings.subdivisionsAcrossBand,
-                    mesh)
-                : BuildRingRadialFillTriangleVertices(
-                    plan.band,
-                    segmentArc,
-                    normalizedValue,
-                    settings.subdivisionsAcrossBand,
-                    mesh);
+                plan.meterFills[index].sweepDegrees / kDegreesPerSegment;
+            const bool fillBuilt = BuildRingDirectionalFillTriangleVertices(
+                plan.band,
+                segments[index],
+                normalizedValue,
+                settings.enableWaveEffect,
+                settings.elapsedSeconds,
+                settings.phaseOffset + (index == 0 ? 0.0 : 1.4),
+                settings.subdivisionsAcrossBand,
+                mesh);
             if (!fillBuilt ||
                 !AppendMesh(mesh, style.meterColors[index], viewport, settings))
             {
@@ -577,28 +564,7 @@ namespace gt4sr::radar
 
         for (const RingSeparatorGeometry& separator : plan.separators)
         {
-            if (!AppendSeparator(separator, style.outlineColor, viewport, settings))
-            {
-                return false;
-            }
-        }
-
-        for (const RingContourGeometry& contour : plan.contours)
-        {
-            RingBandGeometry contourBand{};
-            if (!std::isfinite(contour.radius) ||
-                !std::isfinite(contour.strokeWidth) ||
-                contour.radius <= 0.0 ||
-                !BuildRingBandGeometry(
-                    contour.radius + contour.strokeWidth * 0.5,
-                    contour.strokeWidth,
-                    contourBand) ||
-                !BuildRingArcTriangleVertices(
-                    contourBand,
-                    ArcRange{ 0.0, kFullCircleDegrees },
-                    settings.subdivisionsPerFullCircle,
-                    mesh) ||
-                !AppendMesh(mesh, style.outlineColor, viewport, settings))
+            if (!AppendSeparator(separator, style.separatorColor, viewport, settings))
             {
                 return false;
             }

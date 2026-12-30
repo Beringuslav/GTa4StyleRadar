@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstddef>
 #include <algorithm>
+#include <limits>
 
 namespace gt4sr::radar
 {
@@ -88,14 +89,11 @@ namespace gt4sr::radar
         const std::array<double, 3>& meterValues,
         const std::array<double, 3>& meterMaxima,
         double separatorStrokeWidth,
-        double contourStrokeWidth,
         RingRenderPlan& plan) noexcept
     {
         plan = {};
 
-        if (!IsValidBand(band) ||
-            !std::isfinite(contourStrokeWidth) ||
-            contourStrokeWidth <= 0.0)
+        if (!IsValidBand(band))
         {
             return false;
         }
@@ -128,8 +126,6 @@ namespace gt4sr::radar
                 segments[index], meterValues[index], meterMaxima[index]);
         }
 
-        candidate.contours[0] = { band.innerRadius, contourStrokeWidth };
-        candidate.contours[1] = { band.outerRadius, contourStrokeWidth };
         plan = candidate;
         return true;
     }
@@ -369,17 +365,151 @@ namespace gt4sr::radar
         return true;
     }
 
+    bool BuildRingDirectionalFillTriangleVertices(
+        const RingBandGeometry& band,
+        RingSegment segment,
+        double normalizedValue,
+        bool enableWaveEffect,
+        double elapsedSeconds,
+        double phaseOffset,
+        unsigned int subdivisionsAlongSegment,
+        std::vector<RingVertex>& vertices)
+    {
+        vertices.clear();
+        const ArcRange arc = GetSegmentArc(segment);
+        if (!IsValidBand(band) || !std::isfinite(normalizedValue) ||
+            !std::isfinite(elapsedSeconds) || !std::isfinite(phaseOffset) ||
+            arc.sweepDegrees != kDegreesPerSegment || subdivisionsAlongSegment == 0)
+            return false;
+
+        const double value = std::clamp(normalizedValue, 0.0, 1.0);
+        if (value <= 0.0)
+            return true;
+
+        const bool verticalDrain = segment != RingSegment::Armor;
+        double minimum = std::numeric_limits<double>::max();
+        double maximum = std::numeric_limits<double>::lowest();
+        for (unsigned int index = 0; index <= subdivisionsAlongSegment; ++index)
+        {
+            const double fraction = double(index) / double(subdivisionsAlongSegment);
+            const RingVertex point = PointOnCircle(
+                band.outerRadius, arc.startDegrees + arc.sweepDegrees * fraction);
+            const double coordinate = verticalDrain ? point.y : point.x;
+            minimum = std::min(minimum, coordinate);
+            maximum = std::max(maximum, coordinate);
+        }
+        const double extent = maximum - minimum;
+        if (!std::isfinite(extent) || extent <= 0.0)
+            return false;
+
+        const double baseBoundary = verticalDrain
+            ? minimum + (1.0 - value) * extent
+            : minimum + value * extent;
+
+        constexpr double twoPi = 6.28318530717958647692;
+        constexpr double primaryFrequency = 2.2;
+        constexpr double secondaryFrequency = 3.7;
+        constexpr double primarySpeed = 2.4;
+        constexpr double secondarySpeed = 1.65;
+        constexpr double secondaryAmplitude = 0.28;
+        const double waveAmplitude = enableWaveEffect
+            ? std::min(band.outerRadius * 2.0 * 0.012, extent * value * 0.18)
+            : 0.0;
+
+        const auto signedDistance = [&](const RingVertex& point) noexcept
+        {
+            double boundary = baseBoundary;
+            if (waveAmplitude > 0.0)
+            {
+                const double across = verticalDrain ? point.x : point.y;
+                const double horizontal = std::clamp(
+                    (across + band.outerRadius) / (2.0 * band.outerRadius), 0.0, 1.0);
+                const double primaryPhase =
+                    horizontal * twoPi * primaryFrequency -
+                    elapsedSeconds * primarySpeed + phaseOffset;
+                const double secondaryPhase =
+                    horizontal * twoPi * secondaryFrequency +
+                    elapsedSeconds * secondarySpeed + phaseOffset * 0.7;
+                boundary += waveAmplitude * (std::sin(primaryPhase) +
+                    std::sin(secondaryPhase) * secondaryAmplitude);
+            }
+            return verticalDrain ? point.y - boundary : boundary - point.x;
+        };
+
+        const std::size_t slices = subdivisionsAlongSegment;
+        if (slices > vertices.max_size() / 12)
+            return false;
+        std::vector<RingVertex> generated;
+        generated.reserve(slices * 12);
+
+        const auto appendClippedTriangle = [&](const RingVertex& a,
+            const RingVertex& b, const RingVertex& c)
+        {
+            std::array<RingVertex, 4> polygon{};
+            std::size_t count = 0;
+            const std::array<RingVertex, 3> triangle{ a, b, c };
+            RingVertex previous = triangle.back();
+            double previousDistance = signedDistance(previous);
+            bool previousInside = previousDistance >= 0.0;
+            for (const RingVertex& current : triangle)
+            {
+                const double currentDistance = signedDistance(current);
+                const bool currentInside = currentDistance >= 0.0;
+                if (currentInside != previousInside)
+                {
+                    const double denominator = previousDistance - currentDistance;
+                    if (std::fabs(denominator) > 1.0e-12 && count < polygon.size())
+                    {
+                        const double fraction = std::clamp(previousDistance / denominator, 0.0, 1.0);
+                        polygon[count++] = {
+                            previous.x + (current.x - previous.x) * fraction,
+                            previous.y + (current.y - previous.y) * fraction
+                        };
+                    }
+                }
+                if (currentInside && count < polygon.size())
+                    polygon[count++] = current;
+                previous = current;
+                previousDistance = currentDistance;
+                previousInside = currentInside;
+            }
+            for (std::size_t index = 1; index + 1 < count; ++index)
+            {
+                generated.push_back(polygon[0]);
+                generated.push_back(polygon[index]);
+                generated.push_back(polygon[index + 1]);
+            }
+        };
+
+        for (std::size_t index = 0; index < slices; ++index)
+        {
+            const double startFraction = double(index) / double(slices);
+            const double endFraction = double(index + 1) / double(slices);
+            const double startAngle = arc.startDegrees + arc.sweepDegrees * startFraction;
+            const double endAngle = arc.startDegrees + arc.sweepDegrees * endFraction;
+            const RingVertex innerStart = PointOnCircle(band.innerRadius, startAngle);
+            const RingVertex innerEnd = PointOnCircle(band.innerRadius, endAngle);
+            const RingVertex outerStart = PointOnCircle(band.outerRadius, startAngle);
+            const RingVertex outerEnd = PointOnCircle(band.outerRadius, endAngle);
+            appendClippedTriangle(innerStart, innerEnd, outerEnd);
+            appendClippedTriangle(innerStart, outerEnd, outerStart);
+        }
+        vertices.swap(generated);
+        return true;
+    }
+
     ArcRange GetSegmentArc(RingSegment segment) noexcept
     {
         switch (segment)
         {
         // 0 degrees is the top; positive angles run clockwise.
+        // Health right, armor bottom, special ability / oxygen left.
         case RingSegment::Health:
-            return { 240.0, kDegreesPerSegment };
+            return { 0.0, kDegreesPerSegment };
         case RingSegment::Armor:
             return { 120.0, kDegreesPerSegment };
         case RingSegment::SpecialAbility:
-            return { 0.0, kDegreesPerSegment };
+            return { 240.0, kDegreesPerSegment };
         default:
             return { 0.0, 0.0 };
         }

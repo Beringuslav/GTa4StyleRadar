@@ -33,12 +33,6 @@ namespace gt4sr::radar
         double strokeWidth;
     };
 
-    struct RingContourGeometry
-    {
-        double radius;
-        double strokeWidth;
-    };
-
     struct RingVertex
     {
         double x;
@@ -50,7 +44,6 @@ namespace gt4sr::radar
         RingBandGeometry band;
         std::array<ArcRange, 3> meterFills;
         std::array<RingSeparatorGeometry, 3> separators;
-        std::array<RingContourGeometry, 2> contours;
     };
 
     bool BuildRingBandGeometry(
@@ -68,8 +61,19 @@ namespace gt4sr::radar
         const std::array<double, 3>& meterValues,
         const std::array<double, 3>& meterMaxima,
         double separatorStrokeWidth,
-        double contourStrokeWidth,
         RingRenderPlan& plan) noexcept;
+
+    // Directional fill clipped to one fixed 120-degree sector. Health and ability drain
+    // top-to-bottom; armor drains right-to-left. The optional wave affects only the edge.
+    bool BuildRingDirectionalFillTriangleVertices(
+        const RingBandGeometry& band,
+        RingSegment segment,
+        double normalizedValue,
+        bool enableWaveEffect,
+        double elapsedSeconds,
+        double phaseOffset,
+        unsigned int subdivisionsAlongSegment,
+        std::vector<RingVertex>& vertices);
 
     // Static triangle-list mesh for one filled ring arc.
     bool BuildRingArcTriangleVertices(
