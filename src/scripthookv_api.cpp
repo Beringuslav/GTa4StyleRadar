@@ -56,6 +56,16 @@ namespace gt4sr::runtime
             nativeCall != nullptr;
     }
 
+    std::uint32_t ScriptHookVApi::ResolvedExportMask() const noexcept
+    {
+        return (scriptWait != nullptr ? 1u : 0u) |
+            (scriptRegister != nullptr ? 2u : 0u) |
+            (scriptUnregister != nullptr ? 4u : 0u) |
+            (nativeInit != nullptr ? 8u : 0u) |
+            (nativePush64 != nullptr ? 16u : 0u) |
+            (nativeCall != nullptr ? 32u : 0u);
+    }
+
     void ScriptHookVApi::Register(HMODULE owner, ScriptMain main) const noexcept
     {
         if (scriptRegister != nullptr && owner != nullptr && main != nullptr)
