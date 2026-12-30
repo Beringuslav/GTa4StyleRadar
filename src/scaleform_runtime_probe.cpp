@@ -52,7 +52,7 @@ void RunRadarStateSampler() {
  std::uint64_t lastPed=0;
  while(g_running.load(std::memory_order_acquire)) {
   if(!callbackInvocationLogged&&WasRadarOverlayCallbackInvoked()) {
-   AppendRuntimeLog(g_owner,"[GTa4StyleRadar] present_callback_invoked=1\\r\\n");
+   AppendRuntimeLog(g_owner,"[GTa4StyleRadar] present_callback_invoked=1\r\n");
    callbackInvocationLogged=true;
   }
   const bool visible=paletteReady&&IsGameplayRadarContext();
