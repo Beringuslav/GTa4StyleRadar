@@ -581,7 +581,6 @@ namespace gt4sr::radar
                 settings.elapsedSeconds,
                 settings.phaseOffset,
                 settings.subdivisionsAcrossBand,
-                settings.subdivisionsPerFullCircle,
                 mesh) ||
                 !AppendMesh(mesh, emptyColor, viewport, settings))
             {
