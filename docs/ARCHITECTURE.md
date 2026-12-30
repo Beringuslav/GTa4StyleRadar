@@ -2,9 +2,13 @@
 
 ## Current state
 
-The current native module is an x64 ASI with startup diagnostics and a gated Script Hook V script thread. DllMain attempts to resolve the required Script Hook V exports and register the thread using the SDK's script-registration lifecycle. The diagnostics worker reads the main executable's PE identity and file version, records the Script Hook V version, and checks for the optional external ring asset. The script thread waits until the exact user-confirmed pair GTA V Legacy `1.0.3889.0` + Script Hook V `1.0.1158.13` is approved; only then does it call `REQUEST_SCALEFORM_MOVIE("minimap")` and poll `HAS_SCALEFORM_MOVIE_LOADED`. By default it does not call movie methods. An opt-in, one-time diagnostic can call the original `HIDE_HEALTH_ARMOUR` and `SHOW_HEALTH_ARMOUR` methods while the gameplay radar is visible; it is disabled by default and restores the original visibility. No meter values are written, no renderer hooks are installed, and no ring is rendered. The returned handle's identity as the active game-owned HUD movie remains unverified until the visual test is observed in game. Other game/runtime version pairs remain inert.
+The current native module is an x64 ASI. Its worker records the main executable's PE identity and file version, Script Hook V version, and optional ring-asset availability. It resolves Script Hook V exports dynamically and defers script-thread and Present-callback registration until outside `DllMain`. Version numbers are diagnostic metadata only; they do not form a hardcoded allowlist.
 
-The design is runtime-only: do not modify, patch, replace, or redistribute a modified `minimap.gfx`. Original Scaleform movies and game assets remain untouched. The ASI must selectively hide only the original gameplay-HUD elements superseded by the new presentation, using a verified runtime mechanism. If no safe per-element runtime visibility mechanism can be proven, stop and investigate rather than silently falling back to editing the GFX.
+The registered script thread samples live health and armor values and HUD palette colours. It publishes the sampled state to an optional D3D11 Present callback, which currently attempts to draw an ASI-owned status ring. The `EnableWaveEffect` INI setting selects animated wave fill or static fill. The callback's availability, ordering, gameplay-only timing, and visual output remain unverified in game. The special-ability percentage has no verified read source and is not synthesized from a boolean native.
+
+No original minimap Scaleform is requested or modified. No original meter-visibility methods are called. No hook currently clips or repositions the game's map, blips, player arrow, GPS, or other original radar content. Runtime `radardisc` alpha masking and whole-radar top/bottom positioning are not implemented. Do not expose a `Position` setting until a verified transform covers the complete gameplay radar and bypasses the pause-menu map.
+
+The design remains runtime-only: do not modify, patch, replace, or redistribute a modified `minimap.gfx`. Original Scaleform movies and game assets remain untouched. The pause-menu map is explicitly out of scope and must remain unchanged.
 
 ## Strict HUD-only scope
 
@@ -72,17 +76,18 @@ See [SCALEFORM_CLASS_RESEARCH.md](SCALEFORM_CLASS_RESEARCH.md).
 
 ## Implemented foundation
 
-- **RingGeometry** — pure C++ calculations for three 120-degree sectors, value/capacity normalization, and per-segment fill sweep. The fixed orientation is health upper-right, armor lower half, and special ability upper-left, with shared boundaries at 12, 4, and 8 o'clock. Covered by the `GTa4StyleRadar.RingGeometry` CTest.
-- **CircularClipGeometry** — pure C++ GPS segment/polyline clipping, local mask-radius conversion, and closed ellipse-polygon generation. It contains no per-blip repositioning helper. Covered by `GTa4StyleRadar.CircularClipGeometry` tests.
-- **BuildIdentity** — reads and validates the loaded main executable's PE fingerprint and bounded section views; covered by PE parser and live test-process checks.
+- **RingGeometry** — pure C++ calculations for three 120-degree sectors, value/capacity normalization, and per-segment fill sweep. Covered by automated tests.
+- **CircularClipGeometry** — pure C++ GPS segment/polyline clipping, local mask-radius conversion, and closed ellipse-polygon generation. It is not connected to the game's renderer.
+- **BuildIdentity** — reads and validates the loaded main executable's PE fingerprint and bounded section views.
 - **PatternScan** — generic bounded wildcard scanner with tests. It is not connected to runtime diagnostics or any game hook.
-- **RadarMaskPolicy** — pure policy that distinguishes gameplay contexts from unknown/pause/custom/hidden contexts and gates hypothetical circular clipping separately for map, blip, and GPS content; status and unrelated content are never clipped.
-- **RuntimeDiagnostics** — worker that writes the PE fingerprint, game/Script Hook V versions, approval gate, and optional ring-asset availability to `GTa4StyleRadar.log`; it does not scan third-party signatures or install renderer hooks.
-- **ScriptHookVApi / ScaleformRuntimeProbe** — fail-closed dynamic export resolver and a script thread gated to the confirmed `1.0.3889.0` / `1.0.1158.13` pair. It requests the original `minimap` Scaleform and checks load state. By default it calls no movie methods; the optional one-time diagnostic is the only current exception and is disabled by default.
-- **ScaleformNativeCalls** — tested wrapper for original Scaleform no-argument and boolean methods. It is used only by the opt-in HIDE/SHOW diagnostic to verify whether the returned handle controls the active gameplay HUD movie; it is not normal-operation suppression.
-- **Scaleform inspector** — read-only Python tool that reports method signatures and key layout features in ActionScript exported from a target `minimap.gfx`. Covered by Python unit tests.
+- **RadarMaskPolicy** — pure policy that distinguishes gameplay contexts from unknown/pause/custom/hidden contexts and models separate map, blip, and GPS gates. It is not proof of a live game context hook.
+- **RuntimeDiagnostics** — records PE identity, game/Script Hook V versions, resolved capabilities, and optional ring-asset availability.
+- **ScriptHookVApi** — dynamically resolves the Script Hook V exports used by the script thread and optional Present callback. Registration is deferred outside `DllMain`; successful resolution is not proof of in-game callback behavior.
+- **D3D11 ring renderer** — attempts to draw the ASI-owned status ring and supports the independent wave-effect setting. It does not load or sample `radardisc.png`, does not alpha-mask the ring with that texture, and does not render the original game radar.
+- **D3D11 context-state guard and readback helpers** — preserve/test graphics state and pixel-readback support; these utilities do not establish a gameplay radar integration point.
+- **Scaleform inspector** — read-only Python tool for ActionScript exported from a target `minimap.gfx`. No runtime Scaleform probe or HIDE/SHOW diagnostic is part of the current workflow.
 
-RingGeometry, CircularClipGeometry and RadarMaskPolicy remain pure helpers not connected to the game's renderer. The Scaleform probe requests and checks the original movie on the approved version pair. No production radar clipping, HUD suppression, meter-value writes, or ring rendering is active; only the opt-in one-time health/armor visibility diagnostic can temporarily call original HIDE/SHOW methods.
+The geometry and policy helpers remain disconnected from the original game's radar renderer. No production map/blip/GPS clipping, whole-radar positioning, runtime texture mask, original-meter suppression, or verified special-ability percentage is implemented. A successful build or CI run is not proof that the ASI works in game.
 
 ## Planned modules
 
