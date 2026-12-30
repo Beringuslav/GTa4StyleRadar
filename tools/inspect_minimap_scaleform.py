@@ -269,20 +269,20 @@ def _extract_mask_contract(
             "mask": match.group("mask").strip(),
         }
         for match in re.finditer(
-            r"\\b(?P<target>[A-Za-z_$][\\w$]*)\\s*\\.\\s*setMask\\s*"
-            r"\\(\\s*(?P<mask>[^)]+?)\\s*\\)",
+            r"\b(?P<target>[A-Za-z_$][\w$]*)\s*\.\s*setMask\s*"
+            r"\(\s*(?P<mask>[^)]+?)\s*\)",
             initialise_body,
             re.IGNORECASE,
         )
     ]
     set_mask_body = methods.get("SET_MASK", {}).get("body", "")
     stores_argument = bool(re.search(
-        r"\\b(?:this\\s*\\.\\s*)?MINIMAP_MASK\\s*=\\s*maskMC\\s*;",
+        r"\b(?:this\s*\.\s*)?MINIMAP_MASK\s*=\s*maskMC\s*;",
         set_mask_body,
         re.IGNORECASE,
     ))
     move_mask_body = methods.get("MOVE_MAPMASKSQUARE", {}).get("body", "")
-    move_mask_empty = not bool(re.sub(r"[\\s;]+", "", move_mask_body))
+    move_mask_empty = not bool(re.sub(r"[\s;]+", "", move_mask_body))
     return {
         "direct_set_mask_assignments": direct_assignments,
         "set_mask_stores_argument": stores_argument,
