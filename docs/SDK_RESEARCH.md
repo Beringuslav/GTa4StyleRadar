@@ -63,7 +63,7 @@ The user has confirmed that the target GTA V Legacy installation uses `radarmask
 
 Some Enhanced/FiveM community material discusses other names such as `radarmaskm` or reports different mask behavior in other branches. Those observations do not override the user's confirmed Legacy assets and do not authorize any texture change. If another Legacy build must be compared, inspect its own dictionary read-only; do not select a replacement texture based on another branch.
 
-Community mask-pack discussions about luminance, alpha channels, formats, and mipmaps are research context only. They do not change the no-modification rule. Any circular clipping change must use a separately verified runtime-only path, not a replacement texture.
+Community mask-pack discussions about luminance, alpha channels, formats, and mipmaps are research context only. They do not change the two-entry-only manual replacement rule. Replacing the two named masks is an installation prerequisite, not proof of the runtime clipping path; the ASI must never edit archives.
 
 See [RADAR_MASK_TEXTURES.md](RADAR_MASK_TEXTURES.md) for the read-only asset identity and verification checklist.
 
@@ -361,4 +361,4 @@ References:
 - Public reproduction of the SDK's registration lifecycle sample: https://github.com/Give-Two/ScriptHookV/blob/master/SDK/samples/NativeTrainer/main.cpp
 - Original Scaleform natives: https://lsmp.gg/docs/natives/graphics/request-scaleform-movie and https://lsmp.gg/docs/natives/graphics/begin-scaleform-movie-method
 
-Evidence status: script-thread registration and non-visual movie request implemented behind a strict version gate; installed-runtime export names and active movie identity still require in-game verification.
+Evidence status: script-thread registration and original minimap request/load probe are implemented behind a strict version gate. An opt-in, one-time HIDE/SHOW diagnostic is available but disabled by default. Installed-runtime export names and active movie identity still require in-game verification.

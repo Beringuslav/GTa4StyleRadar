@@ -82,6 +82,7 @@ if(BUILD_TESTING)
         src/scripthookv_runtime_probe.cpp
         src/scripthookv_api.cpp
         src/scaleform_runtime_probe.cpp
+        src/scaleform_native_calls.cpp
         src/build_identity.cpp
         src/pattern_scan.cpp
         src/radar_asset_paths.cpp

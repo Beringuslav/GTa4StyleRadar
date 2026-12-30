@@ -35,7 +35,7 @@ The repository includes a read-only inspector for ActionScript exported from the
 python tools/inspect_minimap_scaleform.py path\\to\\MINIMAP.as
 ```
 
-The report lists the actual method signatures found in that file and checks for the normal status layouts, satnav attachment, air-meter method, and original meter visibility controls with their direct clip assignments. It does not edit the GFX or prove runtime compatibility. Never use a public extracted sample in place of the installed game's own file.
+The report lists actual method signatures, original meter visibility controls and direct clip assignments, and operations in `healthType == 3` (including `GOLF` attachment, status-container removal and visibility). It also checks normal/expanded status layouts, satnav and air-meter features. It does not inspect the `GOLF` symbol artwork, edit the GFX, or prove runtime compatibility. Never use a public extracted sample in place of the installed game's own file.
 
 ## Prepare the radar masks in graphics.ytd
 

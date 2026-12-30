@@ -225,7 +225,7 @@ namespace gt4sr::runtime
             log << "[GTa4StyleRadar] minimap_scaleform_handle=" << handle
                 << " loaded=" << (loaded ? 1 : 0)
                 << " active_movie_identity=unverified"
-                << " hud_methods_called=0 hud_unchanged=1\r\n";
+                << " meter_methods_called_before_optional_probe=0 hud_unchanged_before_optional_probe=1\r\n";
             AppendRuntimeLog(g_owner, log.str());
 
             if (loaded)

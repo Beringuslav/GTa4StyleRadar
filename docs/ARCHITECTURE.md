@@ -78,11 +78,11 @@ See [SCALEFORM_CLASS_RESEARCH.md](SCALEFORM_CLASS_RESEARCH.md).
 - **PatternScan** — generic bounded wildcard scanner with tests. It is not connected to runtime diagnostics or any game hook.
 - **RadarMaskPolicy** — pure policy that distinguishes gameplay contexts from unknown/pause/custom/hidden contexts and gates hypothetical circular clipping separately for map, blip, and GPS content; status and unrelated content are never clipped.
 - **RuntimeDiagnostics** — worker that writes the PE fingerprint, game/Script Hook V versions, approval gate, and optional ring-asset availability to `GTa4StyleRadar.log`; it does not scan third-party signatures or install renderer hooks.
-- **ScriptHookVApi / ScaleformRuntimeProbe** — fail-closed dynamic export resolver and a script thread gated to the confirmed `1.0.3889.0` / `1.0.1158.13` pair. It requests the original `minimap` Scaleform and checks load state only; no movie methods are called and the active movie identity is not yet proven.
-- **ScaleformNativeCalls** — tested wrapper for original Scaleform no-argument and boolean methods. It is not called by the runtime probe until the returned handle is verified as the active gameplay HUD movie.
+- **ScriptHookVApi / ScaleformRuntimeProbe** — fail-closed dynamic export resolver and a script thread gated to the confirmed `1.0.3889.0` / `1.0.1158.13` pair. It requests the original `minimap` Scaleform and checks load state. By default it calls no movie methods; the optional one-time diagnostic is the only current exception and is disabled by default.
+- **ScaleformNativeCalls** — tested wrapper for original Scaleform no-argument and boolean methods. It is used only by the opt-in HIDE/SHOW diagnostic to verify whether the returned handle controls the active gameplay HUD movie; it is not normal-operation suppression.
 - **Scaleform inspector** — read-only Python tool that reports method signatures and key layout features in ActionScript exported from a target `minimap.gfx`. Covered by Python unit tests.
 
-RingGeometry, CircularClipGeometry and RadarMaskPolicy remain pure helpers not connected to the game's renderer. The Scaleform probe only requests and checks the original movie on the approved version pair; no radar clipping, HUD suppression, meter method calls, or ring rendering is active.
+RingGeometry, CircularClipGeometry and RadarMaskPolicy remain pure helpers not connected to the game's renderer. The Scaleform probe requests and checks the original movie on the approved version pair. No production radar clipping, HUD suppression, meter-value writes, or ring rendering is active; only the opt-in one-time health/armor visibility diagnostic can temporarily call original HIDE/SHOW methods.
 
 ## Planned modules
 
