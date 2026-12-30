@@ -14,6 +14,8 @@ namespace gt4sr::radar
         {
             std::size_t startColumn = 0;
             std::size_t length = 0;
+            std::size_t minimumRow = std::numeric_limits<std::size_t>::max();
+            std::size_t maximumRow = 0;
             std::size_t matchedPixels = 0;
             std::array<std::uint64_t, kMaximumCandidates> candidateCounts{};
             std::uint64_t sumR = 0;
@@ -134,6 +136,8 @@ namespace gt4sr::radar
         for (std::size_t column = 0; column < config.region.width; ++column)
         {
             std::size_t columnMatches = 0;
+            std::size_t columnMinimumRow = std::numeric_limits<std::size_t>::max();
+            std::size_t columnMaximumRow = 0;
             std::array<std::uint64_t, kMaximumCandidates> columnCandidateCounts{};
             std::uint64_t columnSumR = 0;
             std::uint64_t columnSumG = 0;
@@ -163,6 +167,8 @@ namespace gt4sr::radar
                 }
 
                 ++columnMatches;
+                columnMinimumRow = std::min(columnMinimumRow, row);
+                columnMaximumRow = std::max(columnMaximumRow, row);
                 ++columnCandidateCounts[candidateIndex];
                 columnSumR += pixel.r;
                 columnSumG += pixel.g;
@@ -183,6 +189,8 @@ namespace gt4sr::radar
             }
 
             ++currentRun.length;
+            currentRun.minimumRow = std::min(currentRun.minimumRow, columnMinimumRow);
+            currentRun.maximumRow = std::max(currentRun.maximumRow, columnMaximumRow);
             currentRun.matchedPixels += columnMatches;
             currentRun.sumR += columnSumR;
             currentRun.sumG += columnSumG;
@@ -204,6 +212,13 @@ namespace gt4sr::radar
         sample.fillStartColumn = bestRun.length == 0
             ? 0
             : bestRun.startColumn;
+        sample.fillStartRow = bestRun.length == 0
+            ? 0
+            : bestRun.minimumRow;
+        sample.fillHeight = bestRun.length == 0
+            ? 0
+            : bestRun.maximumRow - bestRun.minimumRow + 1;
+        sample.rawRunWidth = bestRun.length;
         sample.matchedPixelCount = bestRun.matchedPixels;
         sample.normalizedValue =
             static_cast<double>(sample.filledColumns) /
@@ -233,7 +248,7 @@ namespace gt4sr::radar
 
             const double possiblePixels =
                 static_cast<double>(bestRun.length) *
-                static_cast<double>(config.region.height);
+                static_cast<double>(sample.fillHeight);
             sample.confidence = possiblePixels > 0.0
                 ? static_cast<double>(bestRun.matchedPixels) / possiblePixels
                 : 0.0;

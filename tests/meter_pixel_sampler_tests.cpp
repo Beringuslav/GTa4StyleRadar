@@ -86,8 +86,9 @@ int main()
     Check(sample.valid && NearlyEqual(sample.normalizedValue, 0.5),
         "half-width fill returns a normalized value of 0.5");
     Check(sample.filledColumns == 5 && sample.fillStartColumn == 0 &&
-          sample.matchedPixelCount == 15,
-        "left-anchored fill width, start and matching pixel count are reported");
+          sample.fillStartRow == 0 && sample.fillHeight == 3 &&
+          sample.rawRunWidth == 5 && sample.matchedPixelCount == 15,
+        "left-anchored fill width, pixel bounds and matching count are reported");
     Check(sample.colorCandidateIndex == 0 &&
           sample.observedColor.r == green.r &&
           sample.observedColor.g == green.g &&

@@ -52,6 +52,9 @@ namespace gt4sr::radar
         Rgba8 observedColor;
         std::size_t filledColumns;
         std::size_t fillStartColumn;
+        std::size_t fillStartRow;
+        std::size_t fillHeight;
+        std::size_t rawRunWidth;
         std::size_t matchedPixelCount;
         std::size_t colorCandidateIndex;
         double confidence;
