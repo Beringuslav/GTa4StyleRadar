@@ -16,6 +16,7 @@ add_library(GTa4StyleRadar SHARED
     src/circular_clip_geometry.cpp
     src/build_identity.cpp
     src/pattern_scan.cpp
+    src/special_ability_meter_reader.cpp
     src/radar_mask_policy.cpp
     src/runtime_diagnostics.cpp
     src/scripthookv_runtime_probe.cpp
@@ -87,6 +88,7 @@ if(BUILD_TESTING)
         src/scaleform_native_calls.cpp
         src/build_identity.cpp
         src/pattern_scan.cpp
+        src/special_ability_meter_reader.cpp
         src/radar_asset_paths.cpp
         src/radar_texture_asset.cpp
         src/radar_overlay_runtime.cpp
@@ -135,6 +137,17 @@ if(BUILD_TESTING)
     target_include_directories(GTa4StyleRadarMeterPixelSamplerTests PRIVATE include)
     target_compile_features(GTa4StyleRadarMeterPixelSamplerTests PRIVATE cxx_std_17)
     add_test(NAME GTa4StyleRadar.MeterPixelSampler COMMAND GTa4StyleRadarMeterPixelSamplerTests)
+
+
+    add_executable(GTa4StyleRadarSpecialAbilityMeterTests
+        tests/special_ability_meter_reader_tests.cpp
+        src/special_ability_meter_reader.cpp
+        src/pattern_scan.cpp
+        src/build_identity.cpp
+    )
+    target_include_directories(GTa4StyleRadarSpecialAbilityMeterTests PRIVATE include)
+    target_compile_features(GTa4StyleRadarSpecialAbilityMeterTests PRIVATE cxx_std_17)
+    add_test(NAME GTa4StyleRadar.SpecialAbilityMeter COMMAND GTa4StyleRadarSpecialAbilityMeterTests)
 
     add_executable(GTa4StyleRadarHealthMeterColorTests
         tests/radar_meter_color_tests.cpp

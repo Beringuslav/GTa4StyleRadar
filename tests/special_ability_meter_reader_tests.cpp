@@ -1,0 +1,48 @@
+#include "gt4sr/special_ability_meter_reader.hpp"
+
+#include <cmath>
+#include <iostream>
+#include <limits>
+
+int main()
+{
+    using gt4sr::runtime::SpecialAbilityMeterReader;
+
+    int failures = 0;
+    const auto check = [&failures](bool condition, const char* message)
+    {
+        if (!condition)
+        {
+            std::cerr << "FAIL: " << message << '\n';
+            ++failures;
+        }
+    };
+
+    double value = -1.0;
+    check(SpecialAbilityMeterReader::Normalize(0.0f, 100.0f, value) && value == 0.0,
+        "empty ability meter normalizes to zero");
+    check(SpecialAbilityMeterReader::Normalize(40.0f, 100.0f, value) &&
+        std::abs(value - 0.4) < 0.000001,
+        "partial ability meter normalizes against its runtime maximum");
+    check(SpecialAbilityMeterReader::Normalize(150.0f, 100.0f, value) && value == 1.0,
+        "meter values above maximum are clamped to full");
+    check(!SpecialAbilityMeterReader::Normalize(10.0f, 0.0f, value),
+        "zero maximum is rejected");
+    check(!SpecialAbilityMeterReader::Normalize(-1.0f, 100.0f, value),
+        "negative remaining value is rejected");
+    check(!SpecialAbilityMeterReader::Normalize(
+        std::numeric_limits<float>::quiet_NaN(), 100.0f, value),
+        "NaN remaining value is rejected");
+    check(!SpecialAbilityMeterReader::Normalize(
+        10.0f, std::numeric_limits<float>::infinity(), value),
+        "infinite maximum is rejected");
+
+    if (failures != 0)
+    {
+        std::cerr << failures << " special-ability meter test(s) failed.\n";
+        return 1;
+    }
+
+    std::cout << "All special-ability meter tests passed.\n";
+    return 0;
+}
