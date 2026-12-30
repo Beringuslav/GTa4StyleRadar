@@ -155,8 +155,8 @@ int main()
                         "diagnostics reports that the runtime overlay callback is unavailable");
                     Check(contents.find("radardisc_asset=missing_or_unreadable") != std::string::npos,
                         "diagnostics reports a missing radar disc asset");
-                    Check(contents.find("radardisc_texture=missing") != std::string::npos,
-                        "diagnostics reports that no alpha-mask texture was loaded");
+                    Check(contents.find("radardisc_texture=geometry_only_fallback") != std::string::npos,
+                        "missing optional alpha-mask asset selects geometry-only ring fallback");
                 }
 
                 CloseHandle(file);

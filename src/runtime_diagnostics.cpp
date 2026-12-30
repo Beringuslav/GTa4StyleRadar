@@ -206,7 +206,14 @@ namespace
         return output.str();
     }
 
-
+    gt4sr::assets::Rgba8Image CreateOpaqueRingMaskFallback()
+    {
+        gt4sr::assets::Rgba8Image image{};
+        image.width = 1;
+        image.height = 1;
+        image.pixels = { 255, 255, 255, 255 };
+        return image;
+    }
 }
 
 namespace gt4sr::runtime
@@ -326,14 +333,15 @@ namespace gt4sr::runtime
         }
         else
         {
-            SetRadarOverlayMaskImage(gt4sr::assets::Rgba8Image{});
+            // The ring geometry remains renderable without the optional PNG.
+            // A fully opaque 1x1 texture leaves masking to the ring geometry.
+            SetRadarOverlayMaskImage(CreateOpaqueRingMaskFallback());
         }
 
         log << "radardisc_asset="
             << (radardiscFound ? "found" : "missing_or_unreadable") << "\r\n";
         log << "radardisc_texture="
-            << (radardiscTextureLoaded ? "loaded" :
-                (radardiscFound ? "invalid_or_unsupported" : "missing"))
+            << (radardiscTextureLoaded ? "loaded" : "geometry_only_fallback")
             << "\r\n";
         if (!radardiscPath.empty())
         {

@@ -79,7 +79,7 @@ GTA V/
     └── radardisc.png
 ```
 
-The PNG is decoded as a square RGBA8 alpha mask and sampled by the ring pixel shader. Its alpha limits the visibility of the ASI-owned ring geometry in both wave-enabled and static-fill modes. It does not replace or modify the user-identified `radarmasksm` / `radarmasklg` mask references in `graphics.ytd`, and it does not clip the original game's map, blips or GPS. The correct standalone GTA V Legacy mechanism that applies the map masks to the live gameplay radar must still be verified. Do not use a black overlay to hide rectangular radar remnants. If the PNG is absent or invalid, the ASI records the reason and leaves the ring renderer inactive. The final PNG bytes still need visual validation in game.
+The PNG is optional. When present and valid, it is decoded as a square RGBA8 alpha mask and sampled by the ring pixel shader. Its alpha limits the visibility of the ASI-owned ring geometry in both wave-enabled and static-fill modes. When absent or invalid, the runtime uses an opaque 1x1 fallback so the generated ring geometry can still render without texture masking. The PNG does not replace or modify the user-identified `radarmasksm` / `radarmasklg` mask references in `graphics.ytd`, and it does not clip the original game's map, blips or GPS. The correct standalone GTA V Legacy mechanism that applies the map masks to the live gameplay radar must still be verified. Do not use a black overlay to hide rectangular radar remnants. The final PNG bytes, if supplied, still need visual validation in game.
 
 ## Build
 

@@ -1,6 +1,6 @@
 # Radar disc asset contract
 
-## Required distribution layout
+## Optional distribution layout
 
 ```text
 GTA V/
@@ -25,7 +25,7 @@ The ASI resolves the texture relative to its own module path, never relative to 
 
 ## Failure behavior
 
-If the folder or PNG is missing, inaccessible, not a regular file, not a square PNG, or does not contain both fully transparent and visible pixels, report a clear diagnostic and disable only the ring overlay. Do not crash the game and do not alter the original radar.
+If the optional folder or PNG is missing, inaccessible, not a regular file, not a square PNG, or does not contain both fully transparent and visible pixels, report a clear diagnostic and use an opaque 1x1 fallback mask. The ring geometry can still render without texture masking. Do not crash the game and do not alter the original radar.
 
 The runtime path resolver, WIC PNG decoder, RGBA8 alpha validation, D3D11 texture/SRV/sampler creation, and pixel-shader alpha sampling are implemented. WARP tests exercise transparent and opaque mask regions with both animated and static fill geometry. The final user-supplied radardisc.png bytes have not yet been provided for validation, and no in-game visual result is claimed.
 
@@ -35,4 +35,4 @@ The user's confirmed original masks are radarmasksm.png and radarmasklg.png in u
 
 ## Asset status
 
-The reference image is a design reference, not the distributable asset. The final radardisc.png bytes have not yet been supplied or validated against the runtime loader. Do not create a placeholder or reconstruct the artwork from a screenshot. The real PNG must be provided before its intended ring alignment, alpha shape, colour appearance and edge quality can be visually validated.
+The reference image is a design reference, not the distributable asset. The final radardisc.png bytes have not yet been supplied or validated against the runtime loader. Do not create a placeholder or reconstruct the artwork from a screenshot. If a custom alpha mask is desired, the real PNG must be provided before its intended ring alignment, alpha shape, colour appearance and edge quality can be visually validated; the geometry-only fallback does not require that file.
