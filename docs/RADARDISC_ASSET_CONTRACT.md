@@ -25,7 +25,7 @@ The ASI resolves the texture relative to its own module path, never relative to 
 
 ## Failure behavior
 
-If the optional folder or PNG is missing, inaccessible, not a regular file, not a PNG, outside the supported resource bounds, or lacks both transparent and visible alpha pixels, report a clear diagnostic and use the existing safe fallback behavior. Do not crash the game and do not alter the original radar.
+If the optional folder or PNG is missing, inaccessible, not a regular file, not a PNG, outside the supported resource bounds, or lacks both transparent and visible alpha pixels, use the opaque 1x1 mask only for geometry fallback and disable the texture-backed disc layer. Never render that white fallback as a visible disc. Do not crash the game and do not alter the original radar.
 
 The ASI-relative path resolver, WIC RGBA decoder, alpha validation, D3D11 texture/SRV/sampler creation and shader sampling are implemented. The renderer has distinct texture-RGB disc and alpha-masked ring paths. WARP/in-game appearance still requires verification with the user's actual PNG and target game; no visual success is claimed.
 

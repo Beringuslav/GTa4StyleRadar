@@ -329,13 +329,13 @@ namespace gt4sr::runtime
                 radardiscPath, radardiscImage);
         if (radardiscTextureLoaded)
         {
-            SetRadarOverlayMaskImage(std::move(radardiscImage));
+            SetRadarOverlayMaskImage(std::move(radardiscImage), true);
         }
         else
         {
             // The ring geometry remains renderable without the optional PNG.
             // A fully opaque 1x1 texture leaves masking to the ring geometry.
-            SetRadarOverlayMaskImage(CreateOpaqueRingMaskFallback());
+            SetRadarOverlayMaskImage(CreateOpaqueRingMaskFallback(), false);
         }
 
         log << "radardisc_asset="

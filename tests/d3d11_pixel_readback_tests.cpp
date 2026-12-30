@@ -471,6 +471,41 @@ namespace
             return false;
         }
 
+        // Geometry-only fallback must not draw the opaque white 1x1 mask
+        // as a visible disc. The ring remains available without disc artwork.
+        D3D11RingRenderStyle geometryOnlyStyle = style;
+        geometryOnlyStyle.discTint.a = 0;
+        context->ClearRenderTargetView(target.Get(), clearColor);
+        if (!Check(renderer.Render(target.Get(), plan, geometryOnlyStyle, settings),
+            "geometry-only fallback draws ring geometry without a disc layer"))
+        {
+            return false;
+        }
+        context->Flush();
+        D3D11PixelReadback geometryOnlyReadback;
+        if (!Check(geometryOnlyReadback.Queue(
+            device, context, texture.Get(), fullTarget, 102),
+            "geometry-only fallback target is queued for pixel verification"))
+        {
+            return false;
+        }
+        std::array<std::uint8_t, targetWidth * targetHeight * 4> geometryOnlyPixels{};
+        D3D11ReadbackResult geometryOnlyResult{};
+        if (!Check(WaitForReadback(geometryOnlyReadback, context,
+            geometryOnlyPixels.data(), targetWidth * 4,
+            geometryOnlyPixels.size(), geometryOnlyResult),
+            "geometry-only fallback target is read back from WARP"))
+        {
+            return false;
+        }
+        const std::uint8_t* geometryOnlyCenter =
+            geometryOnlyPixels.data() + 64 * geometryOnlyResult.rowPitchBytes + 64 * 4;
+        if (!Check(geometryOnlyCenter[3] == 0,
+            "geometry-only fallback leaves the minimap center untouched"))
+        {
+            return false;
+        }
+
         // The top-right quadrant of this mask is fully transparent. Its alpha
         // must clip the health fill, while the opaque bottom-right quadrant
         // must leave the armor fill visible. This is independent of wave mode.

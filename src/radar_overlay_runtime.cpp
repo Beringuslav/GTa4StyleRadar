@@ -14,7 +14,7 @@
 namespace gt4sr::runtime {
 namespace {
 using Microsoft::WRL::ComPtr;
-std::atomic<bool> registrationRequested{false},callbackInvoked{false},visible{false},waveEffectEnabled{true};
+std::atomic<bool> registrationRequested{false},callbackInvoked{false},visible{false},waveEffectEnabled{true},discArtworkAvailable{false};
 std::atomic<std::uint32_t> healthRatio{0},armorRatio{0},thirdSegmentRatio{0},healthColor{0},armorColor{0},abilityColor{0},outlineColor{0};
 std::atomic<std::uint64_t> statePublishedAtMs{0};
 radar::D3D11RingRenderer renderer;
@@ -65,7 +65,7 @@ void OnPresent(void* opaque) noexcept{
  radar::D3D11RingRenderStyle style{};
  style.meterColors={Unpack(healthColor.load()),Unpack(armorColor.load()),Unpack(abilityColor.load())};
  style.outlineColor=Unpack(outlineColor.load());
- style.discTint={255,255,255,180};
+ style.discTint={255,255,255,discArtworkAvailable.load(std::memory_order_acquire)?std::uint8_t(180):std::uint8_t(0)};
  radar::D3D11RingRenderSettings settings{};settings.centerX=cx;settings.centerY=cy;
  settings.pixelsPerUnit=radius;settings.elapsedSeconds=double(GetTickCount64())/1000.0;
  settings.enableWaveEffect=waveEffectEnabled.load(std::memory_order_acquire);
@@ -83,6 +83,7 @@ void UnregisterRadarOverlayCallback(const ScriptHookVApi& api) noexcept{
  if(registrationRequested.exchange(false,std::memory_order_acq_rel))api.UnregisterPresentCallback(&OnPresent);
  renderer.Reset();rendererDevice.Reset();initAttempted=false;
  {std::lock_guard<std::mutex> lock(maskImageMutex);maskImage={};}
+ discArtworkAvailable.store(false,std::memory_order_release);
  visible.store(false,std::memory_order_release);
  statePublishedAtMs.store(0,std::memory_order_release);
 }
@@ -95,8 +96,9 @@ void PublishRadarOverlayState(bool show,double h,double a,double third,const rad
  visible.store(show,std::memory_order_release);
 }
 void SetRadarWaveEffectEnabled(bool enabled) noexcept{waveEffectEnabled.store(enabled,std::memory_order_release);}
-void SetRadarOverlayMaskImage(assets::Rgba8Image&& image) noexcept{
+void SetRadarOverlayMaskImage(assets::Rgba8Image&& image,bool hasDiscArtwork) noexcept{
  std::lock_guard<std::mutex> lock(maskImageMutex);maskImage=std::move(image);
+ discArtworkAvailable.store(hasDiscArtwork,std::memory_order_release);
 }
 bool IsRadarOverlayCallbackRegistrationRequested() noexcept{return registrationRequested.load(std::memory_order_acquire);}
 bool WasRadarOverlayCallbackInvoked() noexcept{return callbackInvoked.load(std::memory_order_acquire);}
