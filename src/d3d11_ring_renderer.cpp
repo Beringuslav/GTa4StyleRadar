@@ -516,9 +516,9 @@ namespace gt4sr::radar
             return false;
         }
         maskUvScaleU_ = std::min(1.0,
-            static_cast<double>(alphaMaskWidth_) / alphaMaskHeight_);
-        maskUvScaleV_ = std::min(1.0,
             static_cast<double>(alphaMaskHeight_) / alphaMaskWidth_);
+        maskUvScaleV_ = std::min(1.0,
+            static_cast<double>(alphaMaskWidth_) / alphaMaskHeight_);
 
         vertices_.clear();
         const RingVertex discQuad[] = {

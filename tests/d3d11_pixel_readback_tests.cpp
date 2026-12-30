@@ -362,7 +362,7 @@ namespace
         gt4sr::assets::Rgba8Image opaqueMask{};
         opaqueMask.width = 1;
         opaqueMask.height = 1;
-        opaqueMask.pixels = { 255, 255, 255, 255 };
+        opaqueMask.pixels = { 0, 0, 0, 255 };
 
         D3D11RingRenderer renderer;
         if (!Check(renderer.Initialize(device, context, opaqueMask),
@@ -447,7 +447,9 @@ namespace
             }
         }
 
-        const bool centerTransparent = center[3] == 0;
+        const bool centerIsTranslucentBlack = center[0] < 10 &&
+            center[1] < 10 && center[2] < 10 &&
+            center[3] >= 170 && center[3] <= 190;
         const bool healthRed = healthPixels > 100;
         const bool armorGreen = armorPixels > 40;
         const bool emptyAbilityTransparent = abilityPixels == 0;
@@ -455,8 +457,8 @@ namespace
             outerContour[1] < 10 && outerContour[2] < 10 &&
             outerContour[3] > 240;
 
-        if (!Check(centerTransparent,
-            "ring renderer leaves the center transparent") ||
+        if (!Check(centerIsTranslucentBlack,
+            "ring renderer samples black texture RGB and applies translucent disc alpha") ||
             !Check(healthRed,
                 "full health segment is rasterized with its supplied colour") ||
             !Check(armorGreen,
