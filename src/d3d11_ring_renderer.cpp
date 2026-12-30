@@ -26,7 +26,7 @@ namespace gt4sr::radar
             struct VertexOutput
             {
                 float4 position : SV_POSITION;
-                float4 color : COLOR;
+                float4 color : TEXCOORD0;
             };
 
             VertexOutput VSMain(VertexInput input)
