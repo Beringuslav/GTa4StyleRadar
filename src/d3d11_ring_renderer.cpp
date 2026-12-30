@@ -70,13 +70,11 @@ namespace gt4sr::radar
                 const float opaqueWhiteField = whiteField * silhouette;
                 if (input.sampleTextureColor > 0.5f)
                 {
-                    // The authored white field has deliberately low source alpha.
-                    // Promote that field to full mask coverage, then apply the disc tint's
-                    // partial opacity. Transparent holes remain transparent because the
-                    // white-field mask is multiplied by the source silhouette above.
-                    const float artworkAlpha = max(texel.a, opaqueWhiteField);
+                    // Preserve the artwork's authored alpha exactly, scaled only
+                    // by the configured tint opacity. The white-field mask is normalized
+                    // separately below for meter fills; it must not make the disc opaque.
                     return float4(texel.rgb * input.color.rgb,
-                        artworkAlpha * input.color.a);
+                        texel.a * input.color.a);
                 }
                 // Meter fills are clipped to the white interior field.
                 const float maskAlpha = opaqueWhiteField;

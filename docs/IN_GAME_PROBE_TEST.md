@@ -38,7 +38,7 @@ Use GTA V Legacy Story Mode/offline only.
 8. With `EnableWaveEffect=1`, check that the optional wave animates the depletion edge without changing the direction of fill or crossing the sector boundaries. Repeat with `EnableWaveEffect=0`: the edge should become static, while the texture alpha mask and sector layout remain unchanged.
 9. Open the pause-menu map and verify that the overlay is absent there.
 
-The original rectangular Scaleform health, armour, ability and oxygen meters must be absent in the in-game check, while the minimap, blips, GPS and pause-menu map remain unaffected. This test is **not** a validation of a real continuous special-ability percentage, exact original Scaleform oxygen percentage, original meter suppression, expanded-radar layout, whole-radar positioning, circular map/blip/GPS clipping, or the original Scaleform health flash/damage animations. Do not describe a successful visual test as completion of those features.
+This is not yet the final acceptance test for the agreed HUD. The current runtime only submits the health/armour visibility setter; the original ability and air clips intentionally remain visible while their rendered fills are sampled. Do not claim that all four original rectangular meters are hidden, that the third sector has a verified live value, or that the expanded-radar layout and whole-radar integration are complete. A later acceptance build must hide all original health, armour, ability and oxygen artwork while preserving the original game's live meter updates, map, blips, GPS and pause-menu map.
 
 ## What to send back
 

@@ -654,9 +654,9 @@ namespace
             return false;
         }
 
-        // The real radardisc white field uses alpha 35/255. The shader promotes
-        // that white mask to full coverage, then applies the configured 180/255
-        // black tint so the field becomes translucent black rather than nearly invisible.
+        // The real radardisc white field uses alpha 35/255. The disc pass must
+        // preserve that authored alpha and multiply it by the 180/255 tint opacity.
+        // The meter-fill pass separately normalizes the white field to a solid mask.
         RingRenderPlan emptyDiscPlan{};
         if (!Check(BuildRingRenderPlan(
             band,
@@ -698,8 +698,8 @@ namespace
             preservedAlphaPixels.data() + 64 * preservedAlphaResult.rowPitchBytes + 75 * 4;
         if (!Check(preservedAlphaPixel[0] < 10 &&
             preservedAlphaPixel[1] < 10 && preservedAlphaPixel[2] < 10 &&
-            preservedAlphaPixel[3] >= 170 && preservedAlphaPixel[3] <= 190,
-            "white-field alpha is normalized before the partial black tint is applied"))
+            preservedAlphaPixel[3] >= 22 && preservedAlphaPixel[3] <= 28,
+            "white-field disc preserves source alpha multiplied by tint opacity"))
         {
             return false;
         }
