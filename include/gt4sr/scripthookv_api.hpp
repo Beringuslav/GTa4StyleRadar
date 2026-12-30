@@ -24,6 +24,8 @@ namespace gt4sr::runtime
         using NativeInitFn = void (*)(UINT64);
         using NativePush64Fn = void (*)(UINT64);
         using NativeCallFn = PUINT64 (*)();
+        using PresentCallback = void (*)(void*);
+        using PresentCallbackRegistrationFn = void (*)(PresentCallback);
 
         ScriptWaitFn scriptWait = nullptr;
         ScriptRegisterFn scriptRegister = nullptr;
@@ -31,10 +33,15 @@ namespace gt4sr::runtime
         NativeInitFn nativeInit = nullptr;
         NativePush64Fn nativePush64 = nullptr;
         NativeCallFn nativeCall = nullptr;
+        PresentCallbackRegistrationFn presentCallbackRegister = nullptr;
+        PresentCallbackRegistrationFn presentCallbackUnregister = nullptr;
 
         bool Resolve(HMODULE module) noexcept;
         bool IsComplete() const noexcept;
         std::uint32_t ResolvedExportMask() const noexcept;
+        bool HasPresentCallbackApi() const noexcept;
+        void RegisterPresentCallback(PresentCallback callback) const noexcept;
+        void UnregisterPresentCallback(PresentCallback callback) const noexcept;
 
         void Register(HMODULE owner, ScriptMain main) const noexcept;
         void Unregister(HMODULE owner) const noexcept;

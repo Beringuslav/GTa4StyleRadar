@@ -15,3 +15,6 @@ __declspec(dllexport) void scriptUnregister(HMODULE) {}
 __declspec(dllexport) void nativeInit(UINT64) {}
 __declspec(dllexport) void nativePush64(UINT64) {}
 __declspec(dllexport) PUINT64 nativeCall() { return &g_nativeResult; }
+
+__declspec(dllexport) void presentCallbackRegister(void (*)(void*)) {}
+__declspec(dllexport) void presentCallbackUnregister(void (*)(void*)) {}

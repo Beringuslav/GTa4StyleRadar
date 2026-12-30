@@ -42,6 +42,10 @@ namespace gt4sr::runtime
         nativeInit = ResolveFunction<NativeInitFn>(module, "?nativeInit@@YAX_K@Z");
         nativePush64 = ResolveFunction<NativePush64Fn>(module, "?nativePush64@@YAX_K@Z");
         nativeCall = ResolveFunction<NativeCallFn>(module, "?nativeCall@@YAPEA_KXZ");
+        presentCallbackRegister = ResolveFunction<PresentCallbackRegistrationFn>(
+            module, "?presentCallbackRegister@@YAXP6AXPEAX@Z@Z");
+        presentCallbackUnregister = ResolveFunction<PresentCallbackRegistrationFn>(
+            module, "?presentCallbackUnregister@@YAXP6AXPEAX@Z@Z");
 
         return IsComplete();
     }
@@ -64,6 +68,27 @@ namespace gt4sr::runtime
             (nativeInit != nullptr ? 8u : 0u) |
             (nativePush64 != nullptr ? 16u : 0u) |
             (nativeCall != nullptr ? 32u : 0u);
+    }
+
+    bool ScriptHookVApi::HasPresentCallbackApi() const noexcept
+    {
+        return presentCallbackRegister != nullptr && presentCallbackUnregister != nullptr;
+    }
+
+    void ScriptHookVApi::RegisterPresentCallback(PresentCallback callback) const noexcept
+    {
+        if (presentCallbackRegister != nullptr && callback != nullptr)
+        {
+            presentCallbackRegister(callback);
+        }
+    }
+
+    void ScriptHookVApi::UnregisterPresentCallback(PresentCallback callback) const noexcept
+    {
+        if (presentCallbackUnregister != nullptr && callback != nullptr)
+        {
+            presentCallbackUnregister(callback);
+        }
     }
 
     void ScriptHookVApi::Register(HMODULE owner, ScriptMain main) const noexcept

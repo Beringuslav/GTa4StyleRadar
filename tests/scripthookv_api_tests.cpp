@@ -82,6 +82,9 @@ int main()
             ScriptHookVApi resolved{};
             Check(resolved.Resolve(fixture), "all official decorated Script Hook V exports resolve");
             Check(resolved.ResolvedExportMask() == 0x3Fu, "decorated export lookup resolves all six required functions");
+            Check(resolved.HasPresentCallbackApi(), "optional Present callback registration exports resolve");
+            resolved.RegisterPresentCallback(+[](void*) {});
+            resolved.UnregisterPresentCallback(+[](void*) {});
             Check(resolved.Invoke(0x1234ULL, {}) == 0xC0FFEEULL, "resolved nativeCall pointer uses the expected x64 ABI");
             resolved.Wait(0);
             resolved.Register(fixture, &MockRegisteredScript);
@@ -103,7 +106,9 @@ int main()
     api.nativeCall = &MockNativeCall;
     Check(api.IsComplete(), "all required API functions make the table complete");
     Check(api.ResolvedExportMask() == 0x3Fu,
-        "all six Script Hook V exports are represented in the diagnostic mask");
+        "all six required Script Hook V exports are represented in the diagnostic mask");
+    Check(!api.HasPresentCallbackApi(),
+        "optional graphics callback API is independent of required script/native exports");
 
     constexpr std::uint64_t expectedHash = 0x11FE353CF9733E6FULL;
     constexpr std::uint64_t firstArgument = 0x12345678ULL;
