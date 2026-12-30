@@ -4,6 +4,7 @@
 #include <d3dcompiler.h>
 #include <cmath>
 #include <cstring>
+#include <cstdio>
 #include <limits>
 
 namespace gt4sr::radar
@@ -459,6 +460,19 @@ namespace gt4sr::radar
         {
             return false;
         }
+
+        std::size_t cpuRedVertices = 0;
+        std::size_t cpuGreenVertices = 0;
+        std::size_t cpuBlueVertices = 0;
+        for (const Vertex& vertex : vertices_)
+        {
+            if (vertex.r > 0.7f && vertex.g < 0.4f && vertex.b < 0.4f) ++cpuRedVertices;
+            if (vertex.g > 0.5f && vertex.r < 0.4f && vertex.b < 0.4f) ++cpuGreenVertices;
+            if (vertex.b > 0.5f && vertex.r < 0.4f && vertex.g < 0.4f) ++cpuBlueVertices;
+        }
+        std::fprintf(stderr, "Ring CPU vertices: red=%zu green=%zu blue=%zu first=(%.3f,%.3f,%.3f,%.3f)\\n",
+            cpuRedVertices, cpuGreenVertices, cpuBlueVertices,
+            vertices_.front().r, vertices_.front().g, vertices_.front().b, vertices_.front().a);
 
         D3D11_MAPPED_SUBRESOURCE mapped{};
         if (FAILED(context_->Map(
