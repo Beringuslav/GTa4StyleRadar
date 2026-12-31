@@ -1,8 +1,8 @@
 # User-supplied modified `MINIMAP.as` — preserved findings
 
-**Source provenance:** Complete ActionScript 2 class text pasted by the user in the project conversation on 2026-12-31. Class: `com.rockstargames.gtav.minimap.MINIMAP`. Treat the pasted source as a user-supplied research reference, not as a verified binary extraction from a recorded `minimap.gfx` hash. This note records the actual method bodies and distinctions that must not be lost in later work.
+**Source provenance:** Complete ActionScript 2 class text pasted by the user in the project conversation on 2026-12-30 at 23:39:52 UTC (the latest modified `MINIMAP.as` supplied in that session). Class: `com.rockstargames.gtav.minimap.MINIMAP`. Treat the pasted source as a user-supplied research reference, not as a verified binary extraction from a recorded `minimap.gfx` hash. This note records the actual method bodies and distinctions that must not be lost in later work.
 
-This is an analysis record, not a replacement implementation of Rockstar's Scaleform movie. The user had also supplied the original `MINIMAP.as` around 20:40 UTC and an earlier modified version around 23:10 UTC on 2026-12-29; those are distinct from the latest modified source documented here. A line-by-line comparison against the earlier original has not yet been recorded in this document. Do not conflate the versions or ask the user to resend source already supplied. Do not infer native call sites, engine-side argument types, timeline transforms, or behavior outside the supplied class.
+This is an analysis record, not a replacement implementation of Rockstar's Scaleform movie. Do not infer native call sites, engine-side argument types, timeline transforms, or behavior outside the supplied class.
 
 ## Initialization and map masking
 
@@ -102,7 +102,7 @@ This is a research hypothesis, not a proven root cause. Confirm which display ob
 
 ## Remaining evidence needed
 
-- A line-by-line comparison against the original unmodified `MINIMAP.as`, which the user already supplied earlier on 2026-12-29 (around 20:40 UTC). The comparison has not yet been documented; the source must not be treated as missing or requested again.
+- The original (unmodified) `MINIMAP.as` source for a line-by-line comparison against this modified version.
 - Target-matched `minimap.gfx` and relevant timeline/symbol export to verify `mapMask` shape, bounds, parentage, and alpha/compositing.
 - Exact display-list ancestry for `CONTENT`, map imagery, blip layers, labels, satnav, and status clips.
 - Target-build evidence for native-side Scaleform method calls and argument contracts, if the implementation needs to invoke those methods directly.
