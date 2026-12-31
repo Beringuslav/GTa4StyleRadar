@@ -1,4 +1,5 @@
 #include "gt4sr/radar_overlay_runtime.hpp"
+#include "gt4sr/radar_layout.hpp"
 #include "gt4sr/d3d11_ring_renderer.hpp"
 #include "gt4sr/ring_geometry.hpp"
 #include "gt4sr/radar_overlay_visibility.hpp"
@@ -83,19 +84,18 @@ void OnPresent(void* opaque) noexcept{
  if(n!=1||!std::isfinite(vp.Width)||!std::isfinite(vp.Height)||vp.Width<=0||vp.Height<=0)return;
  // User-provided gameplay minimap_mask: align L/B, pos .020/.032, size .111/.159.
  constexpr double x=.020,y=.032,w=.111,h=.159;
- const double cx=(x+w*.5)*vp.Width,cy=(1.0-y-h*.5)*vp.Height;
  const double innerRadius=innerRadiusRatio.load(std::memory_order_acquire);
  const double outerRadius=outerRadiusRatio.load(std::memory_order_acquire);
+ radar::RadarArtworkLayout artworkLayout{};
+ // Keep GTA V's native minimap anchor, but size the circular GTA IV-style
+ // artwork from the HD HUD_RADAR height ratio. This is height-normalized so
+ // ultrawide viewports do not inflate the circle from their wider mask bounds.
+ if(!radar::BuildGta4HdRadarArtworkLayout(
+     vp.Width,vp.Height,x,y,w,h,outerRadius,artworkLayout))return;
+ const double cx=artworkLayout.centerX,cy=artworkLayout.centerY;
+ const double radius=artworkLayout.radius;
  if(!std::isfinite(innerRadius)||!std::isfinite(outerRadius)||
-    outerRadius<=0.0||outerRadius>1.0)return;
- // The supplied minimap_mask bounds are not square after projection into
- // viewport pixels. Use the larger projected diameter for the circular
- // radar's scale, then compensate for the artwork's measured outer alpha
- // contour so that contour reaches the radar edge. This scales the backing,
- // front artwork, meter band and separators together.
- const double maskRadius=std::max(w*vp.Width,h*vp.Height)*.5;
- const double radius=maskRadius/outerRadius;
- if(!std::isfinite(maskRadius)||maskRadius<12.0||!std::isfinite(radius)||radius<12.0)return;
+    outerRadius<=0.0||outerRadius>1.0||radius<12.0)return;
  radar::RingBandGeometry band{};
  const bool geometryValid=radar::BuildRingBandGeometryFromRatios(innerRadius,outerRadius,band);
  ringGeometryValid.store(geometryValid,std::memory_order_release);

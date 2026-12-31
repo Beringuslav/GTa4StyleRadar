@@ -1,4 +1,5 @@
 #include "gt4sr/ring_geometry.hpp"
+#include "gt4sr/radar_layout.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -413,6 +414,44 @@ int main()
     Check(!BuildRingWaveFillTriangleVertices(
         band, ArcRange{ 0.0, 121.0 }, 0.5, 1.0, 0.0, 48, waveVertices),
         "wave fill rejects a segment wider than 120 degrees");
+
+    // GTA IV Complete Edition HD HUD_RADAR height ratio (0.211) is the
+    // circular artwork scale reference. Width changes must not distort or
+    // enlarge the circle on ultrawide displays.
+    {
+        constexpr double outerAlpha = 0.9609375;
+        struct ViewportCase { double width; double height; };
+        const ViewportCase viewports[] = {
+            {1200.0, 720.0}, {1280.0, 720.0}, {1920.0, 1080.0},
+            {2560.0, 1440.0}, {3840.0, 2160.0},
+            {3440.0, 1440.0}, {5120.0, 1440.0}
+        };
+        for (const auto& viewport : viewports)
+        {
+            RadarArtworkLayout layout{};
+            const bool built = BuildGta4HdRadarArtworkLayout(
+                viewport.width, viewport.height,
+                0.020, 0.032, 0.111, 0.159,
+                outerAlpha, layout);
+            Check(built, "GTA IV HD radar layout builds for supported aspect ratios");
+            if (built)
+            {
+                Check(NearlyEqual(layout.radius * 2.0 * outerAlpha,
+                    viewport.height * kGta4HdRadarHeightRatio),
+                    "radar artwork diameter follows GTA IV HD normalized height");
+                Check(NearlyEqual(layout.centerX / viewport.width, 0.0755) &&
+                      NearlyEqual(layout.centerY / viewport.height, 0.8885),
+                    "radar artwork remains centered on GTA V native minimap bounds");
+            }
+        }
+        RadarArtworkLayout standard{}, ultrawide{};
+        Check(BuildGta4HdRadarArtworkLayout(1920.0, 1080.0,
+            0.020, 0.032, 0.111, 0.159, outerAlpha, standard) &&
+              BuildGta4HdRadarArtworkLayout(3440.0, 1080.0,
+            0.020, 0.032, 0.111, 0.159, outerAlpha, ultrawide) &&
+              NearlyEqual(standard.radius, ultrawide.radius),
+            "ultrawide width does not enlarge the circular radar artwork");
+    }
 
     if (failures != 0)
     {

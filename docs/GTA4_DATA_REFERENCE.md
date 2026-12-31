@@ -146,6 +146,20 @@ This confirms that GTA IV's data set includes a specific font-string sizing para
 
 For GTA V, blip rendering remains owned by the game. This value is reference material only and is not a replacement for GTA V blip scale or Scaleform settings.
 
+## 5.1 Applying the GTA IV HD radar scale to GTA V
+
+For the PC-oriented reference, use the [HD] HUD_RADAR entry from the supplied GTA IV Complete Edition archive. Its normalized height is **0.211**. GTa4StyleRadar uses that value as the target outer diameter relative to the active render viewport height:
+
+- Artwork diameter in pixels = viewport height × 0.211.
+- The measured outer alpha contour of radardisc.png is compensated so that the visible outer contour reaches that target diameter.
+- Both artwork layers, the meter band and separators share the same circular scale.
+
+This preserves a true circle on 16:9, 21:9, 32:9 and other aspect ratios; viewport width must not independently enlarge the circle.
+
+The center remains anchored to the GTA V gameplay minimap mask bounds. GTA IV's 0.064,0.745 position is not copied into GTA V because the two games' HUD coordinate origins, safe-area rules and radar transforms have not been proven equivalent. GTA V continues to own map projection, blips, icons and GPS.
+
+The HD radar-blip and map-blip dimensions are recorded separately above as reference data; they are not used to resize GTA V's native blips. Their rendering remains under GTA V control.
+
 ## 5. What this research changes in GTa4StyleRadar
 
 The GTA IV data supports the following design and investigation principles:
