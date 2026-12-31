@@ -29,6 +29,10 @@ If the folder or PNG is missing, inaccessible, not a regular file, not a PNG, ou
 
 The ASI-relative path resolver, WIC RGBA decoder, alpha validation, D3D11 texture/SRV/sampler creation and shader sampling are implemented. The renderer draws the artwork texture as a quad and applies the source alpha and white-field selection to the three directional fills; divider strokes are also texture-clipped. WARP/in-game appearance still requires verification with the user's actual PNG and target game; no visual success is claimed.
 
+## Current runtime gate
+
+The asset contract describes the dormant ASI-owned renderer. The current source keeps `kGameplayOverlayEnabled=false`; even when the PNG is found, decoded and measured successfully, the Present callback does not draw the ring. A valid asset is necessary for the future renderer but is not evidence that the ring is currently visible or that the original radar is clipped. Do not prepare an in-game acceptance test or re-enable the gameplay overlay solely because asset loading and WARP tests pass.
+
 ## Original mask separation
 
 The user's confirmed original masks are `radarmasksm` and `radarmasklg` in `update/update.rpf/x64/textures/graphics.ytd`. They remain untouched. Do not edit `graphics.ytd` or substitute `radardisc.png` for either mask.
