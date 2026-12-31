@@ -73,6 +73,8 @@ namespace gt4sr::runtime
 
         // A successful BEGIN means only that the native accepted the request.
         // It does not prove that the handle is the active game-owned HUD movie.
+        // Uses HAS_SCALEFORM_MOVIE_LOADED(handle), not the HUD-component variant.
+        bool IsMovieLoaded(int scaleformHandle) const noexcept;
         bool Call(
             int scaleformHandle,
             const char* methodName,

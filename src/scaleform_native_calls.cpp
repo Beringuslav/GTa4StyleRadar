@@ -6,6 +6,7 @@ namespace gt4sr::runtime
 {
     namespace
     {
+        constexpr std::uint64_t kHasScaleformMovieLoaded = 0x85F01B8D5B90570EULL;
         constexpr std::uint64_t kBeginScaleformMovieMethod = 0xF6E48914C7A8694EULL;
         constexpr std::uint64_t kScaleformMovieMethodAddParamBool = 0xC58424BA936EB458ULL;
         constexpr std::uint64_t kScaleformMovieMethodAddParamFloat = 0xD69736AAE04DB51AULL;
@@ -63,6 +64,16 @@ namespace gt4sr::runtime
         static_assert(sizeof(bits) == sizeof(value));
         std::memcpy(&bits, &value, sizeof(bits));
         return { ScaleformParameterType::Float, bits };
+    }
+
+    bool ScaleformNativeCalls::IsMovieLoaded(int scaleformHandle) const noexcept
+    {
+        if (scaleformHandle <= 0)
+        {
+            return false;
+        }
+        return api_.Invoke(kHasScaleformMovieLoaded,
+            { static_cast<std::uint64_t>(scaleformHandle) }) != 0;
     }
 
     bool ScaleformNativeCalls::Begin(

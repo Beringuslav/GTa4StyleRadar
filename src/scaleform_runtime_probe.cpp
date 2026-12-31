@@ -27,7 +27,6 @@ constexpr std::uint64_t kHudColor=0x7C9C91AB74A0360FULL;
 constexpr std::uint64_t kIsPedSwimmingUnderWater=0xC024869A53992F34ULL;
 constexpr std::uint64_t kGetPlayerUnderwaterTimeRemaining=0xA1FCF8E6AF40B731ULL;
 constexpr std::uint64_t kRequestScaleformMovie=0x11FE353CF9733E6FULL;
-constexpr std::uint64_t kHasScaleformMovieLoaded=0xDF6E5987D2B4D140ULL;
 constexpr unsigned kMaximumEnableWaitFrames=600;
 ScriptHookVApi g_api;
 HMODULE g_owner=nullptr,g_scriptHookModule=nullptr;
@@ -46,8 +45,8 @@ bool IsGameplayRadarContext() noexcept {
   g_api.Invoke(kRadarHidden,{})==0&&g_api.Invoke(kMinimapRendering,{})!=0;
 }
 bool IsMinimapScaleformLoaded(ULONGLONG now) noexcept {
- const bool loaded=g_minimapScaleformHandle>0&&
-  g_api.Invoke(kHasScaleformMovieLoaded,{std::uint64_t(g_minimapScaleformHandle)})!=0;
+ const ScaleformNativeCalls scaleformCalls(g_api);
+ const bool loaded=scaleformCalls.IsMovieLoaded(g_minimapScaleformHandle);
  if(loaded)return true;
  const bool shouldRequest=ShouldRequestScaleformMovie(
   g_minimapScaleformHandle,false,now,g_lastMinimapScaleformRequest,1000);
@@ -59,8 +58,7 @@ bool IsMinimapScaleformLoaded(ULONGLONG now) noexcept {
  g_minimapScaleformHandle=std::int32_t(g_api.Invoke(kRequestScaleformMovie,{
   std::uint64_t(reinterpret_cast<std::uintptr_t>(movieName))}));
  g_lastMinimapScaleformRequest=now;
- return g_minimapScaleformHandle>0&&
-  g_api.Invoke(kHasScaleformMovieLoaded,{std::uint64_t(g_minimapScaleformHandle)})!=0;
+ return ScaleformNativeCalls(g_api).IsMovieLoaded(g_minimapScaleformHandle);
 }
 bool ReadHudColor(int index,radar::Rgba8& color) noexcept {
  int r=0,g=0,b=0,a=0;
