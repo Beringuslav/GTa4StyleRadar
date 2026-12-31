@@ -276,7 +276,7 @@ class MinimapScaleformInspectorTests(unittest.TestCase):
             mask_calls,
             [{
                 "method": "INITIALISE",
-                "line": 3,
+                "line": 4,
                 "receiver": "CONTENT",
                 "operation": "setMask",
                 "arguments": ["TIMELINE.mapMask"],
