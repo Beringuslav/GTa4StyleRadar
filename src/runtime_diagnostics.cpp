@@ -341,17 +341,12 @@ namespace gt4sr::runtime
             GetRadarOverlayAssetStatus();
         log << "radardisc_alpha_mask="
             << (radardiscMaskStatus.alphaMaskUsable ? "usable" : "unusable") << "\r\n";
-        log << "radardisc_white_meter_field="
-            << (radardiscMaskStatus.whiteMeterFieldPresent ? "present" : "missing") << "\r\n";
-        log << "radardisc_mask="
-            << (radardiscMaskStatus.usable ? "usable" : "unusable") << "\r\n";
-        log << "radardisc_meter_field_radius_source="
-            << (radardiscMaskStatus.radiusMeasured ? "runtime_measured" :
-                (radardiscMaskStatus.usedCanonicalFallback ? "canonical_asset_fallback" : "unavailable"))
-            << "\r\n";
-        log << "radardisc_meter_field_radius_ratio="
-            << std::fixed << std::setprecision(4)
-            << radardiscMaskStatus.meterFieldRadiusRatio << "\r\n";
+        log << "radardisc_alpha_ring_geometry="
+            << (radardiscMaskStatus.alphaRingGeometryMeasured ? "measured" : "unavailable") << "\r\n";
+        log << "radardisc_alpha_ring_inner_radius_ratio="
+            << std::fixed << std::setprecision(4) << radardiscMaskStatus.innerRadiusRatio << "\r\n";
+        log << "radardisc_alpha_ring_outer_radius_ratio="
+            << std::fixed << std::setprecision(4) << radardiscMaskStatus.outerRadiusRatio << "\r\n";
 
         log << "radardisc_asset="
             << (radardiscFound ? "found" : "missing_or_unreadable") << "\r\n";

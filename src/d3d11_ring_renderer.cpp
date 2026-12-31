@@ -61,22 +61,9 @@ namespace gt4sr::radar
             {
                 float4 texel = alphaMaskTexture.Sample(
                     alphaMaskSampler, input.uv);
-                const float whiteLevel = dot(texel.rgb,
-                    float3(0.2126f, 0.7152f, 0.0722f));
-                const float whiteField = smoothstep(0.72f, 0.96f, whiteLevel);
-                if (input.sampleTextureMode > 1.5f)
-                {
-                    const float4 backing = backingArtworkTexture.Sample(alphaMaskSampler, input.uv);
-                    return float4(backing.rgb * input.color.rgb, backing.a * input.color.a);
-                }
-                if (input.sampleTextureMode > 0.5f)
-                    return float4(texel.rgb * input.color.rgb, texel.a * input.color.a);
-                // Match the source-sprite compositing path: white RGB selects the
-                // meter field, while the texture's authored alpha remains effective.
-                // Do not normalize low-alpha white pixels into opaque solid fills;
-                // doing so produces the harsh marker-pen appearance seen in-game.
-                const float maskAlpha = whiteField * texel.a;
-                return float4(input.color.rgb, input.color.a * maskAlpha);
+                // Fill and trough vertices are already clipped to the annular
+                // sector geometry. Artwork RGB and alpha are not meter masks.
+                return input.color;
             }
         )";
 

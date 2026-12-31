@@ -6,10 +6,9 @@ namespace gt4sr::runtime {
  struct RadarOverlayAssetStatus {
   bool usable=false;
   bool alphaMaskUsable=false;
-  bool whiteMeterFieldPresent=false;
-  bool radiusMeasured=false;
-  bool usedCanonicalFallback=false;
-  double meterFieldRadiusRatio=0.0;
+  bool alphaRingGeometryMeasured=false;
+  double innerRadiusRatio=0.0;
+  double outerRadiusRatio=0.0;
  };
  RadarOverlayAssetStatus GetRadarOverlayAssetStatus() noexcept;
  bool RegisterRadarOverlayCallback(const ScriptHookVApi& api) noexcept;

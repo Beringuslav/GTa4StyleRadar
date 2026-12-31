@@ -16,7 +16,7 @@ namespace gt4sr::runtime {
 namespace {
 using Microsoft::WRL::ComPtr;
 std::atomic<bool> registrationRequested{false},callbackInvoked{false},visible{false},waveEffectEnabled{true},discArtworkAvailable{false};
-std::atomic<bool> alphaMaskUsable{false},whiteMeterFieldPresent{false},meterFieldRadiusMeasured{false},meterFieldRadiusUsedFallback{false};
+std::atomic<bool> alphaMaskUsable{false},alphaRingGeometryMeasured{false};
 std::atomic<std::uint32_t> healthRatio{0},armorRatio{0},thirdSegmentRatio{0},healthColor{0},armorColor{0},abilityColor{0},separatorColor{0},airWarningColor{0};
 std::atomic<bool> underwaterMeterActive{false};
 std::atomic<std::uint64_t> statePublishedAtMs{0};
@@ -26,7 +26,7 @@ assets::Rgba8Image maskImage;
 assets::Rgba8Image backingArtworkImage;
 ComPtr<ID3D11Device> rendererDevice;
 bool initAttempted=false;
-std::atomic<double> meterFieldRadiusRatio{0.0};
+std::atomic<double> innerRadiusRatio{0.0},outerRadiusRatio{0.0};
 std::uint32_t Pack(const radar::Rgba8& c) noexcept{return std::uint32_t(c.r)|(std::uint32_t(c.g)<<8)|(std::uint32_t(c.b)<<16)|(std::uint32_t(c.a)<<24);}
 radar::Rgba8 Unpack(std::uint32_t c) noexcept{return {std::uint8_t(c),std::uint8_t(c>>8),std::uint8_t(c>>16),std::uint8_t(c>>24)};}
 
@@ -52,7 +52,7 @@ void OnPresent(void* opaque) noexcept{
  if(!renderer.IsInitialized()){
   if(initAttempted)return;
   std::lock_guard<std::mutex> lock(maskImageMutex);
-  if(!maskImage.HasUsableDiscMask())return;
+  if(!maskImage.HasUsableAlphaMask())return;
   initAttempted=true;
   const assets::Rgba8Image* backing=backingArtworkImage.IsValid()?&backingArtworkImage:nullptr;
   if(!renderer.Initialize(device.Get(),context.Get(),maskImage,backing))return;
@@ -67,15 +67,12 @@ void OnPresent(void* opaque) noexcept{
  constexpr double x=.020,y=.032,w=.111,h=.159;
  const double cx=(x+w*.5)*vp.Width,cy=(1.0-y-h*.5)*vp.Height;
  const double mapRadius=std::min(w*vp.Width,h*vp.Height)*.5;
- const double fieldRadiusRatio=meterFieldRadiusRatio.load(std::memory_order_acquire);
- if(!std::isfinite(fieldRadiusRatio)||fieldRadiusRatio<=0.05||fieldRadiusRatio>=1.0)return;
- // The artwork's authored meter field is smaller than its full texture.
- // Scale the full texture so that the field radius, not the artwork quad,
- // matches the gameplay minimap radius. Do not add a horizontal stretch or
- // positional offset: those caused the previous right-side overlap.
- const double radius=mapRadius/fieldRadiusRatio;
+ const double innerRadius=innerRadiusRatio.load(std::memory_order_acquire);
+ const double outerRadius=outerRadiusRatio.load(std::memory_order_acquire);
+ if(!std::isfinite(innerRadius)||!std::isfinite(outerRadius)||innerRadius<=0.0||outerRadius<=innerRadius||outerRadius>=1.0)return;
+ const double radius=mapRadius;
  if(!std::isfinite(mapRadius)||!std::isfinite(radius)||radius<12.0)return;
- radar::RingBandGeometry band{};if(!radar::BuildRingBandGeometry(fieldRadiusRatio,fieldRadiusRatio,band))return;
+ radar::RingBandGeometry band{};if(!radar::BuildRingBandGeometry(innerRadius,outerRadius,band))return;
  const double hv=double(healthRatio.load(std::memory_order_relaxed))/10000.0;
  const double av=double(armorRatio.load(std::memory_order_relaxed))/10000.0;
  const bool airContext=underwaterMeterActive.load(std::memory_order_acquire);
@@ -101,8 +98,7 @@ void OnPresent(void* opaque) noexcept{
   Unpack(armorColor.load()),
   renderedThirdColor
  };
- // The authored white field is the shared trough/fill stencil. Its original
- // alpha makes this dark-green unfilled track translucent over the live map.
+ // Trough and fill are constrained by the annular alpha-derived geometry.
  style.emptyMeterColors={
   radar::Rgba8{13,47,25,255},
   radar::Rgba8{13,47,25,255},
@@ -132,10 +128,9 @@ void UnregisterRadarOverlayCallback(const ScriptHookVApi& api) noexcept{
  {std::lock_guard<std::mutex> lock(maskImageMutex);maskImage={};backingArtworkImage={};}
  discArtworkAvailable.store(false,std::memory_order_release);
  alphaMaskUsable.store(false,std::memory_order_release);
- whiteMeterFieldPresent.store(false,std::memory_order_release);
- meterFieldRadiusMeasured.store(false,std::memory_order_release);
- meterFieldRadiusUsedFallback.store(false,std::memory_order_release);
- meterFieldRadiusRatio.store(0.0,std::memory_order_release);
+ alphaRingGeometryMeasured.store(false,std::memory_order_release);
+ innerRadiusRatio.store(0.0,std::memory_order_release);
+ outerRadiusRatio.store(0.0,std::memory_order_release);
  visible.store(false,std::memory_order_release);
  statePublishedAtMs.store(0,std::memory_order_release);
 }
@@ -156,19 +151,15 @@ void SetRadarOverlayBackingImage(assets::Rgba8Image&& image) noexcept{
 }
 void SetRadarOverlayMaskImage(assets::Rgba8Image&& image,bool hasDiscArtwork) noexcept{
  const bool hasAlphaMask=hasDiscArtwork&&image.HasUsableAlphaMask();
- const bool hasWhiteMeterField=hasDiscArtwork&&image.HasUsableWhiteMeterField();
- double resolvedRatio=0.0;
- bool usedFallback=false;
- const bool usableArtwork=hasDiscArtwork&&
-  image.TryResolveWhiteMeterFieldRadiusRatio(resolvedRatio,usedFallback);
- const bool radiusMeasured=usableArtwork&&!usedFallback;
+ double inner=0.0,outer=0.0;
+ const bool geometryMeasured=hasAlphaMask&&image.TryMeasureAlphaRingBandRatios(inner,outer);
+ const bool usableArtwork=hasAlphaMask&&geometryMeasured;
  std::lock_guard<std::mutex> lock(maskImageMutex);maskImage=std::move(image);
- meterFieldRadiusRatio.store(usableArtwork?resolvedRatio:0.0,std::memory_order_release);
+ innerRadiusRatio.store(usableArtwork?inner:0.0,std::memory_order_release);
+ outerRadiusRatio.store(usableArtwork?outer:0.0,std::memory_order_release);
  discArtworkAvailable.store(usableArtwork,std::memory_order_release);
  alphaMaskUsable.store(hasAlphaMask,std::memory_order_release);
- whiteMeterFieldPresent.store(hasWhiteMeterField,std::memory_order_release);
- meterFieldRadiusMeasured.store(radiusMeasured,std::memory_order_release);
- meterFieldRadiusUsedFallback.store(usableArtwork&&usedFallback,std::memory_order_release);
+ alphaRingGeometryMeasured.store(geometryMeasured,std::memory_order_release);
 }
 bool IsRadarOverlayCallbackRegistrationRequested() noexcept{return registrationRequested.load(std::memory_order_acquire);}
 bool WasRadarOverlayCallbackInvoked() noexcept{return callbackInvoked.load(std::memory_order_acquire);}
@@ -176,10 +167,9 @@ RadarOverlayAssetStatus GetRadarOverlayAssetStatus() noexcept{
  return {
   discArtworkAvailable.load(std::memory_order_acquire),
   alphaMaskUsable.load(std::memory_order_acquire),
-  whiteMeterFieldPresent.load(std::memory_order_acquire),
-  meterFieldRadiusMeasured.load(std::memory_order_acquire),
-  meterFieldRadiusUsedFallback.load(std::memory_order_acquire),
-  meterFieldRadiusRatio.load(std::memory_order_acquire)
+  alphaRingGeometryMeasured.load(std::memory_order_acquire),
+  innerRadiusRatio.load(std::memory_order_acquire),
+  outerRadiusRatio.load(std::memory_order_acquire)
  };
 }
 }
