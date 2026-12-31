@@ -100,34 +100,29 @@ A successful compile, unit test, WARP render, matching RGB value, or successful 
 
 ## Latest rejected in-game result (2026-12-31)
 
-The user's test of artifact #459 is a **runtime failure**, despite the green automated workflow. The small minimap, blips, and GPS remain visible, but the `radardisc` artwork is absent and the original horizontal health, armor, and ability/oxygen bars remain visible. This result rejects the artifact as a working gameplay HUD.
+The user's test of artifact #459 remains the latest in-game evidence. The minimap, blips and GPS were visible, but the `radardisc` artwork was absent and the original horizontal health, armour and ability/oxygen bars remained visible. That result rejects artifact #459 as a working gameplay HUD; it does not describe the later code commits listed below.
 
-The supplied `GTa4StyleRadar.log` establishes two independent blockers:
+### What the supplied log established
 
-1. Artwork rejection:
-   - `radardisc_alpha_mask=usable`
-   - `radardisc_white_meter_field=missing`
-   - `radardisc_mask=unusable`
-   - `radardisc_meter_field_radius_source=unavailable`
-   - `radardisc_asset=found` and `radardisc_texture=loaded`
+- `radardisc_asset=found` and `radardisc_texture=loaded`: both the file and PNG decode path worked.
+- `radardisc_alpha_mask=usable`, but `radardisc_white_meter_field=missing`: the image is a black ring on transparency, not a white meter stencil.
+- The previous implementation incorrectly required a white-RGB field and derived meter clipping/radius from it. That rejected the valid artwork before the renderer could draw it.
+- `named_minimap_scaleform_lookup=not_found handle=0`: the previous named-loaded lookup did not provide a handle, so no visibility method could be dispatched through that path.
+- `original_meter_visibility=suppressed` was false reporting: a compile-time flag or unsubmitted method was not proof that the original bars had been hidden.
 
-   The alpha channel is accepted, but `Rgba8Image::HasUsableDiscMask()` additionally requires a visible white-RGB meter field, and `TryResolveWhiteMeterFieldRadiusRatio()` rejects the image when that field is absent. `SetRadarOverlayMaskImage()` then publishes `discArtworkAvailable=false`; `OnPresent()` refuses to render. This white-luminance prerequisite is not an accepted source of mask geometry. Preserve the actual RGBA artwork and alpha values; do not infer a meter field or radius from white-pixel thresholds. Separate front/back artwork compositing from the radial fill/trough geometry and establish the fill geometry independently of the artwork's RGB values.
+### Implementation changes since that rejection
 
-2. Original meter suppression does not execute:
-   - Every reported `named_minimap_scaleform_lookup` is `not_found`, with handle `0`.
-   - The runtime only submits visibility methods inside the `minimapMovieLoaded` branch, so the calls are skipped when lookup fails.
-   - The log line `original_meter_visibility=suppressed` is therefore an unsupported claim and must be removed or replaced with diagnostics that distinguish requested, dispatched, and visually confirmed states.
-   - A compile-time enabled flag is not evidence that the visibility calls reached the active game-owned HUD movie. Do not simply re-enable the previous HIDE/SHOW probe: the user already tested that probe without a visible effect. Establish a verified way to target the active gameplay HUD instance while preserving map content, blips, GPS, unrelated HUD, and the pause map.
+1. **Artwork and meter geometry:** the renderer now accepts the authored alpha silhouette and measures the annular band from alpha geometry. Meter fills and troughs are generated from sector/ring geometry independently of artwork RGB and alpha sampling. White-pixel thresholds and white-field radius logic are no longer requirements. Action #471 passed the full workflow.
+2. **Minimap Scaleform handle:** the runtime now requests the ordinary `"minimap"` movie with `REQUEST_SCALEFORM_MOVIE`, validates the returned handle with `HAS_SCALEFORM_MOVIE_LOADED`, and caches it across pause/menu transitions. If a previously loaded handle becomes unloaded, it is discarded and requested again. Actions #472 and #473 passed the full workflow.
+3. **Dispatch diagnostics:** the runtime distinguishes request attempted/accepted, handle loaded, health/armour method dispatch, third-meter method dispatch, and any asynchronous ActionScript result. A zero asynchronous result handle no longer gets confused with a rejected method dispatch. Action #474 passed the full workflow.
 
-Additional observations:
-- ScriptHookV loaded, ScriptMain entered, and the Present callback was invoked.
-- The `radardisc.png` and `radarringback.png` files were found and loaded.
-- The alpha-mask test passed; the white-field test failed.
-- The special-ability reader reports `dual_slot`, `ready`, and valid samples. This does not compensate for the absent artwork.
-- `meter_snapshot visible` alternates between 0 and 1 in the supplied sample; investigate the gameplay-context/state publication gate rather than treating the intermittent 1 as a stable render.
-- Health and armor samples in this short log remain at 1.0000; no damage/depletion test is demonstrated.
+### Current acceptance boundary
 
-**Next work must start with documentation and diagnosis, then code.** Do not ask for another in-game test until both blockers have a technically supported implementation, the diagnostics accurately report what actually happened, and the full GitHub Actions workflow passes. Do not treat a green build or successful native dispatch as visual acceptance.
+Actions #471–#474 completed successfully, including Release build, C++ tests, Scaleform inspector tests, PNG package validation and artifact upload. This verifies the current code and package pipeline, not the visible in-game result.
+
+The current runtime attempts original-meter suppression independently of radial-meter readiness. It must not be gated on the radial overlay's visibility, palette, texture readiness or meter snapshot. However, the runtime continues to report `active_game_movie_identity=unverified`, `active_movie_visual_effect=unverified`, and `original_meter_visibility=not_verified` until the target build provides in-game evidence. Do not claim that the bars are visually hidden or that the radial artwork is visually correct based only on CI or method dispatch.
+
+The original horizontal bars must be suppressed before radial-meter gameplay validation because they obstruct the circular minimap. Keep this suppression path independent from the radial renderer; do not treat leaving the horizontal bars visible as an acceptable fallback. Do not request another in-game test until the current implementation, diagnostics and full workflow are ready and the user explicitly moves to that test stage.
 
 ## Repository-first verification rule (2026-12-31)
 

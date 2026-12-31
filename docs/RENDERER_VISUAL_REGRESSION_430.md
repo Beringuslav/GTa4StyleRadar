@@ -1,5 +1,7 @@
 # Renderer visual regression observed in build #430
 
+> **Historical incident record only.** The white-RGB meter-field design described below was superseded by the alpha-silhouette annular geometry implementation. Do not use the old white-field steps as current implementation guidance.
+
 ## Evidence and current checkpoint
 
 - The latest `main` commit at the time of this record is `12792ae44560b16a38d9372daba58f056bb34d17`.

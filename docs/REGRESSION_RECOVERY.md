@@ -1,47 +1,31 @@
-# Regression recovery: restore the earlier meter path
+# Regression recovery: artwork and original-meter suppression
 
-## Build-version evidence correction
+## Historical timeline
 
-The runtime log fields are distinct:
+The following table records the earlier regression sequence. Its white-field and disabled-suppression descriptions are historical and are not current implementation instructions.
 
-- `main_file_version` reports the GTA V executable version.
-- `scripthookv_file_version` reports the Script Hook V version.
+| State | Action / commit | Historical effect |
+|---|---|---|
+| Earlier active path | #350, `ce64f17b91acb6639b1a93f5cd422a53b7f1ffb4` | Ring publication and earlier alpha/white-field acceptance path existed; Scaleform visibility overrides were active but active movie identity was not proven. |
+| Fail-closed regression | #352, `f7820ad4d77a780123913f779b89e02610b1b2ec` | Added `kGameplayOverlayEnabled=false`, disabling both radial publication and original-meter suppression. |
+| Additional asset gate | #359, `9c6ee384cadb931756de63fd4f0084a9ce73c928` | Added mandatory center-connected white-field radius measurement; this rejected the canonical black-ring/transparent asset. |
+| Partial recovery | #424, `382ecdae467d709b1be0db28479493e78da4ec3d` | Re-enabled ring publication but retained the white-field asset gate. |
+| Rejected in-game artifact | #459 | The minimap, blips and GPS were visible, but the `radardisc` artwork was absent and the original horizontal status bars remained visible. |
 
-The supplied #426 log reports GTA V executable `1.0.3725.0` and Script Hook V `3889.0.1158.13`. The latter is not a GTA V version and must never be treated as one. Neither field is a compatibility allowlist.
+The #459 log reported a usable alpha mask but no white meter field. It also reported `named_minimap_scaleform_lookup=not_found handle=0`; therefore the old named-lookup branch did not dispatch the visibility methods. Its `original_meter_visibility=suppressed` line was unsupported.
 
-## Historical source comparison
+## Current implementation
 
-The regression is visible in the repository history; it should not have required another user explanation.
+1. **Artwork:** commits through #471 removed the white-RGB requirement. The alpha silhouette supplies the annular band geometry; fills and troughs are clipped by geometry, not artwork RGB/alpha. The original RGBA artwork is preserved for its own compositing pass.
+2. **Scaleform handle:** #472 requests `"minimap"` using `REQUEST_SCALEFORM_MOVIE` and validates the handle using `HAS_SCALEFORM_MOVIE_LOADED`. #473 preserves the handle across pause/menu transitions and reacquires it if a previously loaded handle becomes invalid.
+3. **Dispatch semantics:** #474 treats a successful BEGIN/parameter/END sequence as an accepted method dispatch even if no asynchronous result handle is returned. A missing result handle is not misreported as a failed dispatch.
+4. **Independent requirements:** original horizontal meter suppression is attempted during gameplay regardless of radial renderer readiness. It must not be coupled to `visible`, palette readiness, alpha geometry or meter samples.
+5. **Honest verification:** diagnostics separate request attempted/accepted, handle loaded, method dispatch, asynchronous method result, active movie identity and visible effect. Until in-game confirmation, report `active_game_movie_identity=unverified`, `active_movie_visual_effect=unverified` and `original_meter_visibility=not_verified`.
 
-| State | Action / commit | Ring publication and rendering | Original meter suppression | Disc radius rule |
-|---|---|---|---|---|
-| Earlier active path | #350, `ce64f17b91acb6639b1a93f5cd422a53b7f1ffb4` | `ShouldPublishGameplayOverlay(...)` could publish the ring; Present renderer required the decoded asset and the older alpha/white-field mask predicate | Scaleform visibility overrides were active. This was unsafe to restore blindly because movie identity and visual behavior were not proven | Known asset ratio `0.736`; no runtime radius-measurement gate |
-| Fail-closed regression | #352, `f7820ad4d77a780123913f779b89e02610b1b2ec` | Added `kGameplayOverlayEnabled=false`, forcing published visibility false | The same gate also disabled the original-meter visibility calls | Still the earlier fixed-ratio path |
-| Additional asset gate | #359, `9c6ee384cadb931756de63fd4f0084a9ce73c928` | Ring remained disabled by the #352 gate | Still disabled by the #352 gate | Replaced the known ratio with a mandatory center-connected white-field radius measurement; measurement failure marked the entire artwork unusable |
-| Partial recovery | #424, `382ecdae467d709b1be0db28479493e78da4ec3d` | Re-enabled ring publication and Present rendering | Kept original-meter suppression disabled, which is the correct safety separation | Kept the new mandatory measurement gate, so the ring could still be rejected before drawing |
-| In-game result | #426, `45816f387d587d1e6c9b2728eb05e7f7eb763fec` | `meter_snapshot visible=1` and ring candidate were published, but no visible ring is proven: the asset gate rejected the renderer input | Disabled; original horizontal meters were preserved | `radardisc_texture=loaded`, but `radardisc_mask=unusable` and measured ratio `0.0000`; Present returns before rendering |
+## Automated verification
 
-Action #350's source and successful CI artifact establish that the earlier implementation path existed and compiled. They do not, on their own, prove that every part of that build was visually correct in-game. The user's report that earlier builds showed partial meter presentation is the in-game evidence that motivates restoring that path rather than keeping the regression.
+Actions #471, #472, #473 and #474 all completed successfully. Each full workflow passed Release build, C++ unit tests, Scaleform inspector tests, radar-artwork package validation and artifact upload. This verifies the source/build/package path, not visual correctness in GTA V Legacy.
 
-## Exact findings from the #426 in-game log
+## Remaining acceptance boundary
 
-- The special-ability reader is no longer failing at PE section access. It reports `ability_reader_mode=dual_slot`, `ability_reader_status=ready`, and `ability_reader_valid=1`; the sampled value changes from `0.0118` to `0.0328`.
-- Health and armour samples reach `1.0000` in the later snapshot. The Script Hook V script callback and Present callback are both confirmed entered/invoked.
-- `meter_snapshot visible=1` means the script published a visible gameplay-overlay state. It does **not** prove that the D3D11 ring was drawn.
-- The ring is rejected by the asset gate. `radardisc_texture=loaded` means the WIC decode and alpha-mask loading path succeeded; it does not mean the separate disc/white-field validation and radius measurement succeeded.
-- The current log combines the older alpha/white-field predicate and the newer radius measurement into one `radardisc_mask=unusable` result. It cannot tell which sub-condition failed.
-- The named minimap lookup is `not_found`, and active game movie identity remains unverified. Original meter suppression must remain disabled.
-
-## Recovery decisions
-
-1. Preserve the current live health/armour sampler, dual-slot special-ability reader and underwater handoff. The #426 log confirms the land ability reader is working; do not rewrite it.
-2. Keep the ring gate separate from original-meter suppression. The ring may render for visual validation while original horizontal bars remain visible. Do not reactivate the old Scaleform suppression calls merely to imitate #350.
-3. Restore the earlier proven asset-acceptance path: a decoded image must retain its authored alpha silhouette and visible white meter field. The later center-connected radius estimator must not be allowed to discard an otherwise valid asset solely because its measurement algorithm cannot obtain a radius.
-4. Use the previously established `0.736` ratio as an explicitly labelled fallback for the same canonical `radardisc.png` artwork when runtime measurement fails. Prefer a valid runtime measurement when available, and log which source was used. This is an artwork-space ratio, not a GTA V executable-version rule.
-5. Log alpha-mask validity, visible white-field presence, runtime-measurement success and radius source separately. If the required white field itself is absent, do not claim that meter fill rendering is available.
-6. Keep Scaleform visibility writes disabled until the active game-owned minimap movie identity and the precise effect of each method are proven. A missing or ambiguous lookup is not permission to guess a handle.
-7. Do not claim that map/blip/GPS circular clipping is solved by the D3D11 meter overlay. The original map renderer and all its content remain a separate integration task.
-
-## Current acceptance boundary
-
-A green GitHub Action proves compilation and automated tests only. A successful sampler or `visible=1` log proves published state only. The next in-game validation must establish that the ring and all three directional segments actually render and update, while the original radar remains intact. Original horizontal meters stay visible until the radial replacement is visually correct; they are not acceptable as the final HUD.
+The latest user-provided in-game evidence is still the rejection of artifact #459. The later code changes have not yet been visually confirmed in the target game. Do not claim that the ring is visible or the original bars are hidden based only on CI, a loaded Scaleform handle or accepted method dispatch. The original horizontal bars must be suppressed before radial gameplay validation, independently of whether the radial renderer is ready. Preserve the original minimap, blips, GPS, unrelated HUD and pause-menu map.

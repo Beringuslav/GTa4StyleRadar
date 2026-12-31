@@ -24,42 +24,38 @@ The #426 in-game log confirms the reader reached `dual_slot` / `ready` with `abi
 
 ## Ring state and original meters
 
-The current runtime separates two gates in `src/scaleform_runtime_probe.cpp`:
+The runtime keeps two independent gameplay paths:
 
-- `kGameplayRingEnabled=true`: permits the three-segment ring state to be published and the D3D11 Present renderer to attempt drawing.
-- `kOriginalMeterSuppressionEnabled=false`: leaves all original horizontal health, armour, ability and air meters visible.
+- `kGameplayRingEnabled=true` permits publication of the three-sector radial state. The Present renderer still requires a fresh gameplay snapshot, usable artwork geometry, and a valid D3D11 device/swap chain.
+- `kOriginalMeterSuppressionEnabled=true` independently attempts to hide the original horizontal health, armour, ability and air visuals during gameplay. It is not conditional on radial renderer readiness or radial visibility.
 
-Do not couple these gates again. Do not enable original-meter suppression until the replacement has been visually validated and the exact active game-owned Scaleform movie identity is proven. Earlier Scaleform visibility calls are not automatically safe to restore.
+The Scaleform path requests `"minimap"` through `REQUEST_SCALEFORM_MOVIE`, checks the returned handle with `HAS_SCALEFORM_MOVIE_LOADED`, caches it across pause/menu transitions, and reacquires it if a previously loaded handle becomes invalid. It submits `SET_HEALTH_ARMOUR_BAR_VISIBLE(false)`; the third slot preserves the original handoff by calling `HIDE_AIR_BAR()` before `SET_ABILITY_BAR_VISIBLE(false)`.
+
+Diagnostics must keep these states separate:
+- request attempted / request accepted;
+- handle loaded;
+- health/armour method dispatch accepted;
+- third-meter method dispatch accepted;
+- asynchronous ActionScript result handle and result, if available;
+- active gameplay movie identity and visible effect.
+
+A method dispatch being accepted does not prove that the handle is the active game-owned HUD movie or that the original artwork visibly disappeared. Until confirmed in-game, report `active_game_movie_identity=unverified`, `active_movie_visual_effect=unverified`, and `original_meter_visibility=not_verified`. Never report `suppressed` from a compile-time flag or a request that was not dispatched.
 
 `meter_snapshot visible=1` reports only the script-published overlay state. It does not prove that the Present callback passed all render gates or that pixels were drawn.
 
 ## Radar artwork and mask diagnostics
 
-The worker resolves the ASI-relative `radardisc/radardisc.png` path and decodes the PNG through Windows Imaging Component into straight-alpha RGBA8 pixels. The alpha silhouette and visible white RGB meter field are distinct requirements: source alpha preserves the artwork silhouette, while the white RGB field selects the meter-fill area in the shader.
+The worker resolves the ASI-relative `radardisc/radardisc.png` path and decodes the PNG through Windows Imaging Component into straight-alpha RGBA8 pixels. The front artwork is a black ring on a transparent background; it does not contain a white meter field.
 
-The diagnostics must distinguish:
+The alpha silhouette is measured along radial rays to establish the annular inner and outer radii. Meter fills and troughs are generated from the annular band and fixed 120-degree sector geometry. Artwork RGB and per-pixel alpha are not sampled as a meter stencil. The front and backing textures are sampled only for their own artwork compositing passes. The optional wave changes only the fill edge within the same sector bounds.
+
+The diagnostics distinguish:
 - filesystem resolution (`radardisc_asset`);
-- WIC PNG decoding and retained alpha (`radardisc_texture`);
-- alpha-mask validity;
-- visible nontransparent white-field presence;
-- center-connected runtime radius measurement;
-- final radius value and whether it came from runtime measurement or the explicitly documented canonical-artwork fallback.
+- WIC PNG decoding (`radardisc_texture`);
+- alpha-mask validity (`radardisc_alpha_mask`);
+- alpha-ring geometry measurement and inner/outer radius ratios.
 
-A radius-measurement failure alone must not reject an asset that passes the older, already-used alpha/white-field predicate. For the canonical artwork, the previously established normalized radius `0.736` is the fallback when runtime measurement cannot resolve it. It is an asset-space fallback and must never be confused with a GTA V build version or compatibility gate. If the white RGB meter field itself is absent, the meter-fill mask is not valid and the renderer must report that explicitly.
-
-The #426 log currently shows `radardisc_asset=found`, `radardisc_texture=loaded`, but `radardisc_mask=unusable` and ratio `0.0000`. That combined status blocks the Present renderer even though ring visibility was published. It is therefore a renderer-asset gate, not evidence that the game-state sampler stopped working.
-
-## Present callback and rendering boundary
-
-The Present callback records that it was invoked. It requires a fresh published state, a visible gameplay state, a usable authored disc/meter mask, a valid radius and a working D3D11 device/swap chain before drawing.
-
-The D3D11 overlay renders only the disc artwork, three meter fills and their separators. It does not hook the game's original radar renderer and does not clip original map tiles, blips, labels, off-screen indicators or GPS route. Circular gameplay clipping remains a separate integration task; do not treat the meter overlay as a replacement map renderer.
-
-## Scaleform boundary
-
-The runtime performs a non-destructive named minimap Scaleform lookup for diagnostics. A `not_found` result or an unverified active movie identity means that no visibility methods may be sent to a guessed handle. Pause-map and unrelated HUD elements must remain untouched.
-
-The user-supplied modified `MINIMAP.as` establishes that `CONTENT.setMask(TIMELINE.mapMask)` is called during initialization. It does not prove that every separately attached HUD clip, blip, label, satnav element or other display path is a descendant of `CONTENT` or is clipped by that mask. Each required content path needs independent verification.
+A missing white-RGB region is expected for the canonical asset and must not reject it. Do not add white-pixel thresholds, white-field fallbacks, or RGB-derived radius estimates. If alpha geometry cannot be measured or the asset is invalid, fail closed rather than drawing unmasked fill or divider geometry.
 
 ## Multi-build diagnostics
 
@@ -67,4 +63,4 @@ The PE machine, timestamp, image size, GTA V executable version and Script Hook 
 
 ## Current status
 
-The #426 in-game log establishes that Script Hook V callbacks run, health/armour state is sampled, and the land special-ability reader reaches `ready`. It also establishes that the ring renderer is currently blocked because the combined `radardisc_mask` validation fails. The ring gate is enabled, but original horizontal meter suppression is intentionally disabled. The original radar and map remain game-owned; true circular clipping of map/blips/GPS is not yet implemented.
+The #459 in-game result remains the latest visual evidence: the ring was absent and the original horizontal bars remained visible. The alpha-ring artwork path and the requested-Scaleform suppression path have since been implemented and Actions #471–#474 passed in full. Their in-game visual effect is still unverified. The original radar/map remain game-owned; true circular clipping of map/blips/GPS is not yet implemented.

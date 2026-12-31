@@ -1,5 +1,7 @@
 # Minimap Scaleform class research
 
+> **Status note:** this document contains historical research snapshots. The current runtime implementation and its verification boundary are recorded in the final section; that section supersedes earlier statements that the request/visibility path was disabled.
+
 Research status: based on two public extracted GTA V Scaleform ActionScript samples. The older Local9 sample's exact originating build is not established. A second decompile is identified by its publisher as a separate reference build. Neither replaces inspection of the actual gameplay movie and its file hash.
 
 ## Public sample examined
@@ -316,3 +318,25 @@ References:
 - LS:MP native signature, output value, and introduced-build metadata: https://lsmp.gg/docs/natives/graphics/has-scaleform-movie-named-loaded
 - LS:MP GRAPHICS native catalogue: https://lsmp.gg/docs/natives/graphics
 - Independent public native hash listing for build 3407: https://gist.github.com/fingaweg/1d41ef267fe8a72eafe1de29e971e0ac
+
+
+## Current runtime implementation — 2026-12-31
+
+The runtime no longer relies on `_HAS_SCALEFORM_MOVIE_NAMED_LOADED` to discover the gameplay minimap. That named lookup returned no handle in the user's latest log. The current path is:
+
+1. Request `"minimap"` through `REQUEST_SCALEFORM_MOVIE` (`0x11FE353CF9733E6F`).
+2. Validate the returned handle with `HAS_SCALEFORM_MOVIE_LOADED` (`0x85F01B8D5B90570E`).
+3. Cache the handle across pause/menu transitions. If a handle that was previously loaded becomes invalid, discard it and request a fresh handle.
+4. Submit the selective methods from the user-reviewed `MINIMAP.as` interface: `SET_HEALTH_ARMOUR_BAR_VISIBLE(false)`; for the third slot, `HIDE_AIR_BAR()` followed by `SET_ABILITY_BAR_VISIBLE(false)`.
+5. Track request attempt/acceptance, loaded state, method dispatch acceptance and asynchronous result availability separately.
+
+The public ScriptHookVDotNet wrapper documents that only one instance of a given Scaleform movie can be active at a time and uses `REQUEST_SCALEFORM_MOVIE` followed by `HAS_SCALEFORM_MOVIE_LOADED`. This supports the ordinary request lifecycle, but it does not by itself prove that the standalone ASI's handle is the exact movie instance rendered by the gameplay HUD. The current runtime therefore continues to report `active_game_movie_identity=unverified` and `active_movie_visual_effect=unverified` until the target Legacy build provides in-game confirmation.
+
+The original-meter suppression path is independent of radial renderer readiness. It must not be gated on the radial ring's visible state, alpha geometry, palette or meter samples. Diagnostics must never report `original_meter_visibility=suppressed` merely because a request was made or a method dispatch was accepted; until visible effect is confirmed, use `original_meter_visibility=not_verified`.
+
+Actions #472–#474 passed their complete Windows x64 workflows, including unit tests, Scaleform inspector tests, artwork package validation and upload. CI verifies the code and package, not the visible result in GTA V Legacy.
+
+References:
+- ScriptHookVDotNet Scaleform request and one-active-instance contract: https://github.com/scripthookvdotnet/scripthookvdotnet/blob/main/source/scripting_v3/GTA/Scaleform.cs
+- `REQUEST_SCALEFORM_MOVIE` native signature/hash: https://lsmp.gg/docs/natives/graphics/request-scaleform-movie
+- `HAS_SCALEFORM_MOVIE_LOADED` native signature/hash: https://lsmp.gg/docs/natives/graphics/has-scaleform-movie-loaded

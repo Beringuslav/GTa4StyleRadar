@@ -47,7 +47,7 @@ The investigation must verify how the game selects and applies the small and lar
 
 If a required artwork file is missing, unreadable, invalid or outside supported resource bounds, the artwork overlay must fail closed rather than draw an unmasked substitute or crash the game.
 
-The current implementation has a known contract mismatch: the renderer still derives meter fill alpha and field radius from a white RGB region in `radardisc.png`. That logic is incompatible with the current front artwork and must be removed or replaced before the radial meter rendering can be considered correct. Do not conceal this mismatch by changing the supplied PNG.
+The previous white-RGB contract mismatch has been removed from the runtime. The renderer now measures the annular band from the authored alpha silhouette and builds meter/trough geometry independently of artwork RGB and alpha sampling. Automated pixel/geometry tests cover this separation. The annular geometry's final in-game scale and visual alignment still require target-build confirmation; do not reintroduce a white-field requirement or alter the supplied PNG.
 
 The CMake post-build step copies both artwork layers beside the ASI. The downloadable CI artifact must include the ASI, default INI, and both PNG files under `radardisc/`; a green workflow that uploads only the ASI and INI is an incomplete package and must fail its packaging validation. The runtime diagnostics tests must account for the packaged files rather than assuming that the test executable's directory contains no artwork. In-game visual correctness remains unverified.
 
