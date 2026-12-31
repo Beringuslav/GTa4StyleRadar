@@ -85,6 +85,18 @@ The same class contains methods for:
 
 The modified radar must not replace the original map controller or unnecessarily disable these unrelated behaviors. Keep the gameplay radar's existing map, blips, labels, GPS/satnav, sonar/depth and contextual UI behavior intact unless a specific, verified change requires otherwise. The pause-menu map remains outside this project's modification scope.
 
+## Display-list attachment facts visible in the supplied source
+
+The ActionScript shows these explicit attachment targets:
+
+- `INITIALISE()` attaches `CONTENT` to `TIMELINE`, then calls `CONTENT.setMask(TIMELINE.mapMask)`. It separately attaches `BOUNDING_BOX` to `TIMELINE`.
+- `SETUP_HEALTH_ARMOUR()` attaches the selected `HEALTH_ARMOUR_ABILITY_SMALL` or `HEALTH_ARMOUR_ABILITY_BIG` clip to the registered `healthContainer`; the health, armour, ability and air clips are descendants of that status clip.
+- The class attaches `satnav`, `depth_bar`, `sonar` (in the original source only), `stallwarning` and `yoke_icon` to `healthContainer` in their respective setup methods. The recorded depths include satnav at depth 2, depth gauge at depth 3 and sonar at depth 4.
+- `SET_BLIP_LABEL` attaches `blipLabel` to the blip clip passed in as `mc`. `SET_BLIP_DEATH` attaches `blip_mp_death` to that passed-in `mc`. Radius-blip colour and wanted-level drawing also operate on caller-supplied display objects.
+- `REGISTER_TERRITORY(mc)` attaches `gang_areas` to its supplied `mc`.
+
+These calls establish attachment targets, not the complete runtime parent chain. In particular, the supplied class does not show that the blip `mc` objects are children of `CONTENT`, nor that the separately attached `healthContainer` clips are children of the masked `CONTENT`. The source also does not by itself establish the engine-side parent/transform of the GPS route display. Therefore, do not claim that `CONTENT.setMask(mapMask)` clips every blip, label, GPS path, satnav, depth or status element. The actual timeline ancestry and engine-side display-list wiring still need target-matched evidence.
+
 ## Relevance to the reported white halo
 
 The source gives a concrete masking lead: the timeline's `mapMask` is applied to `CONTENT` during initialization. It also distinguishes that masked content from clips attached to `healthContainer` and from the separately attached satnav/status elements. The white/whitish halo observed around the circular radar when using the unmodified movie may therefore require investigation of the Scaleform timeline/mask/display hierarchy, not simply another overlay drawn over the edge.
