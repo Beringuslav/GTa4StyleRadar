@@ -624,8 +624,8 @@ namespace
             return false;
         }
 
-        // Meter fills retain the source sprite's authored alpha instead of
-        // promoting a translucent artwork into an opaque marker-like fill.
+        // Meter fill opacity is controlled by meter state and geometry,
+        // never by the alpha channel of either artwork layer.
         gt4sr::assets::Rgba8Image translucentMask{};
         translucentMask.width = 1;
         translucentMask.height = 1;
@@ -721,15 +721,18 @@ namespace
         const std::uint8_t* lowAlphaHealth = threeSectorPixelAt(80, 64);
         const std::uint8_t* lowAlphaArmor = threeSectorPixelAt(64, 80);
         const std::uint8_t* lowAlphaAbility = threeSectorPixelAt(48, 64);
-        if (!Check(lowAlphaHealth[0] >= 28 && lowAlphaHealth[1] <= 8 &&
-            lowAlphaHealth[2] <= 7,
-            "health-right fill remains visible through 35/255 source alpha") ||
-            !Check(lowAlphaArmor[1] >= 23 && lowAlphaArmor[0] <= 8 &&
-            lowAlphaArmor[2] <= 9,
-            "armor-bottom fill remains visible through 35/255 source alpha") ||
-            !Check(lowAlphaAbility[2] >= 28 && lowAlphaAbility[0] <= 8 &&
-            lowAlphaAbility[1] <= 12,
-            "ability-left fill remains visible through 35/255 source alpha"))
+        if (!Check(lowAlphaHealth[0] >= 215 && lowAlphaHealth[0] <= 225 &&
+            lowAlphaHealth[1] >= 35 && lowAlphaHealth[1] <= 45 &&
+            lowAlphaHealth[2] >= 25 && lowAlphaHealth[2] <= 35,
+            "health-right fill opacity is independent of artwork alpha") ||
+            !Check(lowAlphaArmor[1] >= 175 && lowAlphaArmor[1] <= 185 &&
+            lowAlphaArmor[0] >= 15 && lowAlphaArmor[0] <= 25 &&
+            lowAlphaArmor[2] >= 55 && lowAlphaArmor[2] <= 65,
+            "armor-bottom fill opacity is independent of artwork alpha") ||
+            !Check(lowAlphaAbility[2] >= 215 && lowAlphaAbility[2] <= 225 &&
+            lowAlphaAbility[0] >= 25 && lowAlphaAbility[0] <= 35 &&
+            lowAlphaAbility[1] >= 75 && lowAlphaAbility[1] <= 85,
+            "ability-left fill opacity is independent of artwork alpha"))
         {
             return false;
         }
