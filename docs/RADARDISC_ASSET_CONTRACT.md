@@ -20,7 +20,7 @@ The ASI resolves both PNGs relative to its own module path. The files are separa
 - Both layers share the same center, scale, orientation, UV mapping and active radar viewport transform.
 - Preserve each source PNG's RGBA values and use normal source-alpha compositing. Do not recolor either layer, synthesize a replacement backing, or invent an opacity multiplier.
 - The two artwork layers define the visual ring composition. Their role does not, by itself, establish a stencil for the three status-meter fills.
-- The exact meter-fill/trough clipping source remains to be established. Do not infer it from white RGB pixels or assume that either artwork layer's alpha is the meter stencil without verifying the actual asset content and intended composition.
+- Meter fill and trough clipping must be produced by the three-sector ring geometry, not by sampling either artwork texture. The mesh itself must constrain every fill vertex to the verified annular band and its fixed 120-degree sector; the optional wave may alter only the fill edge within those same bounds. The artwork textures are sampled only for their own front/back compositing passes. Do not infer meter clipping from white RGB pixels or repurpose either layer's alpha as a sector stencil. The annular inner/outer radii still require calibration against the supplied front artwork before this geometry can be considered visually correct.
 - The transparent center must reveal the original live minimap. Do not bake preview backgrounds into the distributed artwork.
 
 ## Status meter layout and rendering requirements
