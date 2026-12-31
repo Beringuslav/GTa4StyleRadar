@@ -132,6 +132,21 @@ The similarly named `SPECIAL_ABILITY_CHARGE_NORMALIZED` (`0xA0696A65F009EE18`) i
 
 Implementation rule: do not infer a percentage from the boolean "meter full" state, and never call a charge/deplete/fill native to obtain a reading. Prefer preserving the original minimap Scaleform's game-fed ability value path; if that is insufficient, investigate the exact Legacy build's internal state before implementing a read.
 
+### ScriptHookVDotNet special-ability memory reference (31 December 2026)
+
+With the user's approval, the public [ScriptHookVDotNet repository](https://github.com/scripthookvdotnet/scripthookvdotnet) is an explicitly acknowledged research reference for the read-only special-ability meter resolver in this project. The inspected source revision is [2627b0ed87a18f35dbe216e890eafcd178e74642](https://github.com/scripthookvdotnet/scripthookvdotnet/tree/2627b0ed87a18f35dbe216e890eafcd178e74642).
+
+Relevant source files:
+
+- [NativeMemory.cs](https://github.com/scripthookvdotnet/scripthookvdotnet/blob/2627b0ed87a18f35dbe216e890eafcd178e74642/source/core/Game/NativeMemory.cs) resolves the player-ped accessor and the primary special-ability structure. Its inspected implementation uses the signature `8B C2 B2 01 8B C8 E8 ?? ?? ?? ?? 48 85 C0 74 53 8A 88 ?? ?? ?? ?? F6 C1 01 75 05 F6 C1 02 75 43 48` for the player-ped accessor. For the special-ability structure it has two layout paths: a relative-call signature `0F 84 49 01 00 00 33 D2 E8` for the two-slot layout, and `0F 84 46 01 00 00 48 8B 9B` followed by a 32-bit pointer offset for the older single-slot layout.
+- [Player.cs](https://github.com/scripthookvdotnet/scripthookvdotnet/blob/2627b0ed87a18f35dbe216e890eafcd178e74642/source/scripting_v3/GTA/Player.cs) reads the remaining meter as a float at structure offset `0x34` and the maximum meter as a float at `0x3C`.
+
+The current GTa4StyleRadar reader already contains these public signature families, relative-call resolution, the legacy pointer-offset extraction, and the two float offsets. This comparison therefore does **not** justify changing the offsets blindly. The unresolved failure is why the project's scanner/resolver does not successfully recognize and validate the expected path in the observed runtime. That must be diagnosed independently (including executable section bounds, match counts, resolved target addresses, calling convention, pointer validity, and live structure values).
+
+**Important difference in compatibility policy:** ScriptHookVDotNet selects the two-slot or single-slot path using its own game-version check. GTa4StyleRadar must not copy that version-number gate. It must select only from uniquely matched, validated runtime capabilities; zero, ambiguous, conflicting, or structurally invalid matches remain unsupported and must fail safely.
+
+ScriptHookVDotNet is a public source-code research reference only. It is not a project dependency, does not supply a guaranteed ABI for every GTA V Legacy build, and does not prove that the inspected signatures or offsets are valid in the user's installed executable. No ScriptHookVDotNet binaries or runtime components are required or to be bundled.
+
 References:
 - https://alloc8or.re/gta5/nativedb/?n=0xEEF059FAD016D209
 - https://lsmp.gg/docs/natives/entity/get-entity-max-health
