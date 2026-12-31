@@ -42,25 +42,47 @@ bool IsGameplayRadarContext() noexcept {
   g_api.Invoke(kRadarHidden,{})==0&&g_api.Invoke(kMinimapRendering,{})!=0;
 }
 bool RequestOrCheckMinimapScaleformLoaded(bool& requestAttempted,
- bool& requestAccepted,bool& previouslyLoaded) noexcept {
+ bool& requestAccepted,bool& previouslyLoaded,bool& handleFromNamedLookup,
+ bool& namedLookupFound,int& namedLookupHandle,
+ bool& namedLookupMatchesCachedHandle) noexcept {
  ScaleformNativeCalls calls(g_api);
+ namedLookupFound=false;
+ namedLookupHandle=0;
+ namedLookupMatchesCachedHandle=false;
+
+ // Prefer an already-loaded named minimap movie. If the game has loaded its
+ // HUD movie, use that handle instead of requesting another instance.
+ int discoveredHandle=0;
+ if(calls.TryGetLoadedMovieHandleByName("minimap",discoveredHandle)) {
+  namedLookupFound=true;
+  namedLookupHandle=discoveredHandle;
+  namedLookupMatchesCachedHandle=
+   g_minimapScaleformHandle>0&&g_minimapScaleformHandle==discoveredHandle;
+  g_minimapScaleformHandle=discoveredHandle;
+  previouslyLoaded=true;
+  handleFromNamedLookup=true;
+  return true;
+ }
+
+ // The named lookup can miss before the game loads the movie. Keep a valid
+ // cached request handle, or request once and validate it by handle.
  if(g_minimapScaleformHandle>0) {
   const bool loaded=calls.IsMovieLoaded(g_minimapScaleformHandle);
   if(loaded) {
    previouslyLoaded=true;
    return true;
   }
-  // A handle that was loaded and later became invalid is stale. Drop it and
-  // request a fresh shared minimap movie; retain pending handles while loading.
   if(previouslyLoaded) {
    g_minimapScaleformHandle=0;
    previouslyLoaded=false;
+   handleFromNamedLookup=false;
   } else {
    return false;
   }
  }
  requestAttempted=true;
  requestAccepted=calls.TryRequestMovieHandle("minimap",g_minimapScaleformHandle);
+ handleFromNamedLookup=false;
  const bool loaded=calls.IsMovieLoaded(g_minimapScaleformHandle);
  if(loaded)previouslyLoaded=true;
  return loaded;
@@ -127,7 +149,9 @@ void RunRadarStateSampler() {
   const bool gameplayContext=IsGameplayRadarContext();
   if(gameplayContext&&now-lastMinimapMovieProbe>=250) {
    minimapMovieLoaded=RequestOrCheckMinimapScaleformLoaded(
-    minimapMovieRequestAttempted,minimapMovieRequestAccepted,minimapMovieWasLoaded);
+    minimapMovieRequestAttempted,minimapMovieRequestAccepted,minimapMovieWasLoaded,
+    minimapMovieHandleFromNamedLookup,minimapNamedLookupFound,
+    minimapNamedLookupHandle,minimapNamedLookupMatchesCachedHandle);
    lastMinimapMovieProbe=now;
   } else if(!gameplayContext) {
    minimapMovieLoaded=false;
@@ -135,7 +159,10 @@ void RunRadarStateSampler() {
   if(gameplayContext&&now-lastMinimapMovieDiagnostic>=5000) {
    char movieLine[320]{};
    std::snprintf(movieLine,sizeof(movieLine),
-    "[GTa4StyleRadar] minimap_scaleform_request_attempted=%u request_accepted=%u handle=%d handle_loaded=%u request_native=0x11FE353CF9733E6F loaded_native=0x85F01B8D5B90570E active_game_movie_identity=unverified\r\n",
+    "[GTa4StyleRadar] minimap_scaleform_named_lookup_found=%u named_lookup_handle=%d named_lookup_matches_cached=%u handle_source=%s request_attempted=%u request_accepted=%u handle=%d handle_loaded=%u named_native=0x9743BCCF7CD6E1F6 request_native=0x11FE353CF9733E6F loaded_native=0x85F01B8D5B90570E active_game_movie_identity=unverified\r\n",
+    minimapNamedLookupFound?1U:0U,minimapNamedLookupHandle,
+    minimapNamedLookupMatchesCachedHandle?1U:0U,
+    minimapMovieHandleFromNamedLookup?"named_loaded_lookup":"requested_handle",
     minimapMovieRequestAttempted?1U:0U,minimapMovieRequestAccepted?1U:0U,
     g_minimapScaleformHandle,minimapMovieLoaded?1U:0U);
    AppendRuntimeLog(g_owner,movieLine);

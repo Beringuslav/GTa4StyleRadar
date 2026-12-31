@@ -268,6 +268,17 @@ class MinimapScaleformInspectorTests(unittest.TestCase):
         )[1].split("PublishRadarOverlayState", 1)[0]
         self.assertIn("if(minimapMovieLoaded)", suppression_branch)
         self.assertIn("RequestOrCheckMinimapScaleformLoaded", source)
+        resolver = source.split(
+            "bool RequestOrCheckMinimapScaleformLoaded", 1
+        )[1].split("\nbool ReadHudColor", 1)[0]
+        self.assertLess(
+            resolver.index('TryGetLoadedMovieHandleByName("minimap"'),
+            resolver.index('TryRequestMovieHandle("minimap"'),
+        )
+        self.assertIn("handleFromNamedLookup=true", resolver)
+        self.assertIn("namedLookupMatchesCachedHandle", resolver)
+        self.assertIn("handle_source=%s", source)
+        self.assertIn("active_game_movie_identity=unverified", source)
         self.assertIn("minimapMovieWasLoaded=false", source)
         self.assertIn("if(previouslyLoaded)", source)
         self.assertIn("request a fresh shared minimap movie", source)
