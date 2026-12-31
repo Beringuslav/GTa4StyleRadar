@@ -35,7 +35,7 @@ The user's confirmed original masks are `radarmasksm` and `radarmasklg` in `upda
 
 ## Asset status
 
-The final user-supplied `radardisc.png` bytes have not yet been validated. Do not create a placeholder or reconstruct artwork from a screenshot. The current renderer's alpha shape, black RGB appearance and edge quality must be visually checked against the real asset before claiming final correctness.
+The user's runtime log from 2026-12-30 confirms that the existing local `radardisc/radardisc.png` was found and its texture loaded successfully. That log does not include the image bytes or pixel metadata, and the PNG is not available for direct inspection in the repository or Library. Therefore its exact dimensions, alpha profile, white-field threshold, and edge quality are still not independently validated here. Preserve the existing local PNG; do not ask the user to upload it again, create a placeholder, or reconstruct artwork from a screenshot. The current renderer's alpha shape, black RGB appearance and edge quality must be visually checked against the actual installed asset before claiming final correctness.
 
 
 ## Current implementation correction (2026-12-30)
