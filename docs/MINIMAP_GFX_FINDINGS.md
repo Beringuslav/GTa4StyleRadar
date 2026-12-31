@@ -109,7 +109,99 @@ Class: `com.rockstargames.gtav.constants.SatNavIconsLUT`.
 - The actual hash keys are `sn0` through `sn11`; `lookUp(i)` returns the matching two-element array or an undefined lookup result when absent.
 - This is a presentation-state lookup. It does not calculate navigation directions, route geometry, distance, or map placement.
 
-### Part 2 — minimap package
+### Modified GFX JPEXS export — Parts 3 and 4 (2026-12-31)
+
+All classes in these two parts were supplied from the same **modified** gameplay `minimap.gfx` and the same JPEXS package path:
+
+`jpexs\\minimap. gfx wyłaczone elementy minimapy radaru\\scripts\\__Packages\\com\\rockstargames\\gtav\\minimap`
+
+No exported `.as` files are copied into the repository. The entries below preserve the source-level behavior and distinguish it from conclusions that would require timeline or runtime evidence.
+
+### Part 3
+
+#### `GREEN_AND_NET_PLAYER2.as`
+
+Class: `com.rockstargames.gtav.minimap.GREEN_AND_NET_PLAYER2`, extends `ColourMeBlip`.
+
+- Constructor calls `super.addColour(18, 29)`.
+- Inner layer uses HUD colour ID 18; outer layer uses HUD colour ID 29.
+
+#### `GREEN_AND_NET_PLAYER3.as`
+
+Class: `com.rockstargames.gtav.minimap.GREEN_AND_NET_PLAYER3`, extends `ColourMeBlip`.
+
+- Constructor calls `super.addColour(18, 30)`.
+- Inner layer uses HUD colour ID 18; outer layer uses HUD colour ID 30.
+
+#### `InvertedBlip.as`
+
+Class: `com.rockstargames.gtav.minimap.InvertedBlip`, extends `MovieClip`.
+
+- Constructor creates a `flash.geom.Transform` for the current clip.
+- Applies a `flash.geom.ColorTransform(-1, -1, -1, 1, 255, 255, 255, 0)`.
+- This inverts the RGB channels while leaving the alpha multiplier at 1 and alpha offset at 0. The RGB offsets are 255.
+- This is a clip-level colour-transform effect. It does not establish a separate blip asset, its placement, or its clipping ancestry.
+
+#### Part 3 interpretation
+
+- The two additional green/network-player classes confirm that the shared `ColourMeBlip` helper is parameterized by independent inner/outer HUD colour IDs. The Player2 and Player3 variants differ in their outer colour ID (29 versus 30).
+- `InvertedBlip` uses a full RGB inversion transform rather than the two-child `ColourMeBlip` colourisation path.
+- These classes describe appearance only; they do not supply player identity resolution, network state, blip positioning, map projection, or mask membership.
+
+### Part 4
+
+#### `NET_PLAYER1_AND_NET_PLAYER2.as`
+
+Class: `com.rockstargames.gtav.minimap.NET_PLAYER1_AND_NET_PLAYER2`, extends `ColourMeBlip`.
+
+- Constructor calls `super.addColour(28, 29)`.
+- Inner layer uses HUD colour ID 28; outer layer uses HUD colour ID 29.
+
+#### `NET_PLAYER1_AND_NET_PLAYER3.as`
+
+Class: `com.rockstargames.gtav.minimap.NET_PLAYER1_AND_NET_PLAYER3`, extends `ColourMeBlip`.
+
+- Constructor also calls `super.addColour(28, 29)`.
+- Inner layer uses HUD colour ID 28; outer layer uses HUD colour ID 29.
+- Although the class names describe different player combinations, the supplied constructors use the same colour pair. Do not infer different visual output from the names alone.
+
+#### `RP_ICON.as`
+
+Class: `com.rockstargames.gtav.minimap.RP_ICON`, extends `ColourMeBlip`.
+
+- Constructor calls `super.addColour(HUD_COLOUR_WHITE, HUD_COLOUR_FREEMODE)`.
+- The inner layer uses the white HUD colour; the outer layer uses the freemode HUD colour.
+- This confirms that `ColourMeBlip.addColour` accepts named `HudColour` constants as well as numeric IDs.
+
+#### `StealthBlip.as`
+
+Class: `com.rockstargames.gtav.minimap.StealthBlip`, extends `MovieClip`.
+
+- Declares `onEnterFrame` and assigns it in the constructor using `mx.utils.Delegate.create(this, this.mainLoop)`.
+- `mainLoop()` checks whether `_currentframe >= _totalframes`.
+- Once the final frame is reached, it calls `killSelf()`; `killSelf()` removes the clip with `removeMovieClip()`.
+- This is a self-removing timeline-animation lifecycle. It does not establish how the clip is created, positioned, or masked.
+
+#### `WantedRadiusBlip.as`
+
+Class: `com.rockstargames.gtav.minimap.WantedRadiusBlip`, extends `MovieClip`.
+
+- Declares child clips `wantedBlue` and `wantedRed`, interval handle `wantedRadiusInterval`, and initializes `redVis = true`.
+- Constructor hides `wantedBlue` and starts `setInterval(this, "wantedColour", 500)`.
+- Each `wantedColour()` call alternates `redVis` and sets the red and blue child visibility to opposite values.
+- The result is a red/blue alternating wanted-radius presentation with a 500 ms interval.
+- The supplied class does not show interval cancellation or teardown handling. Do not assume cleanup behavior that is not present in this source.
+- This is separate from health-bar flashing, low-air warning animation, and radar mask/clipping logic.
+
+### Parts 3–4 combined findings and evidence limits
+
+- The supplied classes expand the `ColourMeBlip` palette inventory and confirm several exact inner/outer colour pairs. Keep these pairs as distinct class-specific data; do not normalize classes solely from their names.
+- `StealthBlip` and `WantedRadiusBlip` demonstrate two different animation lifecycles: frame-completion self-removal and interval-driven alternating child visibility.
+- The source confirms the 500 ms wanted-radius toggle interval, but does not establish whether the interval is cleared elsewhere by the owning timeline or movie.
+- None of these classes provides the map's world-to-screen projection, the blip's screen-space transform, parent-chain membership, or proof that the relevant clip is covered by `TIMELINE.mapMask`.
+- These findings supplement the existing symbol inventory; they do not justify replacing the game's blip update/rendering system with manually recreated icons.
+
+## Part 2 — minimap package
 
 JPEXS path:
 `jpexs\minimap.gfx wyłaczone elementy minimapy radaru\scripts\__Packages\com\rockstargames\gtav\minimap`
