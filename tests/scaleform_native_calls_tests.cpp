@@ -19,6 +19,9 @@ namespace
     std::uint64_t g_returnHandle = 13;
     std::uint64_t g_returnReady = 1;
     std::uint64_t g_returnBool = 1;
+    std::uint64_t g_namedMovieLoaded = 1;
+    std::uint64_t g_movieLoaded = 1;
+    int g_namedMovieHandle = 42;
     std::vector<NativeCallRecord> g_calls;
 
     void Check(bool condition, const char* message)
@@ -50,7 +53,19 @@ namespace
         switch (g_lastHash)
         {
         case 0x85F01B8D5B90570EULL:
-            result[0] = 1;
+            result[0] = g_movieLoaded;
+            break;
+        case 0x9743BCCF7CD6E1F6ULL:
+            if (!g_calls.empty() && g_calls.back().arguments.size() == 2)
+            {
+                auto* outputHandle = reinterpret_cast<int*>(
+                    static_cast<std::uintptr_t>(g_calls.back().arguments[0]));
+                if (outputHandle != nullptr)
+                {
+                    *outputHandle = g_namedMovieHandle;
+                }
+            }
+            result[0] = g_namedMovieLoaded;
             break;
         case 0xF6E48914C7A8694EULL:
             result[0] = g_beginResult;
@@ -94,17 +109,56 @@ int main()
 
     auto api = MakeApi();
     ScaleformNativeCalls calls(api);
-    Check(!ShouldRequestScaleformMovie(37, true, 5000, 1000, 1000),
-        "a loaded minimap movie handle is retained without a new request");
-    Check(!ShouldRequestScaleformMovie(37, false, 1500, 1000, 1000),
-        "an unloaded handle respects the request retry cooldown");
-    Check(ShouldRequestScaleformMovie(37, false, 2000, 1000, 1000),
-        "an unloaded stale handle is eligible for re-request after cooldown");
-    Check(ShouldRequestScaleformMovie(0, false, 2000, 1000, 1000),
-        "a missing movie handle is eligible for request after cooldown");
-
     constexpr int handle = 37;
     constexpr std::uint64_t movieLoadedHash = 0x85F01B8D5B90570EULL;
+    constexpr std::uint64_t namedMovieLoadedHash = 0x9743BCCF7CD6E1F6ULL;
+    const char* minimapMovieName = "minimap";
+    int discoveredMovieHandle = 0;
+    g_calls.clear();
+    g_namedMovieLoaded = 1;
+    g_namedMovieHandle = 42;
+    g_movieLoaded = 1;
+    Check(calls.TryGetLoadedMovieHandleByName(minimapMovieName, discoveredMovieHandle),
+        "named Scaleform lookup finds an already-loaded movie");
+    Check(discoveredMovieHandle == g_namedMovieHandle,
+        "named Scaleform lookup returns the native output handle");
+    Check(g_calls.size() == 2 && g_calls[0].hash == namedMovieLoadedHash &&
+        g_calls[0].arguments.size() == 2 && g_calls[0].arguments[0] != 0 &&
+        g_calls[0].arguments[1] == static_cast<std::uint64_t>(
+            reinterpret_cast<std::uintptr_t>(minimapMovieName)) &&
+        g_calls[1].hash == movieLoadedHash && g_calls[1].arguments.size() == 1 &&
+        g_calls[1].arguments[0] == static_cast<std::uint64_t>(g_namedMovieHandle),
+        "named lookup forwards output pointer and name, then validates returned handle");
+    g_calls.clear();
+    discoveredMovieHandle = 99;
+    g_namedMovieLoaded = 0;
+    Check(!calls.TryGetLoadedMovieHandleByName(minimapMovieName, discoveredMovieHandle) &&
+        discoveredMovieHandle == 0 && g_calls.size() == 1 &&
+        g_calls[0].hash == namedMovieLoadedHash,
+        "unloaded named movie is rejected and output handle is cleared");
+    g_namedMovieLoaded = 1;
+    g_namedMovieHandle = 0;
+    discoveredMovieHandle = 99;
+    g_calls.clear();
+    Check(!calls.TryGetLoadedMovieHandleByName(minimapMovieName, discoveredMovieHandle) &&
+        discoveredMovieHandle == 0 && g_calls.size() == 1,
+        "named lookup rejects a zero output handle");
+    g_namedMovieHandle = 42;
+    g_movieLoaded = 0;
+    discoveredMovieHandle = 99;
+    g_calls.clear();
+    Check(!calls.TryGetLoadedMovieHandleByName(minimapMovieName, discoveredMovieHandle) &&
+        discoveredMovieHandle == 0 && g_calls.size() == 2 &&
+        g_calls[1].hash == movieLoadedHash,
+        "named lookup rejects a returned handle that fails the handle-loaded check");
+    g_movieLoaded = 1;
+    g_calls.clear();
+    Check(!calls.TryGetLoadedMovieHandleByName(nullptr, discoveredMovieHandle) &&
+        g_calls.empty(),
+        "null named movie is rejected without a native call");
+    Check(!calls.TryGetLoadedMovieHandleByName("", discoveredMovieHandle) &&
+        g_calls.empty(),
+        "empty named movie is rejected without a native call");
     g_calls.clear();
     Check(calls.IsMovieLoaded(handle),
         "movie loaded-state check invokes the handle-based Scaleform native");

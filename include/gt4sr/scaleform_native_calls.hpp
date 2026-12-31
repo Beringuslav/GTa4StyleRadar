@@ -7,23 +7,6 @@
 
 namespace gt4sr::runtime
 {
-    // A movie can be unloaded/rebuilt while gameplay continues. Retry the
-    // request after the cooldown when there is no handle or the old handle is stale.
-    inline bool ShouldRequestScaleformMovie(
-        std::int32_t handle,
-        bool isLoaded,
-        std::uint64_t nowMilliseconds,
-        std::uint64_t lastRequestMilliseconds,
-        std::uint64_t retryIntervalMilliseconds) noexcept
-    {
-        if (handle > 0 && isLoaded)
-        {
-            return false;
-        }
-        return nowMilliseconds >= lastRequestMilliseconds &&
-            nowMilliseconds - lastRequestMilliseconds >= retryIntervalMilliseconds;
-    }
-
     enum class ScaleformParameterType : std::uint8_t
     {
         Boolean,
@@ -75,6 +58,10 @@ namespace gt4sr::runtime
         // It does not prove that the handle is the active game-owned HUD movie.
         // Uses HAS_SCALEFORM_MOVIE_LOADED(handle), not the HUD-component variant.
         bool IsMovieLoaded(int scaleformHandle) const noexcept;
+        // Finds an already-loaded named movie and validates its returned handle.
+        // The native writes the handle through an int* output argument.
+        bool TryGetLoadedMovieHandleByName(
+            const char* scaleformName, int& scaleformHandle) const noexcept;
         bool Call(
             int scaleformHandle,
             const char* methodName,

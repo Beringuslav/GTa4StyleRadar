@@ -26,7 +26,6 @@ constexpr std::uint64_t kMaxArmor=0x92659B4CE1863CB3ULL;
 constexpr std::uint64_t kHudColor=0x7C9C91AB74A0360FULL;
 constexpr std::uint64_t kIsPedSwimmingUnderWater=0xC024869A53992F34ULL;
 constexpr std::uint64_t kGetPlayerUnderwaterTimeRemaining=0xA1FCF8E6AF40B731ULL;
-constexpr std::uint64_t kRequestScaleformMovie=0x11FE353CF9733E6FULL;
 constexpr unsigned kMaximumEnableWaitFrames=600;
 ScriptHookVApi g_api;
 HMODULE g_owner=nullptr,g_scriptHookModule=nullptr;
@@ -39,26 +38,16 @@ std::atomic<bool> g_probeEnableDecisionResolved{false},g_probeEnabled{false};
 // complete replacement has passed visual validation.
 constexpr bool kGameplayOverlayEnabled=false;
 int g_minimapScaleformHandle=0;
-ULONGLONG g_lastMinimapScaleformRequest=0;
 bool IsGameplayRadarContext() noexcept {
  return g_api.Invoke(kPause,{})==0&&g_api.Invoke(kPauseMenuState,{})==0&&
   g_api.Invoke(kRadarHidden,{})==0&&g_api.Invoke(kMinimapRendering,{})!=0;
 }
-bool IsMinimapScaleformLoaded(ULONGLONG now) noexcept {
- const ScaleformNativeCalls scaleformCalls(g_api);
- const bool loaded=scaleformCalls.IsMovieLoaded(g_minimapScaleformHandle);
- if(loaded)return true;
- const bool shouldRequest=ShouldRequestScaleformMovie(
-  g_minimapScaleformHandle,false,now,g_lastMinimapScaleformRequest,1000);
- // A positive but unloaded handle is stale; clear it so the next request can
- // recover after minimap rebuilds, pause transitions or respawn.
- if(g_minimapScaleformHandle>0)g_minimapScaleformHandle=0;
- if(!shouldRequest)return false;
- static char movieName[]="minimap";
- g_minimapScaleformHandle=std::int32_t(g_api.Invoke(kRequestScaleformMovie,{
-  std::uint64_t(reinterpret_cast<std::uintptr_t>(movieName))}));
- g_lastMinimapScaleformRequest=now;
- return ScaleformNativeCalls(g_api).IsMovieLoaded(g_minimapScaleformHandle);
+bool IsMinimapScaleformLoaded() noexcept {
+ int discoveredHandle=0;
+ const bool loaded=ScaleformNativeCalls(g_api).TryGetLoadedMovieHandleByName(
+  "minimap",discoveredHandle);
+ g_minimapScaleformHandle=loaded?discoveredHandle:0;
+ return loaded;
 }
 bool ReadHudColor(int index,radar::Rgba8& color) noexcept {
  int r=0,g=0,b=0,a=0;
@@ -87,6 +76,8 @@ void RunRadarStateSampler() {
  bool underwaterContextPrevious=false;
  bool playerPedAvailable=false;
  bool abilityReaderValid=false;
+ bool minimapMovieLoaded=false;
+ ULONGLONG lastMinimapMovieProbe=0,lastMinimapMovieDiagnostic=0;
  int visibilityMovieHandle=0;
  bool visibilityContextKnown=false,lastAppliedUnderwater=false;
  int abilityVisibilityReturnHandle=0;
@@ -117,6 +108,21 @@ void RunRadarStateSampler() {
    paletteLogged=true;
   }
   const bool gameplayContext=IsGameplayRadarContext();
+  if(gameplayContext&&now-lastMinimapMovieProbe>=250) {
+   minimapMovieLoaded=IsMinimapScaleformLoaded();
+   lastMinimapMovieProbe=now;
+  } else if(!gameplayContext) {
+   minimapMovieLoaded=false;
+   g_minimapScaleformHandle=0;
+  }
+  if(gameplayContext&&now-lastMinimapMovieDiagnostic>=5000) {
+   char movieLine[320]{};
+   std::snprintf(movieLine,sizeof(movieLine),
+    "[GTa4StyleRadar] named_minimap_scaleform_lookup=%s handle=%d native=0x9743BCCF7CD6E1F6 active_game_movie_identity=unverified\\r\\n",
+    minimapMovieLoaded?"found":"not_found",g_minimapScaleformHandle);
+   AppendRuntimeLog(g_owner,movieLine);
+   lastMinimapMovieDiagnostic=now;
+  }
   bool visible=false;
   if(now-lastMeterSample>=50) {
    const auto player=g_api.Invoke(kPlayerId,{});
@@ -175,7 +181,7 @@ void RunRadarStateSampler() {
   // then hide ability if that handoff restored it. On land, reassert ability
   // visibility separately after the initial or surfacing handoff.
    if(kGameplayOverlayEnabled&&gameplayContext) {
-    if(IsMinimapScaleformLoaded(now)) {
+    if(minimapMovieLoaded) {
      if(visibilityMovieHandle!=g_minimapScaleformHandle) {
       visibilityMovieHandle=g_minimapScaleformHandle;
       visibilityContextKnown=false;
@@ -307,7 +313,7 @@ bool RegisterScaleformProbe(HMODULE owner) noexcept {
  g_owner=owner;g_scriptHookModule=module;
  if(!g_api.Resolve(module)) {
   g_registrationAttempted.store(false,std::memory_order_release);
-  g_owner=nullptr;g_scriptHookModule=nullptr;g_minimapScaleformHandle=0;g_lastMinimapScaleformRequest=0;g_api={};return false;
+  g_owner=nullptr;g_scriptHookModule=nullptr;g_minimapScaleformHandle=0;g_api={};return false;
  }
  if(g_api.HasPresentCallbackApi())RegisterRadarOverlayCallback(g_api);
  g_running.store(true,std::memory_order_release);
