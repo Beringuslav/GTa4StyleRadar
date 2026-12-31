@@ -106,27 +106,27 @@ int main()
     Check(NearlyEqual(armor.sweepDegrees, 120.0), "armor spans 120 degrees");
     Check(NearlyEqual(ability.sweepDegrees, 120.0), "ability spans 120 degrees");
     Check(NearlyEqual(health.startDegrees + health.sweepDegrees,
-        armor.startDegrees), "health touches armor at the lower-right boundary");
+        ability.startDegrees), "health touches special ability at the top boundary");
     Check(NearlyEqual(armor.startDegrees + armor.sweepDegrees,
-        ability.startDegrees), "armor touches special ability at the lower-left boundary");
+        health.startDegrees), "armor touches health at the lower-left boundary");
     Check(NearlyEqual(ability.startDegrees + ability.sweepDegrees,
-        kFullCircleDegrees), "special ability closes the ring at the top boundary");
+        armor.startDegrees), "special ability touches armor at the lower-right boundary");
 
     Check(NearlyEqual(NormalizeDirectionalWaveCoordinate(
-        RingSegment::Health, RingVertex{ 0.0, 0.0 }, 1.0), 0.0) &&
+        RingSegment::Health, RingVertex{ -1.0, 0.0 }, 1.0), 0.0) &&
         NearlyEqual(NormalizeDirectionalWaveCoordinate(
-            RingSegment::Health, RingVertex{ 1.0, 0.0 }, 1.0), 1.0),
-        "health wave spans the complete local right-sector width");
+            RingSegment::Health, RingVertex{ 0.0, 0.0 }, 1.0), 1.0),
+        "health wave spans the complete local left-sector width");
     Check(NearlyEqual(NormalizeDirectionalWaveCoordinate(
         RingSegment::Armor, RingVertex{ 0.0, 0.5 }, 1.0), 0.0) &&
         NearlyEqual(NormalizeDirectionalWaveCoordinate(
             RingSegment::Armor, RingVertex{ 0.0, 1.0 }, 1.0), 1.0),
         "armor wave spans the complete local lower-sector height");
     Check(NearlyEqual(NormalizeDirectionalWaveCoordinate(
-        RingSegment::SpecialAbility, RingVertex{ -1.0, 0.0 }, 1.0), 0.0) &&
+        RingSegment::SpecialAbility, RingVertex{ 0.0, 0.0 }, 1.0), 0.0) &&
         NearlyEqual(NormalizeDirectionalWaveCoordinate(
-            RingSegment::SpecialAbility, RingVertex{ 0.0, 0.0 }, 1.0), 1.0),
-        "ability wave spans the complete local left-sector width");
+            RingSegment::SpecialAbility, RingVertex{ 1.0, 0.0 }, 1.0), 1.0),
+        "ability wave spans the complete local right-sector width");
     Check(NearlyEqual(NormalizeDirectionalWaveCoordinate(
         RingSegment::Health, RingVertex{ 2.0, 0.0 }, 1.0), 1.0) &&
         NearlyEqual(NormalizeDirectionalWaveCoordinate(
