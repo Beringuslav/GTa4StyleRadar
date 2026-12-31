@@ -165,11 +165,13 @@ if(BUILD_TESTING)
     add_executable(GTa4StyleRadarTextureAssetTests
         tests/radar_texture_asset_tests.cpp
         src/radar_texture_asset.cpp
+        src/ring_geometry.cpp
     )
     target_include_directories(GTa4StyleRadarTextureAssetTests PRIVATE include)
     target_compile_features(GTa4StyleRadarTextureAssetTests PRIVATE cxx_std_17)
     target_compile_definitions(GTa4StyleRadarTextureAssetTests PRIVATE
         GT4SR_TEST_PNG_PATH="${CMAKE_CURRENT_SOURCE_DIR}/tests/assets/radardisc_alpha_test.png"
+        GT4SR_TEST_RADARDISC_PATH="${CMAKE_CURRENT_SOURCE_DIR}/assets/radardisc.png"
     )
     target_link_libraries(GTa4StyleRadarTextureAssetTests PRIVATE windowscodecs ole32)
     add_test(NAME GTa4StyleRadar.TextureAsset COMMAND GTa4StyleRadarTextureAssetTests)

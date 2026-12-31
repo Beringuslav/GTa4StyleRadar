@@ -1,4 +1,5 @@
 #include "gt4sr/radar_texture_asset.hpp"
+#include "gt4sr/ring_geometry.hpp"
 #include <cmath>
 #include <filesystem>
 #include <iostream>
@@ -16,6 +17,28 @@ int main(){
     !Check(ring.TryMeasureAlphaRingBandRatios(inner,outer),"annular geometry is measured from source alpha")||
     !Check(inner>0.55&&inner<0.65,"inner radius follows the alpha silhouette")||
     !Check(outer>0.85&&outer<0.95,"outer radius follows the alpha silhouette")) return 1;
+ gt4sr::assets::Rgba8Image canonicalRadardisc;
+ if(!Check(gt4sr::assets::LoadPngRgba8(
+        std::filesystem::path(GT4SR_TEST_RADARDISC_PATH).wstring(),canonicalRadardisc),
+        "WIC decodes the canonical packaged radardisc artwork")||
+    !Check(canonicalRadardisc.width==256&&canonicalRadardisc.height==256,
+        "canonical radardisc dimensions remain 256 by 256")||
+    !Check(canonicalRadardisc.HasUsableAlphaMask(),
+        "canonical black ring on transparency has a usable alpha silhouette")) return 1;
+ double canonicalInner=0.0,canonicalOuter=0.0;
+ gt4sr::radar::RingBandGeometry canonicalBand{};
+ if(!Check(canonicalRadardisc.TryMeasureAlphaRingBandRatios(canonicalInner,canonicalOuter),
+        "canonical radardisc alpha silhouette yields annular radius ratios")||
+    !Check(canonicalInner>0.80&&canonicalInner<0.90&&canonicalOuter>0.95&&canonicalOuter<1.0,
+        "canonical radardisc produces inner and outer ratios within its authored ring bounds")||
+    !Check(gt4sr::radar::BuildRingBandGeometryFromRatios(
+        canonicalInner,canonicalOuter,canonicalBand),
+        "canonical radardisc ratios convert into valid runtime ring geometry")||
+    !Check(std::fabs(canonicalBand.innerRadius-canonicalInner)<0.000001&&
+        std::fabs(canonicalBand.outerRadius-canonicalOuter)<0.000001&&
+        std::fabs(canonicalBand.thickness-(canonicalOuter-canonicalInner))<0.000001,
+        "runtime band preserves the measured canonical alpha radii"))
+    return 1;
  gt4sr::assets::Rgba8Image blackRgb=ring; for(std::size_t i=0;i<blackRgb.pixels.size();i+=4){blackRgb.pixels[i]=0;blackRgb.pixels[i+1]=0;blackRgb.pixels[i+2]=0;}
  double inner2=0.0,outer2=0.0;
  if(!Check(blackRgb.TryMeasureAlphaRingBandRatios(inner2,outer2)&&inner2==inner&&outer2==outer,"RGB values do not affect measured geometry")) return 1;
