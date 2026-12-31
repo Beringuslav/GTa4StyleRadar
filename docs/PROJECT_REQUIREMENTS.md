@@ -90,7 +90,7 @@ A successful compile, unit test, WARP render, matching RGB value, or successful 
 
 ## Current known implementation limits (2026-12-31)
 
-- The D3D11 artwork/ring renderer and alpha-aware fill-mask code exist, but the gameplay overlay gate remains disabled. The renderer is not currently an accepted in-game feature.
+- The D3D11 artwork/ring renderer and alpha-aware fill-mask code exist. The three-sector ring is enabled only as a controlled visual-test candidate; original Scaleform meter suppression remains disabled. Build #430 was visually rejected by the user because the base field appeared white, the meter sectors were not visible, and the artwork was oversized. The renderer must be corrected and re-tested before acceptance.
 - The runtime asset contract uses the installed `radardisc.png`, preserving source alpha and transparent regions. The actual user's PNG bytes/pixel metadata have not been independently inspected in this environment; do not invent dimensions or claim visual validation.
 - Current code contains a three-sector fill plan and divider geometry, but this alone does not establish correct final appearance or complete integration.
 - Actual circular clipping of engine-rendered map, blips, icons, and GPS is not yet demonstrated.

@@ -26,8 +26,6 @@ assets::Rgba8Image maskImage;
 ComPtr<ID3D11Device> rendererDevice;
 bool initAttempted=false;
 std::atomic<double> meterFieldRadiusRatio{0.0};
-constexpr double kDiscHorizontalScale = 1.12;
-constexpr double kDiscRightOffset = 0.045;
 std::uint32_t Pack(const radar::Rgba8& c) noexcept{return std::uint32_t(c.r)|(std::uint32_t(c.g)<<8)|(std::uint32_t(c.b)<<16)|(std::uint32_t(c.a)<<24);}
 radar::Rgba8 Unpack(std::uint32_t c) noexcept{return {std::uint8_t(c),std::uint8_t(c>>8),std::uint8_t(c>>16),std::uint8_t(c>>24)};}
 
@@ -69,7 +67,7 @@ void OnPresent(void* opaque) noexcept{
  const double mapRadius=std::min(w*vp.Width,h*vp.Height)*.5;
  const double fieldRadiusRatio=meterFieldRadiusRatio.load(std::memory_order_acquire);
  if(!std::isfinite(fieldRadiusRatio)||fieldRadiusRatio<=0.05||fieldRadiusRatio>=1.0)return;
- const double radius=mapRadius/fieldRadiusRatio;
+ const double radius=mapRadius;
  if(!std::isfinite(mapRadius)||!std::isfinite(radius)||radius<12.0)return;
  radar::RingBandGeometry band{};if(!radar::BuildRingBandGeometry(fieldRadiusRatio,fieldRadiusRatio,band))return;
  const double hv=double(healthRatio.load(std::memory_order_relaxed))/10000.0;
@@ -89,13 +87,27 @@ void OnPresent(void* opaque) noexcept{
  radar::RingRenderPlan plan{};
  if(!radar::BuildRingRenderPlan(band,{hv,av,tv},{1.0,1.0,1.0},.022,plan))return;
  radar::D3D11RingRenderStyle style{};
- style.meterColors={Unpack(healthColor.load()),Unpack(armorColor.load()),renderedThirdColor};
+ const radar::Rgba8 originalHealthColor=Unpack(healthColor.load());
+ // Keep the requested GTA4-style green health fill; preserve the native
+ // alpha supplied by the game's HUD palette.
+ style.meterColors={
+  radar::Rgba8{53,173,77,originalHealthColor.a},
+  Unpack(armorColor.load()),
+  renderedThirdColor
+ };
+ // The authored white field is the shared trough/fill stencil. Its original
+ // alpha makes this dark-green unfilled track translucent over the live map.
+ style.emptyMeterColors={
+  radar::Rgba8{13,47,25,255},
+  radar::Rgba8{13,47,25,255},
+  radar::Rgba8{13,47,25,255}
+ };
  style.separatorColor=Unpack(separatorColor.load());
  style.discTint={255,255,255,discArtworkAvailable.load(std::memory_order_acquire)?std::uint8_t(180):std::uint8_t(0)};
  radar::D3D11RingRenderSettings settings{};
- settings.centerX=cx+radius*kDiscRightOffset;settings.centerY=cy;
+ settings.centerX=cx;settings.centerY=cy;
  settings.pixelsPerUnit=radius;settings.discTextureRadius=1.0;
- settings.horizontalScale=kDiscHorizontalScale;
+ settings.horizontalScale=1.0;
  settings.elapsedSeconds=double(GetTickCount64())/1000.0;
  settings.enableWaveEffect=waveEffectEnabled.load(std::memory_order_acquire);
  settings.subdivisionsAcrossBand=48;settings.subdivisionsPerFullCircle=256;

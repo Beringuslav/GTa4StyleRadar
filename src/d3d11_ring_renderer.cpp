@@ -68,8 +68,14 @@ namespace gt4sr::radar
                     // Preserve the artwork's authored RGB and alpha, scaled only
                     // by the configured tint. The same source alpha is also used
                     // by the sprite-based meter pass below.
-                    return float4(texel.rgb * input.color.rgb,
-                        texel.a * input.color.a);
+                    // The authored white field is reserved for the trough and
+                    // meter-fill passes below. Drawing it as part of the base
+                    // artwork creates the white disc/background seen in build
+                    // #430. Fade it out here while retaining the source alpha
+                    // and RGB everywhere the actual perimeter artwork exists.
+                    const float artworkAlpha =
+                        texel.a * input.color.a * (1.0f - whiteField);
+                    return float4(texel.rgb * input.color.rgb, artworkAlpha);
                 }
                 // Match the source-sprite compositing path: white RGB selects the
                 // meter field, while the texture's authored alpha remains effective.

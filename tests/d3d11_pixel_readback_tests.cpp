@@ -362,9 +362,23 @@ namespace
         settings.subdivisionsPerFullCircle = 128;
 
         gt4sr::assets::Rgba8Image opaqueMask{};
-        opaqueMask.width = 1;
-        opaqueMask.height = 1;
-        opaqueMask.pixels = { 255, 250, 245, 255 };
+        opaqueMask.width = 16;
+        opaqueMask.height = 16;
+        opaqueMask.pixels.resize(16u * 16u * 4u);
+        for (std::size_t y = 0; y < 16; ++y)
+        {
+            for (std::size_t x = 0; x < 16; ++x)
+            {
+                const std::size_t offset = (y * 16 + x) * 4;
+                const bool whiteMeterField =
+                    x >= 2 && x <= 13 && y >= 2 && y <= 13;
+                const std::uint8_t channel = whiteMeterField ? 255 : 0;
+                opaqueMask.pixels[offset + 0] = channel;
+                opaqueMask.pixels[offset + 1] = channel;
+                opaqueMask.pixels[offset + 2] = channel;
+                opaqueMask.pixels[offset + 3] = 255;
+            }
+        }
 
         D3D11RingRenderer renderer;
         if (!Check(renderer.Initialize(device, context, opaqueMask),
@@ -403,9 +417,9 @@ namespace
 
         D3D11RingRenderStyle emptyStyle = style;
         emptyStyle.emptyMeterColors = {
-            Rgba8{ 25, 45, 65, 255 },
-            Rgba8{ 35, 55, 25, 255 },
-            Rgba8{ 55, 25, 55, 255 }
+            Rgba8{ 13, 47, 25, 255 },
+            Rgba8{ 13, 47, 25, 255 },
+            Rgba8{ 13, 47, 25, 255 }
         };
         RingRenderPlan emptyPlan{};
         if (!Check(BuildRingRenderPlan(
@@ -444,18 +458,18 @@ namespace
         const std::uint8_t* healthTrough = emptyPixelAt(80, 64);
         const std::uint8_t* armorTrough = emptyPixelAt(64, 80);
         const std::uint8_t* abilityTrough = emptyPixelAt(48, 64);
-        if (!Check(healthTrough[0] == 25 && healthTrough[1] == 45 &&
-            healthTrough[2] == 65 &&
-            armorTrough[0] == 35 && armorTrough[1] == 55 &&
+        if (!Check(healthTrough[0] == 13 && healthTrough[1] == 47 &&
+            healthTrough[2] == 25 &&
+            armorTrough[0] == 13 && armorTrough[1] == 47 &&
             armorTrough[2] == 25 &&
-            abilityTrough[0] == 55 && abilityTrough[1] == 25 &&
-            abilityTrough[2] == 55,
-            "health, armor and ability trough layers retain separate colours"))
+            abilityTrough[0] == 13 && abilityTrough[1] == 47 &&
+            abilityTrough[2] == 25,
+            "all three empty sectors use the requested dark-green trough colour"))
         {
             return false;
         }
 
-        const std::uint8_t* discArtworkPixel = pixelAt(89, 64);
+        const std::uint8_t* discArtworkPixel = pixelAt(93, 64);
         // The texture supplies the perimeter. Sample the 12-o'clock divider
         // stroke inside the white meter field, not an outer contour.
         const std::uint8_t* topDivider = pixelAt(64, 47);
@@ -504,9 +518,9 @@ namespace
         }
 
         const bool discPreservesAuthoredRgb =
-            std::abs(int(discArtworkPixel[0]) - 180) <= 1 &&
-            std::abs(int(discArtworkPixel[1]) - 176) <= 1 &&
-            std::abs(int(discArtworkPixel[2]) - 173) <= 1 &&
+            discArtworkPixel[0] <= 1 &&
+            discArtworkPixel[1] <= 1 &&
+            discArtworkPixel[2] <= 1 &&
             discArtworkPixel[3] >= 170 && discArtworkPixel[3] <= 190;
         const bool healthRed = healthPixels > 100;
         const bool armorGreen = armorPixels > 40;
@@ -702,11 +716,53 @@ namespace
         // which meet at the center and are intentionally opaque.
         const std::uint8_t* preservedAlphaPixel =
             preservedAlphaPixels.data() + 64 * preservedAlphaResult.rowPitchBytes + 75 * 4;
-        if (!Check(preservedAlphaPixel[0] >= 22 && preservedAlphaPixel[0] <= 28 &&
-            preservedAlphaPixel[1] >= 22 && preservedAlphaPixel[1] <= 28 &&
-            preservedAlphaPixel[2] >= 22 && preservedAlphaPixel[2] <= 28 &&
-            preservedAlphaPixel[3] >= 22 && preservedAlphaPixel[3] <= 28,
-            "white-field disc preserves authored RGB and source alpha multiplied by tint opacity"))
+        if (!Check(preservedAlphaPixel[0] == 0 &&
+            preservedAlphaPixel[1] == 0 &&
+            preservedAlphaPixel[2] == 0 &&
+            preservedAlphaPixel[3] == 0,
+            "white meter field is not drawn as a white base-disc background"))
+        {
+            return false;
+        }
+
+        // The same source alpha still controls the dark-green empty track.
+        D3D11RingRenderStyle translucentTroughStyle = style;
+        translucentTroughStyle.emptyMeterColors = {
+            Rgba8{ 13, 47, 25, 255 },
+            Rgba8{ 13, 47, 25, 255 },
+            Rgba8{ 13, 47, 25, 255 }
+        };
+        context->ClearRenderTargetView(target.Get(), clearColor);
+        if (!Check(translucentMaskRenderer.Render(
+            target.Get(), emptyDiscPlan, translucentTroughStyle, settings),
+            "translucent dark-green trough uses the same source artwork mask"))
+        {
+            return false;
+        }
+        context->Flush();
+        D3D11PixelReadback troughReadback;
+        if (!Check(troughReadback.Queue(
+            device, context, texture.Get(), fullTarget, 105),
+            "translucent trough target is queued for pixel verification"))
+        {
+            return false;
+        }
+        std::array<std::uint8_t, targetWidth * targetHeight * 4> troughPixels{};
+        D3D11ReadbackResult troughResult{};
+        if (!Check(WaitForReadback(troughReadback, context,
+            troughPixels.data(), targetWidth * 4,
+            troughPixels.size(), troughResult),
+            "translucent trough target is read back from WARP"))
+        {
+            return false;
+        }
+        const std::uint8_t* translucentTroughPixel =
+            troughPixels.data() + 64 * troughResult.rowPitchBytes + 75 * 4;
+        if (!Check(translucentTroughPixel[0] >= 1 && translucentTroughPixel[0] <= 3 &&
+            translucentTroughPixel[1] >= 5 && translucentTroughPixel[1] <= 8 &&
+            translucentTroughPixel[2] >= 2 && translucentTroughPixel[2] <= 5 &&
+            translucentTroughPixel[3] >= 32 && translucentTroughPixel[3] <= 38,
+            "dark-green trough retains the authored 35/255 source alpha"))
         {
             return false;
         }
