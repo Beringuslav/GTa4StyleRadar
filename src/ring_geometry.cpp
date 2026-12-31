@@ -423,9 +423,11 @@ namespace gt4sr::radar
         if (!std::isfinite(extent) || extent <= 0.0)
             return false;
 
+        // Health and ability fill from the top of their sectors downward.
+        // Armor begins at the right edge and advances toward the left.
         const double baseBoundary = verticalDrain
-            ? minimum + (1.0 - value) * extent
-            : minimum + value * extent;
+            ? minimum + value * extent
+            : maximum - value * extent;
 
         constexpr double twoPi = 6.28318530717958647692;
         constexpr double primaryFrequency = 2.2;
@@ -453,7 +455,7 @@ namespace gt4sr::radar
                 boundary += waveAmplitude * (std::sin(primaryPhase) +
                     std::sin(secondaryPhase) * secondaryAmplitude);
             }
-            return verticalDrain ? point.y - boundary : boundary - point.x;
+            return verticalDrain ? boundary - point.y : point.x - boundary;
         };
 
         const std::size_t slices = subdivisionsAlongSegment;

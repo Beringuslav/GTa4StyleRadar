@@ -219,29 +219,29 @@ int main()
     Check(BuildRingDirectionalFillTriangleVertices(
         band, RingSegment::Health, 0.5, false, 0.0, 0.0, 48, directional),
         "half health directional fill is generated");
-    double healthMinimumY = std::numeric_limits<double>::max();
+    double healthMaximumY = std::numeric_limits<double>::lowest();
     for (const RingVertex& vertex : directional)
-        healthMinimumY = std::min(healthMinimumY, vertex.y);
-    Check(NearlyEqual(healthMinimumY, -0.25),
-        "right health sector retains only the area below its top-to-bottom cut");
+        healthMaximumY = std::max(healthMaximumY, vertex.y);
+    Check(NearlyEqual(healthMaximumY, -0.25),
+        "right health sector fills the upper portion down to its top-to-bottom cut");
 
     Check(BuildRingDirectionalFillTriangleVertices(
         band, RingSegment::SpecialAbility, 0.5, false, 0.0, 0.0, 48, directional),
         "half ability directional fill is generated");
-    double abilityMinimumY = std::numeric_limits<double>::max();
+    double abilityMaximumY = std::numeric_limits<double>::lowest();
     for (const RingVertex& vertex : directional)
-        abilityMinimumY = std::min(abilityMinimumY, vertex.y);
-    Check(NearlyEqual(abilityMinimumY, -0.25),
-        "left ability sector also drains from top to bottom");
+        abilityMaximumY = std::max(abilityMaximumY, vertex.y);
+    Check(NearlyEqual(abilityMaximumY, -0.25),
+        "left ability sector also fills from top to bottom");
 
     Check(BuildRingDirectionalFillTriangleVertices(
         band, RingSegment::Armor, 0.5, false, 0.0, 0.0, 48, directional),
         "half armor directional fill is generated");
-    double armorMaximumX = std::numeric_limits<double>::lowest();
+    double armorMinimumX = std::numeric_limits<double>::max();
     for (const RingVertex& vertex : directional)
-        armorMaximumX = std::max(armorMaximumX, vertex.x);
-    Check(NearlyEqual(armorMaximumX, 0.0),
-        "bottom armor retains only the area left of its right-to-left cut");
+        armorMinimumX = std::min(armorMinimumX, vertex.x);
+    Check(NearlyEqual(armorMinimumX, 0.0),
+        "bottom armor fills the right portion before advancing left");
 
     Check(BuildRingDirectionalFillTriangleVertices(
         band, RingSegment::Health, 1.0, false, 0.0, 0.0, 48, directional) &&

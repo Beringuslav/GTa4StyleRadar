@@ -11,12 +11,17 @@ int main(){
     !Check(image.IsValid()&&image.width==4&&image.height==4,"decoded dimensions are retained")||
     !Check(image.HasUsableAlphaMask(),"transparent and visible alpha are retained")) return 1;
  gt4sr::assets::Rgba8Image ring; ring.width=101; ring.height=101; ring.pixels.resize(101u*101u*4u,0);
- for(int y=0;y<101;++y) for(int x=0;x<101;++x){const double dx=x-50.0,dy=y-50.0,r=std::sqrt(dx*dx+dy*dy);const std::size_t o=(static_cast<std::size_t>(y)*101+x)*4;ring.pixels[o]=0;ring.pixels[o+1]=0;ring.pixels[o+2]=0;ring.pixels[o+3]=(r>=30.0&&r<=45.0)?255:0;}
+ for(int y=0;y<101;++y) for(int x=0;x<101;++x){const double dx=x-50.0,dy=y-50.0,r=std::sqrt(dx*dx+dy*dy);const std::size_t o=(static_cast<std::size_t>(y)*101+x)*4;ring.pixels[o]=0;ring.pixels[o+1]=0;ring.pixels[o+2]=0;ring.pixels[o+3]=((r>=30.0&&r<=34.0)||(r>=41.0&&r<=45.0))?255:0;}
  double inner=0.0,outer=0.0;
- if(!Check(ring.HasUsableAlphaMask(),"black ring on transparent background is valid regardless of RGB")||
-    !Check(ring.TryMeasureAlphaRingBandRatios(inner,outer),"annular geometry is measured from source alpha")||
-    !Check(inner>0.55&&inner<0.65,"inner radius follows the alpha silhouette")||
-    !Check(outer>0.85&&outer<0.95,"outer radius follows the alpha silhouette")) return 1;
+ if(!Check(ring.HasUsableAlphaMask(),"black concentric contours on transparency are valid regardless of RGB")||
+    !Check(ring.TryMeasureAlphaRingBandRatios(inner,outer),"meter field is measured from the gap between source-alpha contours")||
+    !Check(inner>0.65&&inner<0.72,"inner field boundary follows the outer edge of the inner contour")||
+    !Check(outer>0.79&&outer<0.85,"outer field boundary follows the inner edge of the outer contour")) return 1;
+ gt4sr::assets::Rgba8Image singleContour=ring;
+ for(int y=0;y<101;++y) for(int x=0;x<101;++x){const double dx=x-50.0,dy=y-50.0,r=std::sqrt(dx*dx+dy*dy);if(r>34.0){const std::size_t o=(static_cast<std::size_t>(y)*101+x)*4;singleContour.pixels[o+3]=0;}}
+ double rejectedInner=0.0,rejectedOuter=0.0;
+ if(!Check(!singleContour.TryMeasureAlphaRingBandRatios(rejectedInner,rejectedOuter),
+    "a single decorative contour is not mistaken for the meter field")) return 1;
  gt4sr::assets::Rgba8Image canonicalRadardisc;
  if(!Check(gt4sr::assets::LoadPngRgba8(
         std::filesystem::path(GT4SR_TEST_RADARDISC_PATH).wstring(),canonicalRadardisc),
@@ -29,15 +34,15 @@ int main(){
  gt4sr::radar::RingBandGeometry canonicalBand{};
  if(!Check(canonicalRadardisc.TryMeasureAlphaRingBandRatios(canonicalInner,canonicalOuter),
         "canonical radardisc alpha silhouette yields annular radius ratios")||
-    !Check(canonicalInner>0.84&&canonicalInner<0.87&&canonicalOuter>0.87&&canonicalOuter<0.90,
-        "canonical radardisc produces inner and outer ratios within its authored ring bounds")||
+    !Check(canonicalInner>0.87&&canonicalInner<0.90&&canonicalOuter>0.94&&canonicalOuter<0.98,
+        "canonical radardisc measures the transparent meter field between its two authored contours")||
     !Check(gt4sr::radar::BuildRingBandGeometryFromRatios(
         canonicalInner,canonicalOuter,canonicalBand),
         "canonical radardisc ratios convert into valid runtime ring geometry")||
     !Check(std::fabs(canonicalBand.innerRadius-canonicalInner)<0.000001&&
         std::fabs(canonicalBand.outerRadius-canonicalOuter)<0.000001&&
         std::fabs(canonicalBand.thickness-(canonicalOuter-canonicalInner))<0.000001,
-        "runtime band preserves the measured canonical alpha radii"))
+        "runtime band preserves the measured canonical gap boundaries"))
     return 1;
  gt4sr::assets::Rgba8Image blackRgb=ring; for(std::size_t i=0;i<blackRgb.pixels.size();i+=4){blackRgb.pixels[i]=0;blackRgb.pixels[i+1]=0;blackRgb.pixels[i+2]=0;}
  double inner2=0.0,outer2=0.0;

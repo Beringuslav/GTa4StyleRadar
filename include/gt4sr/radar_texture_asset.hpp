@@ -48,8 +48,8 @@ namespace gt4sr::assets
             return false;
         }
 
-        // Measures the annular artwork silhouette from source alpha only.
-        // RGB values are artwork and never participate in geometry detection.
+        // Measures the radial meter field between the two concentric alpha
+        // contours in radardisc.png. RGB values never participate in geometry.
         bool TryMeasureAlphaRingBandRatios(
             double& innerRadiusRatio,
             double& outerRadiusRatio) const noexcept;

@@ -7,11 +7,11 @@ Status: alpha-derived annular geometry and independent meter meshes are implemen
 - `radardisc.png` is the authored front artwork. It is the GTA IV `radarringfront.png` texture identified for this project, not a generic white mask.
 - `radarringback.png` is a distinct authored backing layer beneath the front artwork. It remains a separate texture and render pass.
 - Preserve the original RGBA channel values of both images. Do not threshold white RGB values, derive a radius from white pixels, infer a meter field from white regions, or rewrite either decorative texture.
-- The alpha silhouette of `radardisc.png` may be measured to establish the annular inner/outer radii. Those measured ratios define the ring band geometry. The renderer must not sample artwork alpha per pixel to clip meter fills or troughs.
+- `radardisc.png` contains two concentric alpha outlines. Measure the outer boundary of the inner outline and the inner boundary of the outer outline; the radial gap BETWEEN them is the meter band. Do not mistake either decorative outline for the fill surface. The measured ratios define geometry only. The renderer must not sample artwork alpha per pixel to clip meter fills or troughs.
 
 ## Meter geometry
 
-Build the three fixed 120-degree sectors from the annular band measured from the front artwork's alpha silhouette. Once measured, the sector/fill geometry is explicit and independent of artwork RGB and per-pixel alpha:
+Build the three fixed 120-degree sectors inside the gap between the two concentric alpha outlines in `radardisc.png`. Once the two gap boundaries are measured, sector/fill geometry is explicit and independent of artwork RGB and per-pixel alpha:
 
 - health on the right;
 - armor on the bottom;
@@ -26,9 +26,9 @@ The fill and trough meshes are clipped by the measured annular band and sector g
 The D3D11 renderer composes independent passes:
 
 1. backing artwork, sampled from `radarringback.png`, preserving its authored RGBA;
-2. front artwork, sampled from `radardisc.png`, preserving its authored RGBA;
-3. meter trough geometry, generated independently for the three sectors;
-4. active meter fill geometry, generated independently for the three sectors and optionally wave-deformed;
+2. meter trough geometry, generated independently for the three sectors;
+3. active meter fill geometry, generated independently for the three sectors and optionally wave-deformed;
+4. front artwork, sampled from `radardisc.png`, preserving its authored RGBA and composited above the fills so both circular outlines remain visible;
 5. separators, generated independently from the authored artwork.
 
 The optional wave setting affects only the active fill edge. It must not alter either artwork layer, alpha compositing, trough geometry, or the meter-sector geometry.

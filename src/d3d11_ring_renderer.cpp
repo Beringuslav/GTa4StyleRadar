@@ -562,9 +562,6 @@ namespace gt4sr::radar
             for (const RingVertex& point : discQuad)
                 if (!AppendVertex(point, Rgba8{255,255,255,255}, viewport, settings, 2.0f)) return false;
         }
-        for (const RingVertex& point : discQuad)
-            if (!AppendVertex(point, style.discTint, viewport, settings, 1.0f)) return false;
-
         std::vector<RingVertex> mesh;
 
         constexpr std::array<RingSegment, 3> segments{
@@ -618,6 +615,11 @@ namespace gt4sr::radar
                 return false;
             }
         }
+
+        // Composite the authored front artwork after the meter meshes so
+        // its two circular outlines remain visible above the fills.
+        for (const RingVertex& point : discQuad)
+            if (!AppendVertex(point, style.discTint, viewport, settings, 1.0f)) return false;
 
         for (const RingSeparatorGeometry& separator : plan.separators)
         {

@@ -66,6 +66,10 @@ namespace gt4sr::assets
         constexpr double kStep = 0.5;
         constexpr std::uint8_t kVisibleAlpha = 16;
         constexpr double kPi = 3.14159265358979323846;
+        // radardisc.png contains two concentric alpha contours. The meter
+        // field is the transparent radial gap BETWEEN those contours, not
+        // either decorative outline. Measure the outer edge of the inner
+        // contour and the inner edge of the outer contour on each ray.
         std::vector<double> innerRadii;
         std::vector<double> outerRadii;
         innerRadii.reserve(kRayCount);
@@ -74,8 +78,10 @@ namespace gt4sr::assets
         {
             const double angle = 2.0 * kPi * ray / kRayCount;
             const double dx = std::cos(angle), dy = std::sin(angle);
-            double first = -1.0, last = -1.0;
+            std::vector<std::pair<double, double>> contours;
             bool entered = false;
+            double contourStart = 0.0;
+            double contourEnd = 0.0;
             for (double distance = 0.0; distance <= radiusLimit; distance += kStep)
             {
                 const long x = static_cast<long>(std::lround(center + dx * distance));
@@ -87,18 +93,30 @@ namespace gt4sr::assets
                 const bool visible = pixels[offset] >= kVisibleAlpha;
                 if (visible)
                 {
-                    if (!entered) { first = distance; entered = true; }
-                    last = distance;
+                    if (!entered)
+                    {
+                        contourStart = distance;
+                        entered = true;
+                    }
+                    contourEnd = distance;
                 }
                 else if (entered)
                 {
-                    break;
+                    contours.emplace_back(contourStart, contourEnd);
+                    entered = false;
+                    if (contours.size() == 2) break;
                 }
             }
-            if (first >= 0.0 && last > first)
+            if (entered && contours.size() < 2)
+                contours.emplace_back(contourStart, contourEnd);
+
+            // A valid ray must cross both authored circular outlines.
+            if (contours.size() >= 2 &&
+                contours[0].second > contours[0].first &&
+                contours[1].second > contours[1].first)
             {
-                innerRadii.push_back(first / radiusLimit);
-                outerRadii.push_back(last / radiusLimit);
+                innerRadii.push_back(contours[0].second / radiusLimit);
+                outerRadii.push_back(contours[1].first / radiusLimit);
             }
         }
         if (innerRadii.size() < kRayCount * 9 / 10) return false;
