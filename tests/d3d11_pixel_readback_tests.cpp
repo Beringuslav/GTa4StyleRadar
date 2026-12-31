@@ -787,7 +787,8 @@ namespace
             return false;
         }
 
-        // The same source alpha still controls the dark-green empty track.
+        // Artwork alpha is preserved by the front texture only. The empty
+        // trough is geometry-driven and keeps its authored meter colour/opacity.
         D3D11RingRenderStyle translucentTroughStyle = style;
         translucentTroughStyle.emptyMeterColors = {
             Rgba8{ 13, 47, 25, 255 },
@@ -820,11 +821,11 @@ namespace
         }
         const std::uint8_t* translucentTroughPixel =
             troughPixels.data() + 64 * troughResult.rowPitchBytes + 75 * 4;
-        if (!Check(translucentTroughPixel[0] >= 22 && translucentTroughPixel[0] <= 25 &&
-            translucentTroughPixel[1] >= 26 && translucentTroughPixel[1] <= 30 &&
+        if (!Check(translucentTroughPixel[0] >= 11 && translucentTroughPixel[0] <= 15 &&
+            translucentTroughPixel[1] >= 45 && translucentTroughPixel[1] <= 49 &&
             translucentTroughPixel[2] >= 23 && translucentTroughPixel[2] <= 27 &&
-            translucentTroughPixel[3] >= 55 && translucentTroughPixel[3] <= 59,
-            "dark-green trough composites over preserved front artwork using source alpha"))
+            translucentTroughPixel[3] >= 250,
+            "dark-green trough uses full geometry-driven colour and opacity independently of front artwork alpha"))
         {
             return false;
         }
