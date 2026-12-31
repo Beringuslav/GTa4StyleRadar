@@ -24,7 +24,7 @@ The #459 log reported a usable alpha mask but no white meter field. It also repo
 
 ## Automated verification
 
-Actions #471, #472, #473, #474 and #475 all completed successfully. Each full workflow passed Release build, C++ unit tests, Scaleform inspector tests, radar-artwork package validation and artifact upload. This verifies the source/build/package path, not visual correctness in GTA V Legacy.
+Actions #471 through #477 all completed successfully. Each full workflow passed Release build, C++ unit tests, Scaleform inspector tests, radar-artwork package validation and artifact upload. This verifies the source/build/package path, not visual correctness in GTA V Legacy.
 
 ## Remaining acceptance boundary
 

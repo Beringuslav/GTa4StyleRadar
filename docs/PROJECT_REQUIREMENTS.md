@@ -118,7 +118,7 @@ The user's test of artifact #459 remains the latest in-game evidence. The minima
 
 ### Current acceptance boundary
 
-Actions #471–#475 completed successfully, including Release build, C++ tests, Scaleform inspector tests, PNG package validation and artifact upload. This verifies the current code and package pipeline, not the visible in-game result.
+Actions #471–#477 completed successfully, including Release build, C++ tests, Scaleform inspector tests, PNG package validation and artifact upload. This verifies the current code and package pipeline, not the visible in-game result.
 
 The current runtime attempts original-meter suppression independently of radial-meter readiness. It must not be gated on the radial overlay's visibility, palette, texture readiness or meter snapshot. However, the runtime continues to report `active_game_movie_identity=unverified`, `active_movie_visual_effect=unverified`, and `original_meter_visibility=not_verified` until the target build provides in-game evidence. Do not claim that the bars are visually hidden or that the radial artwork is visually correct based only on CI or method dispatch.
 

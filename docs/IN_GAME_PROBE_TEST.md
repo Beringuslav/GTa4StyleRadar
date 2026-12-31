@@ -1,6 +1,6 @@
 # In-game verification gate
 
-Status: **not yet ready for the user's in-game test**. This remains an experimental presentation prototype, not a feature-complete radar release. The latest checkpoint has Actions #471–#475 fully green, including the x64 build, C++ tests, Scaleform inspector, artwork package validation and upload. The runtime requests the ordinary `minimap` Scaleform handle, validates its loaded state, and selectively dispatches original-meter visibility methods during gameplay independently of radial-meter readiness. Actual active-movie identity and visible suppression remain unverified.
+Status: **not yet ready for the user's in-game test**. This remains an experimental presentation prototype, not a feature-complete radar release. The latest checkpoint has Actions #471–#477 fully green, including the x64 build, C++ tests, Scaleform inspector, artwork package validation and upload. The runtime requests the ordinary `minimap` Scaleform handle, validates its loaded state, and selectively dispatches original-meter visibility methods during gameplay independently of radial-meter readiness. Actual active-movie identity and visible suppression remain unverified.
 
 ## Previous diagnostic — historical, do not repeat
 
@@ -39,7 +39,7 @@ Use GTA V Legacy Story Mode/offline only.
 8. With `EnableWaveEffect=1`, check that the optional wave animates the depletion edge without changing the direction of fill or crossing the sector boundaries. Repeat with `EnableWaveEffect=0`: the edge should become static, while the texture alpha mask and sector layout remain unchanged.
 9. Open the pause-menu map and verify that the overlay is absent there.
 
-This is not yet the final acceptance test for the agreed HUD. The current source revision enables suppression of all original horizontal health, armour, ability, and oxygen artwork before radial-meter validation. The next packaged build must pass the full workflow before the user is asked to test. The native special-ability reader has automated normalization tests, but its runtime signature resolution still requires validation across supported Legacy builds. The in-game test must verify that the old bars no longer obstruct the circular minimap while map content, blips, GPS, unrelated HUD elements, and the pause-menu map remain intact. Do not treat successful native dispatch or CI as proof of visible suppression.
+This is not yet the final acceptance test for the agreed HUD. The current source revision enables suppression of all original horizontal health, armour, ability, and oxygen artwork before radial-meter validation. The current #477 package has passed the full workflow; in-game visual confirmation remains pending and must not be inferred from CI. The user controls when the in-game test stage begins. The native special-ability reader has automated normalization tests, but its runtime signature resolution still requires validation across supported Legacy builds. The in-game test must verify that the old bars no longer obstruct the circular minimap while map content, blips, GPS, unrelated HUD elements, and the pause-menu map remain intact. Do not treat successful native dispatch or CI as proof of visible suppression.
 
 ## What to send back
 

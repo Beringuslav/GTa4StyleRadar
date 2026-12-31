@@ -63,4 +63,4 @@ The PE machine, timestamp, image size, GTA V executable version and Script Hook 
 
 ## Current status
 
-The #459 in-game result remains the latest visual evidence: the ring was absent and the original horizontal bars remained visible. The alpha-ring artwork path and the requested-Scaleform suppression path have since been implemented and Actions #471–#475 passed in full. Their in-game visual effect is still unverified. The original radar/map remain game-owned; true circular clipping of map/blips/GPS is not yet implemented.
+The #459 in-game result remains the latest visual evidence: the ring was absent and the original horizontal bars remained visible. The alpha-ring artwork path and the requested-Scaleform suppression path have since been implemented and Actions #471–#477 passed in full. Their in-game visual effect is still unverified. The original radar/map remain game-owned; true circular clipping of map/blips/GPS is not yet implemented.

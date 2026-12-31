@@ -656,7 +656,7 @@ namespace
         D3D11PixelReadback translucentReadback;
         if (!Check(translucentReadback.Queue(
             device, context, texture.Get(), fullTarget, 103),
-            "translucent-mask ring target is queued for pixel verification"))
+            "translucent-artwork ring target is queued for pixel verification"))
         {
             return false;
         }
@@ -665,7 +665,7 @@ namespace
         if (!Check(WaitForReadback(translucentReadback, context,
             translucentPixels.data(), targetWidth * 4,
             translucentPixels.size(), translucentResult),
-            "translucent-mask ring target is read back from WARP"))
+            "translucent-artwork ring target is read back from WARP"))
         {
             return false;
         }
@@ -697,7 +697,7 @@ namespace
         context->ClearRenderTargetView(target.Get(), clearColor);
         if (!Check(translucentArtworkRenderer.Render(
             target.Get(), threeSectorPlan, threeSectorStyle, settings),
-            "all three status fills render through the shared low-alpha source mask"))
+            "all three status fills render independently of low-alpha front artwork"))
         {
             return false;
         }
