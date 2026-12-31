@@ -42,13 +42,27 @@ bool IsGameplayRadarContext() noexcept {
   g_api.Invoke(kRadarHidden,{})==0&&g_api.Invoke(kMinimapRendering,{})!=0;
 }
 bool RequestOrCheckMinimapScaleformLoaded(bool& requestAttempted,
- bool& requestAccepted) noexcept {
+ bool& requestAccepted,bool& previouslyLoaded) noexcept {
  ScaleformNativeCalls calls(g_api);
+ if(g_minimapScaleformHandle>0) {
+  if(calls.IsMovieLoaded(g_minimapScaleformHandle)) {
+   previouslyLoaded=true;
+   return true;
+  }
+  // A handle that was loaded and later became invalid is stale. Drop it and
+  // request a fresh shared minimap movie; retain pending handles while loading.
+  if(previouslyLoaded) {
+   g_minimapScaleformHandle=0;
+   previouslyLoaded=false;
+  }
+ }
  if(g_minimapScaleformHandle<=0) {
   requestAttempted=true;
   requestAccepted=calls.TryRequestMovieHandle("minimap",g_minimapScaleformHandle);
  }
- return calls.IsMovieLoaded(g_minimapScaleformHandle);
+ const bool loaded=calls.IsMovieLoaded(g_minimapScaleformHandle);
+ if(loaded)previouslyLoaded=true;
+ return loaded;
 }
 bool ReadHudColor(int index,radar::Rgba8& color) noexcept {
  int r=0,g=0,b=0,a=0;
@@ -77,7 +91,7 @@ void RunRadarStateSampler() {
  bool underwaterContextPrevious=false;
  bool playerPedAvailable=false;
  bool abilityReaderValid=false;
- bool minimapMovieLoaded=false;
+ bool minimapMovieLoaded=false,minimapMovieWasLoaded=false;
  bool minimapMovieRequestAttempted=false,minimapMovieRequestAccepted=false;
  ULONGLONG lastMinimapMovieProbe=0,lastMinimapMovieDiagnostic=0;
  int visibilityMovieHandle=0;
@@ -112,7 +126,7 @@ void RunRadarStateSampler() {
   const bool gameplayContext=IsGameplayRadarContext();
   if(gameplayContext&&now-lastMinimapMovieProbe>=250) {
    minimapMovieLoaded=RequestOrCheckMinimapScaleformLoaded(
-    minimapMovieRequestAttempted,minimapMovieRequestAccepted);
+    minimapMovieRequestAttempted,minimapMovieRequestAccepted,minimapMovieWasLoaded);
    lastMinimapMovieProbe=now;
   } else if(!gameplayContext) {
    minimapMovieLoaded=false;
@@ -255,8 +269,8 @@ void RunRadarStateSampler() {
       visibilityLogged=true;
      }
     } else {
-     // IsMinimapScaleformLoaded clears stale handles. Reset our own state too,
-     // even if the game later reuses the same numeric handle value.
+     // Reset visibility state while no valid requested movie is loaded. The
+     // request helper replaces a previously loaded handle if it becomes stale.
      visibilityMovieHandle=0;
      visibilityContextKnown=false;
      lastAppliedUnderwater=false;
