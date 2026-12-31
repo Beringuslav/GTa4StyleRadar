@@ -6,7 +6,7 @@
 
 int main()
 {
-    using gt4sr::runtime::SpecialAbilityMeterReader;
+    using namespace gt4sr::runtime;
 
     int failures = 0;
     const auto check = [&failures](bool condition, const char* message)
@@ -17,6 +17,25 @@ int main()
             ++failures;
         }
     };
+
+    check(SelectSpecialAbilityAccessMode(1, 0) ==
+        SpecialAbilityAccessMode::DualSlotFunction,
+        "unique dual-slot accessor signature selects the function layout");
+    check(SelectSpecialAbilityAccessMode(0, 1) ==
+        SpecialAbilityAccessMode::SingleSlotOffset,
+        "unique single-slot signature selects the pointer-offset layout");
+    check(SelectSpecialAbilityAccessMode(0, 0) ==
+        SpecialAbilityAccessMode::Unsupported,
+        "missing layout signatures fail closed");
+    check(SelectSpecialAbilityAccessMode(2, 0) ==
+        SpecialAbilityAccessMode::Unsupported,
+        "ambiguous dual-slot signatures fail closed");
+    check(SelectSpecialAbilityAccessMode(0, 2) ==
+        SpecialAbilityAccessMode::Unsupported,
+        "ambiguous single-slot signatures fail closed");
+    check(SelectSpecialAbilityAccessMode(1, 1) ==
+        SpecialAbilityAccessMode::Unsupported,
+        "conflicting layout signatures fail closed");
 
     double value = -1.0;
     check(SpecialAbilityMeterReader::Normalize(0.0f, 100.0f, value) && value == 0.0,

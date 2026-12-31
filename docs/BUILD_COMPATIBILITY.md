@@ -45,7 +45,7 @@ This is a future validation procedure, not current runtime behavior. Executable 
 
 ## Validation matrix
 
-No particular GTA V Legacy executable is designated as the project's reference version. The compatibility goal is multi-build support. Each executable profile is added only after its PE identity, required signatures, calling conventions, state layout, and relevant HUD/Scaleform behavior have been independently validated.
+No particular GTA V Legacy executable is designated as the project's reference version. The compatibility goal is multi-build support. Each executable profile is added only after its PE identity, required signatures, calling conventions, state layout, and relevant HUD/Scaleform behavior have been independently validated. The special-ability reader additionally selects between its known single-slot and dual-slot layouts by unique signatures; this selection is not based on a version label.
 
 | Executable family | PE architecture | Signature profile | Scaleform/HUD contract | Runtime hooks approved |
 |---|---|---|---|---|

@@ -20,10 +20,9 @@ namespace gt4sr::runtime
 {
     namespace
     {
-        // These signatures and structure fields follow the public
-        // ScriptHookVDotNet NativeMemory implementation for GTA V builds
-        // with the two-slot special-ability system (b2060 and later).
-        // Runtime use is guarded by unique-match and executable-range checks.
+        // Signature families and structure fields are adapted from the
+        // public ScriptHookVDotNet NativeMemory implementation. The scanner
+        // selects the layout from executable code, not a version-number gate.
         constexpr std::uint8_t kGetPlayerPedBytes[] = {
             0x8B, 0xC2, 0xB2, 0x01, 0x8B, 0xC8, 0xE8, 0x00, 0x00, 0x00,
             0x00, 0x48, 0x85, 0xC0, 0x74, 0x53, 0x8A, 0x88, 0x00, 0x00,
@@ -32,14 +31,22 @@ namespace gt4sr::runtime
         };
         constexpr char kGetPlayerPedMask[] = "xxxxxxx????xxxxxxx????xxxxxxxxxxx";
 
-        constexpr std::uint8_t kGetSpecialAbilityBytes[] = {
-            0x0F, 0x84, 0x49, 0x01, 0x00, 0x00, 0x33, 0xD2, 0xE8,
-            0x00, 0x00, 0x00, 0x00
+        // Dual-slot layout: resolve the relative call target after E8.
+        constexpr std::uint8_t kDualSlotAbilityBytes[] = {
+            0x0F, 0x84, 0x49, 0x01, 0x00, 0x00, 0x33, 0xD2, 0xE8
         };
-        constexpr char kGetSpecialAbilityMask[] = "xxxxxxxxx????";
+        constexpr char kDualSlotAbilityMask[] = "xxxxxxxxx";
+
+        // Single-slot layout: the pointer offset is stored immediately after
+        // this instruction sequence, matching NativeMemory's legacy path.
+        constexpr std::uint8_t kSingleSlotAbilityBytes[] = {
+            0x0F, 0x84, 0x46, 0x01, 0x00, 0x00, 0x48, 0x8B, 0x9B
+        };
+        constexpr char kSingleSlotAbilityMask[] = "xxxxxxxxx";
 
         constexpr std::size_t kPlayerPedCallDisplacementOffset = 7;
-        constexpr std::size_t kSpecialAbilityCallDisplacementOffset = 9;
+        constexpr std::size_t kAbilityCallDisplacementOffset = 9;
+        constexpr std::size_t kSingleSlotOffsetValueOffset = 9;
         constexpr std::size_t kRemainingMeterOffset = 0x34;
         constexpr std::size_t kMaximumMeterOffset = 0x3C;
 
@@ -62,10 +69,13 @@ namespace gt4sr::runtime
                 protection == PAGE_EXECUTE_WRITECOPY;
         }
 
-        bool ReadFloat(std::uintptr_t address, float& value) noexcept
+        bool ReadMemory(
+            std::uintptr_t address,
+            void* destination,
+            std::size_t size) noexcept
         {
-            value = 0.0f;
-            if (address == 0)
+            if (address == 0 || destination == nullptr || size == 0 ||
+                address > std::numeric_limits<std::uintptr_t>::max() - size)
             {
                 return false;
             }
@@ -74,10 +84,15 @@ namespace gt4sr::runtime
             return ReadProcessMemory(
                 GetCurrentProcess(),
                 reinterpret_cast<const void*>(address),
-                &value,
-                sizeof(value),
-                &bytesRead) != FALSE &&
-                bytesRead == sizeof(value);
+                destination,
+                size,
+                &bytesRead) != FALSE && bytesRead == size;
+        }
+
+        bool ReadFloat(std::uintptr_t address, float& value) noexcept
+        {
+            value = 0.0f;
+            return ReadMemory(address, &value, sizeof(value));
         }
 
         bool ResolveRelativeCall(
@@ -88,7 +103,6 @@ namespace gt4sr::runtime
         {
             target = 0;
             if (text.data == nullptr ||
-                displacementOffset < 1 ||
                 displacementOffset > text.size ||
                 sizeof(std::int32_t) > text.size - displacementOffset ||
                 matchOffset > text.size - displacementOffset - sizeof(std::int32_t))
@@ -125,6 +139,50 @@ namespace gt4sr::runtime
             static_assert(N == M - 1, "Pattern bytes and mask must have equal lengths");
             return ScanPattern(text.data, text.size, { bytes, mask, N });
         }
+
+        bool ReadSingleSlotOffset(
+            const PeSectionView& text,
+            std::size_t matchOffset,
+            std::uintptr_t& offset) noexcept
+        {
+            offset = 0;
+            if (text.data == nullptr ||
+                matchOffset > text.size ||
+                kSingleSlotOffsetValueOffset > text.size - matchOffset ||
+                sizeof(std::int32_t) >
+                    text.size - matchOffset - kSingleSlotOffsetValueOffset)
+            {
+                return false;
+            }
+
+            std::int32_t signedOffset = 0;
+            std::memcpy(
+                &signedOffset,
+                text.data + matchOffset + kSingleSlotOffsetValueOffset,
+                sizeof(signedOffset));
+            if (signedOffset <= 0)
+            {
+                return false;
+            }
+
+            offset = static_cast<std::uintptr_t>(signedOffset);
+            return true;
+        }
+    }
+
+    SpecialAbilityAccessMode SelectSpecialAbilityAccessMode(
+        std::size_t dualSlotMatchCount,
+        std::size_t singleSlotMatchCount) noexcept
+    {
+        if (dualSlotMatchCount == 1 && singleSlotMatchCount == 0)
+        {
+            return SpecialAbilityAccessMode::DualSlotFunction;
+        }
+        if (dualSlotMatchCount == 0 && singleSlotMatchCount == 1)
+        {
+            return SpecialAbilityAccessMode::SingleSlotOffset;
+        }
+        return SpecialAbilityAccessMode::Unsupported;
     }
 
     bool SpecialAbilityMeterReader::Normalize(
@@ -153,7 +211,7 @@ namespace gt4sr::runtime
         if (resolutionAttempted_)
         {
             return getPlayerPedAddress_ != nullptr &&
-                getPrimarySpecialAbilityAddress_ != nullptr;
+                accessMode_ != SpecialAbilityAccessMode::Unsupported;
         }
         resolutionAttempted_ = true;
 
@@ -165,29 +223,55 @@ namespace gt4sr::runtime
 
         const PatternScanResult pedPattern =
             FindUnique(text, kGetPlayerPedBytes, kGetPlayerPedMask);
-        const PatternScanResult abilityPattern =
-            FindUnique(text, kGetSpecialAbilityBytes, kGetSpecialAbilityMask);
-        if (!pedPattern.IsUnique() || !abilityPattern.IsUnique())
+        const PatternScanResult dualSlotPattern =
+            FindUnique(text, kDualSlotAbilityBytes, kDualSlotAbilityMask);
+        const PatternScanResult singleSlotPattern =
+            FindUnique(text, kSingleSlotAbilityBytes, kSingleSlotAbilityMask);
+        if (!pedPattern.IsUnique() || !dualSlotPattern.valid || !singleSlotPattern.valid)
+        {
+            return false;
+        }
+
+        accessMode_ = SelectSpecialAbilityAccessMode(
+            dualSlotPattern.matchCount,
+            singleSlotPattern.matchCount);
+        if (accessMode_ == SpecialAbilityAccessMode::Unsupported)
         {
             return false;
         }
 
         std::uintptr_t pedFunction = 0;
-        std::uintptr_t abilityFunction = 0;
         if (!ResolveRelativeCall(
-                text, pedPattern.firstOffset, kPlayerPedCallDisplacementOffset, pedFunction) ||
-            !ResolveRelativeCall(
-                text, abilityPattern.firstOffset, kSpecialAbilityCallDisplacementOffset,
-                abilityFunction))
+            text, pedPattern.firstOffset, kPlayerPedCallDisplacementOffset, pedFunction))
         {
+            accessMode_ = SpecialAbilityAccessMode::Unsupported;
+            return false;
+        }
+
+        if (accessMode_ == SpecialAbilityAccessMode::DualSlotFunction)
+        {
+            std::uintptr_t abilityFunction = 0;
+            if (!ResolveRelativeCall(
+                text, dualSlotPattern.firstOffset, kAbilityCallDisplacementOffset,
+                abilityFunction))
+            {
+                accessMode_ = SpecialAbilityAccessMode::Unsupported;
+                return false;
+            }
+
+            static_assert(sizeof(getPrimarySpecialAbilityAddress_) == sizeof(abilityFunction));
+            getPrimarySpecialAbilityAddress_ =
+                reinterpret_cast<GetPrimarySpecialAbilityAddressFn>(abilityFunction);
+        }
+        else if (!ReadSingleSlotOffset(
+            text, singleSlotPattern.firstOffset, singleSlotPointerOffset_))
+        {
+            accessMode_ = SpecialAbilityAccessMode::Unsupported;
             return false;
         }
 
         static_assert(sizeof(getPlayerPedAddress_) == sizeof(pedFunction));
-        static_assert(sizeof(getPrimarySpecialAbilityAddress_) == sizeof(abilityFunction));
         getPlayerPedAddress_ = reinterpret_cast<GetPlayerPedAddressFn>(pedFunction);
-        getPrimarySpecialAbilityAddress_ =
-            reinterpret_cast<GetPrimarySpecialAbilityAddressFn>(abilityFunction);
         return true;
     }
 
@@ -207,9 +291,30 @@ namespace gt4sr::runtime
             return false;
         }
 
-        const std::uintptr_t meterAddress =
-            getPrimarySpecialAbilityAddress_(pedAddress, 0);
+        std::uintptr_t meterAddress = 0;
+        if (accessMode_ == SpecialAbilityAccessMode::DualSlotFunction)
+        {
+            meterAddress = getPrimarySpecialAbilityAddress_(pedAddress, 0);
+        }
+        else if (accessMode_ == SpecialAbilityAccessMode::SingleSlotOffset)
+        {
+            if (pedAddress >
+                std::numeric_limits<std::uintptr_t>::max() - singleSlotPointerOffset_)
+            {
+                return false;
+            }
+
+            if (!ReadMemory(
+                pedAddress + singleSlotPointerOffset_,
+                &meterAddress,
+                sizeof(meterAddress)))
+            {
+                return false;
+            }
+        }
+
         if (meterAddress == 0 ||
+            meterAddress % alignof(float) != 0 ||
             meterAddress > std::numeric_limits<std::uintptr_t>::max() - kMaximumMeterOffset)
         {
             return false;

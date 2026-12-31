@@ -1,9 +1,23 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 namespace gt4sr::runtime
 {
+    enum class SpecialAbilityAccessMode
+    {
+        Unsupported,
+        SingleSlotOffset,
+        DualSlotFunction
+    };
+
+    // Selects a layout only when exactly one independently scanned signature
+    // family is present. Missing or ambiguous matches fail closed.
+    SpecialAbilityAccessMode SelectSpecialAbilityAccessMode(
+        std::size_t dualSlotMatchCount,
+        std::size_t singleSlotMatchCount) noexcept;
+
     struct SpecialAbilityMeter
     {
         float remaining = 0.0f;
@@ -11,9 +25,10 @@ namespace gt4sr::runtime
         double normalized = 0.0;
     };
 
-    // Reads the primary special-ability slot through game functions resolved
-    // from unique executable signatures. Fails closed if either signature,
-    // target function, player ped, or meter structure cannot be validated.
+    // Resolves the active special-ability layout from executable signatures.
+    // Supports both the older single-slot pointer field and the newer
+    // dual-slot accessor function without relying on a game-version label.
+    // Every address and meter value is validated before it is read.
     class SpecialAbilityMeterReader
     {
     public:
@@ -33,6 +48,8 @@ namespace gt4sr::runtime
 
         GetPlayerPedAddressFn getPlayerPedAddress_ = nullptr;
         GetPrimarySpecialAbilityAddressFn getPrimarySpecialAbilityAddress_ = nullptr;
+        SpecialAbilityAccessMode accessMode_ = SpecialAbilityAccessMode::Unsupported;
+        std::uintptr_t singleSlotPointerOffset_ = 0;
         bool resolutionAttempted_ = false;
     };
 }
