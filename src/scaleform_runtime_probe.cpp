@@ -41,12 +41,14 @@ bool IsGameplayRadarContext() noexcept {
  return g_api.Invoke(kPause,{})==0&&g_api.Invoke(kPauseMenuState,{})==0&&
   g_api.Invoke(kRadarHidden,{})==0&&g_api.Invoke(kMinimapRendering,{})!=0;
 }
-bool IsMinimapScaleformLoaded() noexcept {
- int discoveredHandle=0;
- const bool loaded=ScaleformNativeCalls(g_api).TryGetLoadedMovieHandleByName(
-  "minimap",discoveredHandle);
- g_minimapScaleformHandle=loaded?discoveredHandle:0;
- return loaded;
+bool RequestOrCheckMinimapScaleformLoaded(bool& requestAttempted,
+ bool& requestAccepted) noexcept {
+ ScaleformNativeCalls calls(g_api);
+ if(g_minimapScaleformHandle<=0) {
+  requestAttempted=true;
+  requestAccepted=calls.TryRequestMovieHandle("minimap",g_minimapScaleformHandle);
+ }
+ return calls.IsMovieLoaded(g_minimapScaleformHandle);
 }
 bool ReadHudColor(int index,radar::Rgba8& color) noexcept {
  int r=0,g=0,b=0,a=0;
@@ -76,6 +78,7 @@ void RunRadarStateSampler() {
  bool playerPedAvailable=false;
  bool abilityReaderValid=false;
  bool minimapMovieLoaded=false;
+ bool minimapMovieRequestAttempted=false,minimapMovieRequestAccepted=false;
  ULONGLONG lastMinimapMovieProbe=0,lastMinimapMovieDiagnostic=0;
  int visibilityMovieHandle=0;
  bool visibilityContextKnown=false,lastAppliedUnderwater=false;
@@ -108,17 +111,18 @@ void RunRadarStateSampler() {
   }
   const bool gameplayContext=IsGameplayRadarContext();
   if(gameplayContext&&now-lastMinimapMovieProbe>=250) {
-   minimapMovieLoaded=IsMinimapScaleformLoaded();
+   minimapMovieLoaded=RequestOrCheckMinimapScaleformLoaded(
+    minimapMovieRequestAttempted,minimapMovieRequestAccepted);
    lastMinimapMovieProbe=now;
   } else if(!gameplayContext) {
    minimapMovieLoaded=false;
-   g_minimapScaleformHandle=0;
   }
   if(gameplayContext&&now-lastMinimapMovieDiagnostic>=5000) {
    char movieLine[320]{};
    std::snprintf(movieLine,sizeof(movieLine),
-    "[GTa4StyleRadar] named_minimap_scaleform_lookup=%s handle=%d native=0x9743BCCF7CD6E1F6 active_game_movie_identity=unverified\r\n",
-    minimapMovieLoaded?"found":"not_found",g_minimapScaleformHandle);
+    "[GTa4StyleRadar] minimap_scaleform_request_attempted=%u request_accepted=%u handle=%d handle_loaded=%u request_native=0x11FE353CF9733E6F loaded_native=0x85F01B8D5B90570E active_game_movie_identity=unverified\r\n",
+    minimapMovieRequestAttempted?1U:0U,minimapMovieRequestAccepted?1U:0U,
+    g_minimapScaleformHandle,minimapMovieLoaded?1U:0U);
    AppendRuntimeLog(g_owner,movieLine);
    lastMinimapMovieDiagnostic=now;
   }
@@ -245,7 +249,7 @@ void RunRadarStateSampler() {
      if((thirdVisibilityQueued||healthArmorQueued)&&!visibilityLogged) {
       char visibilityLine[384]{};
       std::snprintf(visibilityLine,sizeof(visibilityLine),
-       "[GTa4StyleRadar] original_minimap_meters=visibility_requests suppression_enabled=1 scaleform_handle=%d handle_origin=REQUEST_SCALEFORM_MOVIE handle_loaded=1 health_armour_setter_queued=%u third_visibility_queued=%u underwater=%u land_ability_clip=hidden_after_original_air_handoff active_game_movie_identity=unverified active_movie_visual_effect=unverified\r\n",
+       "[GTa4StyleRadar] original_minimap_meters=method_dispatch_accepted suppression_enabled=1 scaleform_handle=%d handle_origin=REQUEST_SCALEFORM_MOVIE handle_loaded=1 health_armour_method_dispatch=%u third_method_dispatch=%u underwater=%u active_game_movie_identity=unverified active_movie_visual_effect=unverified\r\n",
        g_minimapScaleformHandle,healthArmorQueued?1U:0U,thirdVisibilityQueued?1U:0U,underwaterContext?1U:0U);
       AppendRuntimeLog(g_owner,visibilityLine);
       visibilityLogged=true;
@@ -276,7 +280,7 @@ PublishRadarOverlayState(visible,h,a,third,healthColor,blue,thirdColor,separator
    logged=true;
   }
   if(visible&&!logged) {
-   AppendRuntimeLog(g_owner,"[GTa4StyleRadar] gameplay_ring_overlay=directional_three_segment_visual_test_candidate segment_layout=health_right_armor_bottom_ability_left health_fill=top_to_bottom armor_fill=right_to_left ability_and_oxygen_fill=top_to_bottom color_source=GET_HUD_COLOUR health_source=GET_ENTITY_HEALTH armor_source=GET_PED_ARMOUR special_ability_source=native_primary_special_ability_structure_reader_on_land underwater_air_source=GET_PLAYER_UNDERWATER_TIME_REMAINING_over_dive_start_baseline original_meter_visibility=suppressed original_meter_suppression=enabled pause_gate=IS_PAUSE_MENU_ACTIVE+GET_PAUSE_MENU_STATE+fresh_script_snapshot\r\n");
+   AppendRuntimeLog(g_owner,"[GTa4StyleRadar] gameplay_ring_overlay=directional_three_segment_visual_test_candidate segment_layout=health_right_armor_bottom_ability_left health_fill=top_to_bottom armor_fill=right_to_left ability_and_oxygen_fill=top_to_bottom color_source=GET_HUD_COLOUR health_source=GET_ENTITY_HEALTH armor_source=GET_PED_ARMOUR special_ability_source=native_primary_special_ability_structure_reader_on_land underwater_air_source=GET_PLAYER_UNDERWATER_TIME_REMAINING_over_dive_start_baseline original_meter_visibility=not_verified original_meter_method_dispatch=tracked_separately pause_gate=IS_PAUSE_MENU_ACTIVE+GET_PAUSE_MENU_STATE+fresh_script_snapshot\r\n");
    logged=true;
   }
   g_api.Wait(0);
@@ -329,7 +333,7 @@ void UnregisterScaleformProbe(HMODULE owner) noexcept {
   g_api.Unregister(owner);
  g_scriptMainEntered.store(false,std::memory_order_release);
  g_registrationAttempted.store(false,std::memory_order_release);
- g_owner=nullptr;g_scriptHookModule=nullptr;g_api={};
+ g_owner=nullptr;g_scriptHookModule=nullptr;g_minimapScaleformHandle=0;g_api={};
 }
 void SetScaleformProbeEnabled(bool enabled) noexcept {
  g_probeEnabled.store(enabled,std::memory_order_release);

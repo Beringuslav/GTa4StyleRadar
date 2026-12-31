@@ -21,6 +21,7 @@ namespace
     std::uint64_t g_returnBool = 1;
     std::uint64_t g_namedMovieLoaded = 1;
     std::uint64_t g_movieLoaded = 1;
+    std::uint64_t g_requestedMovieHandle = 51;
     int g_namedMovieHandle = 42;
     std::vector<NativeCallRecord> g_calls;
 
@@ -52,6 +53,9 @@ namespace
         static std::uint64_t result[1];
         switch (g_lastHash)
         {
+        case 0x11FE353CF9733E6FULL:
+            result[0] = g_requestedMovieHandle;
+            break;
         case 0x85F01B8D5B90570EULL:
             result[0] = g_movieLoaded;
             break;
@@ -110,10 +114,37 @@ int main()
     auto api = MakeApi();
     ScaleformNativeCalls calls(api);
     constexpr int handle = 37;
+    constexpr std::uint64_t requestMovieHash = 0x11FE353CF9733E6FULL;
     constexpr std::uint64_t movieLoadedHash = 0x85F01B8D5B90570EULL;
     constexpr std::uint64_t namedMovieLoadedHash = 0x9743BCCF7CD6E1F6ULL;
     const char* minimapMovieName = "minimap";
     int discoveredMovieHandle = 0;
+    int requestedMovieHandle = 0;
+    g_calls.clear();
+    g_requestedMovieHandle = 51;
+    Check(calls.TryRequestMovieHandle("minimap", requestedMovieHandle) &&
+        requestedMovieHandle == 51,
+        "ordinary Scaleform request returns its movie handle");
+    Check(g_calls.size() == 1 && g_calls[0].hash == requestMovieHash &&
+        g_calls[0].arguments.size() == 1 &&
+        g_calls[0].arguments[0] == static_cast<std::uint64_t>(
+            reinterpret_cast<std::uintptr_t>(minimapMovieName)),
+        "movie request forwards the exact name pointer");
+    g_calls.clear();
+    requestedMovieHandle = 99;
+    g_requestedMovieHandle = 0;
+    Check(!calls.TryRequestMovieHandle("minimap", requestedMovieHandle) &&
+        requestedMovieHandle == 0,
+        "movie request rejects a zero handle and clears output");
+    g_requestedMovieHandle = 51;
+    g_calls.clear();
+    Check(!calls.TryRequestMovieHandle(nullptr, requestedMovieHandle) &&
+        g_calls.empty(),
+        "null movie request is rejected without a native call");
+    Check(!calls.TryRequestMovieHandle("", requestedMovieHandle) &&
+        g_calls.empty(),
+        "empty movie request is rejected without a native call");
+
     g_calls.clear();
     g_namedMovieLoaded = 1;
     g_namedMovieHandle = 42;

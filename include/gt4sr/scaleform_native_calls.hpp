@@ -58,6 +58,10 @@ namespace gt4sr::runtime
         // It does not prove that the handle is the active game-owned HUD movie.
         // Uses HAS_SCALEFORM_MOVIE_LOADED(handle), not the HUD-component variant.
         bool IsMovieLoaded(int scaleformHandle) const noexcept;
+        // Requests the ordinary shared movie handle; the returned handle must
+        // still pass HAS_SCALEFORM_MOVIE_LOADED before method dispatch.
+        bool TryRequestMovieHandle(
+            const char* scaleformName, int& scaleformHandle) const noexcept;
         // Finds an already-loaded named movie and validates its returned handle.
         // The native writes the handle through an int* output argument.
         bool TryGetLoadedMovieHandleByName(

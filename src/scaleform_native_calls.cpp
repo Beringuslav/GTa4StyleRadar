@@ -6,6 +6,7 @@ namespace gt4sr::runtime
 {
     namespace
     {
+        constexpr std::uint64_t kRequestScaleformMovie = 0x11FE353CF9733E6FULL;
         constexpr std::uint64_t kHasScaleformMovieLoaded = 0x85F01B8D5B90570EULL;
         constexpr std::uint64_t kHasScaleformMovieNamedLoaded = 0x9743BCCF7CD6E1F6ULL;
         constexpr std::uint64_t kBeginScaleformMovieMethod = 0xF6E48914C7A8694EULL;
@@ -75,6 +76,28 @@ namespace gt4sr::runtime
         }
         return api_.Invoke(kHasScaleformMovieLoaded,
             { static_cast<std::uint64_t>(scaleformHandle) }) != 0;
+    }
+
+    bool ScaleformNativeCalls::TryRequestMovieHandle(
+        const char* scaleformName, int& scaleformHandle) const noexcept
+    {
+        scaleformHandle = 0;
+        if (scaleformName == nullptr || scaleformName[0] == '\0')
+        {
+            return false;
+        }
+
+        const std::uint64_t namePointer = static_cast<std::uint64_t>(
+            reinterpret_cast<std::uintptr_t>(scaleformName));
+        const int requestedHandle = static_cast<int>(api_.Invoke(
+            kRequestScaleformMovie, { namePointer }));
+        if (requestedHandle <= 0)
+        {
+            return false;
+        }
+
+        scaleformHandle = requestedHandle;
+        return true;
     }
 
     bool ScaleformNativeCalls::TryGetLoadedMovieHandleByName(

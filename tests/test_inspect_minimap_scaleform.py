@@ -267,6 +267,9 @@ class MinimapScaleformInspectorTests(unittest.TestCase):
             "if(kOriginalMeterSuppressionEnabled&&gameplayContext)", 1
         )[1].split("PublishRadarOverlayState", 1)[0]
         self.assertIn("if(minimapMovieLoaded)", suppression_branch)
+        self.assertIn("RequestOrCheckMinimapScaleformLoaded", source)
+        self.assertIn("minimap_scaleform_request_attempted", source)
+        self.assertIn("original_meter_visibility=not_verified", source)
         self.assertIn("ApplyOriginalMinimapHealthArmorVisibilityOverride", suppression_branch)
         self.assertIn("ApplyOriginalMinimapUnderwaterVisibilityOverride", suppression_branch)
         self.assertIn("ApplyOriginalMinimapLandVisibilityOverride", suppression_branch)
