@@ -32,3 +32,33 @@
 - Preserve the original gameplay map renderer, `radarmasksm`, `radarmasklg`, pause-map behavior and all existing meter readers.
 - No new executable-version allowlist or Script Hook V version inference is permitted.
 - This record describes the observed regression and planned correction; it does not claim that the renderer has already been fixed.
+
+
+## Follow-up regression confirmed in build #432 (2026-12-31)
+
+The user tested build #432 and reported that the disc artwork became too small (its left edge nearly fails to reach the minimap boundary), the central field is now completely empty instead of the intended lightly translucent black mask, and none of the three status fills are visible.
+
+The supplied runtime log confirms:
+- the Present callback is invoked;
+- the asset loads and the runtime marks its alpha mask and white field as usable;
+- health and armor publish as 1.0;
+- the land special-ability reader is valid and publishes a changing value (about 0.0114 at the first visible sample);
+- the named game-owned minimap Scaleform identity remains unverified, so original meter suppression must remain disabled.
+
+The log does not prove that the renderer's three fill meshes are visually correct. The user explicitly rejects build #432 as a major regression.
+
+### New source-level findings
+
+- Build #432 changed the artwork radius from `mapRadius / fieldRadiusRatio` to `mapRadius`. With the logged fallback ratio 0.736, this reduces the intended full artwork footprint by approximately 26.4%. The correction must restore `mapRadius / fieldRadiusRatio` while keeping the unsupported horizontal stretch (1.12) and rightward offset (0.045) removed. This restores the authored white-field radius to the gameplay minimap radius without repeating the previous horizontal overshoot.
+- The current base-disc shader multiplies source alpha by `(1 - whiteField)`, making the entire authored white meter field fully transparent. That is why the center appears as an empty hole. The field must instead render as a black translucent layer, preserving its original source alpha and the disc opacity multiplier; it must not be output as white or discarded.
+- The existing active-fill shader already uses the same source texture and combines its white-field selection with source alpha. Keep this shared texture/UV path and retain source alpha; do not generate a second mask or turn the field opaque.
+- WARP tests currently assert that the white meter field is transparent in the base pass. Those assertions encode the regression and must be replaced with checks for a black translucent field. Add explicit low-alpha coverage for all three filled sectors, not only one sample sector.
+- The user-provided runtime image itself is not present in the repository or Library. Do not claim its exact pixel values beyond the runtime log and the established synthetic WARP fixture.
+
+### Required correction for the next renderer build
+
+1. Restore the full artwork scale using the current resolved ratio: `pixelsPerUnit = mapRadius / fieldRadiusRatio`.
+2. Keep `horizontalScale = 1.0` and no rightward offset.
+3. Draw the white RGB mask field as translucent black in the base-disc pass, preserving source alpha and disc opacity. Keep the existing same-texture alpha/white-field mask for troughs and active fills.
+4. Keep all three troughs and fills inside the three fixed sectors; verify health-right, armor-bottom, ability/oxygen-left using low-alpha WARP pixel readback.
+5. Keep original horizontal meter visibility unchanged until a successful in-game test verifies all three radial sectors.
