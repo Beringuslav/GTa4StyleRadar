@@ -1,6 +1,6 @@
 # Independent GTA V Legacy radar rendering analysis
 
-Status: original-solution research plan. No runtime hook is approved, no game-specific address or signature is asserted, and no in-game renderer behavior is claimed as verified.
+Status: original-solution research plan. No map/blip/GPS renderer or clipping hook is approved, no renderer address/signature is asserted, and no in-game renderer behavior is claimed as verified. The special-ability reader is a separate experimental read-only path using signature-selected structure access.
 
 ## 1. Objective and non-negotiable boundaries
 
@@ -14,17 +14,17 @@ In scope:
 
 Out of scope:
 - pause-menu map and all pause-map rendering/layout;
-- editing or replacing `minimap.gfx`;
+- runtime patching or replacing `minimap.gfx`; the user-supplied modified gameplay movie is a candidate manual integration asset only after binary comparison and validation; pause-menu map assets remain untouched;
 - changing any `graphics.ytd` entries other than the two user-approved manual mask replacements (`radarmasksm` and `radarmasklg`);
 - replacing the original map with a static or separately reconstructed map;
 - enumerating known blips and repositioning them from script;
-- importing another mod's code, signatures, offsets, symbols, or undocumented implementation details without permission and a suitable license.
+- importing third-party code, signatures, offsets, symbols, or undocumented implementation details without permission and a suitable license. Explicit exception: the user's own `Beringuslav/Bully-ish-HudUi` source is approved as a visual-rendering reference for disc texture/alpha, wave math, colours and shared-anchor logic; do not copy its RenderWare calls, game-specific hooks/addresses, or binary assets.
 
 The original game must continue to own map projection, map tiles, blip registration/filtering/priority/sprite/colour/alpha/fade/scale, mission semantics, GPS destination and route generation, rotation, zoom, perspective, and contextual radar behavior.
 
 ## 2. Source policy
 
-Primary technical target: the user's installed standalone GTA V Legacy executable, when it can be inspected and tested.
+Primary technical target: standalone GTA V Legacy across supported executable profiles; use the user's owned installation for controlled runtime tests when available.
 
 Permitted supporting sources:
 - the project's independently authored code, tests, and documented observations;
@@ -49,7 +49,7 @@ Questions:
 - At what point is its viewport established, and which state distinguishes small gameplay radar from expanded gameplay radar?
 - Is any mask or clip state shared with pause-map rendering?
 
-Required result: a build-specific, independently validated render-stage description showing that the candidate affects gameplay map imagery only. Texture masks alone do not prove clipping of other content.
+Required result: an independently validated render-stage description for each supported executable profile, showing that the candidate affects gameplay map imagery only. Texture masks alone do not prove clipping of other content.
 
 ### B. Blips, icons, and off-screen indicators
 
@@ -89,7 +89,7 @@ Required result: preserve satnav, air meter, aircraft indicators, labels, and un
 
 ### E. Original meter rendering and presentation
 
-The original minimap Scaleform remains the source of the game's live health, armor, ability and air updates. Determine whether its existing clips, transforms, masks or layout variants can be adapted to the circular presentation while retaining original update, warning and transition behavior. The current prototype already uses an experimental D3D11 Present renderer for the ASI-owned ring. It samples the original ability fill from the rendered frame on land; underwater it uses GET_PLAYER_UNDERWATER_TIME_REMAINING normalized against a per-dive starting value. This is a fallback presentation experiment, not permission to replace or disable the original update path. Continue investigating a direct original-Scaleform presentation adaptation, and do not claim the custom renderer is production-verified. A Present overlay is never a substitute for clipping the original map, blips or GPS.
+Preserve original game state and contextual behavior. The current experimental value paths are: health and armour through their live natives; land special ability through a guarded, read-only primary-ability structure resolver that selects the single-slot pointer or dual-slot accessor layout from unique executable signatures; and underwater oxygen through `GET_PLAYER_UNDERWATER_TIME_REMAINING` normalized against a per-dive starting value. The original minimap Scaleform remains responsible for contextual ability/air handoff, warning animations and unrelated HUD elements; the ASI submits separate visibility methods to suppress the original meter artwork. The D3D11 Present renderer draws the ASI-owned ring and no longer samples the original ability pixels. This presentation path remains experimental and is not production-verified. A Present overlay is never a substitute for clipping the original map, blips or GPS.
 
 Before accepting or extending this path, verify:
 - callback timing relative to the game's HUD composition;
@@ -107,7 +107,7 @@ The following are ordered research hypotheses, not claims about the target execu
 
 1. **Find a common original clip.** Determine whether a game-owned circular clip/stencil can be applied around the complete gameplay radar composition, including map, blips, and GPS. This is the preferred result only if verified.
 2. **Find shared internal render stages.** If the three paths differ, identify separate original submission stages and apply narrow, independently validated clipping at each one.
-3. **Preserve the original meter system first.** Keep the game's own Scaleform update and rendering path for health, armor, special ability and air. Only consider a custom meter renderer if the target-build movie cannot provide the required circular presentation without modifying `minimap.gfx`, and record that limitation before choosing the fallback.
+3. **Preserve original game-state updates.** Keep the game's own health, armour, ability and air state updates and contextual Scaleform handoff. The current ASI-owned ring is a separate presentation experiment; it must not write to or replace the original meter state. Its read-only ability structure resolver and per-dive oxygen ratio remain subject to runtime validation.
 4. **Fail closed.** If no narrow, verifiable hook exists for a required path, leave that feature disabled rather than installing a speculative hook.
 
 Do not use an external mask overlay as a substitute for clipping. Do not replace the radar with a captured texture or a hand-drawn map.
@@ -131,7 +131,7 @@ For every candidate integration point, keep a record containing:
 
 | Field | Required evidence |
 |---|---|
-| Target | Exact GTA V Legacy executable build and PE identity |
+| Target | Supported executable profile and PE identity |
 | Purpose | Independently established function/render-pass responsibility |
 | Provenance | How the candidate was found; no borrowed signatures or undocumented third-party inference |
 | Context | Caller/call-site and surrounding control flow |
@@ -168,25 +168,25 @@ Compilation, a matching byte pattern, or a successful ASI load is not runtime pr
 | HUD colour setting changed | Ring uses the corresponding live game colours |
 | Low health | Health segment follows the original low-health colour transition |
 | Special ability charging/depleting | Segment follows the actual live meter value |
-| Unknown executable build | Runtime hooks remain disabled |
+| Unrecognized or unsupported executable profile | Runtime hooks remain disabled |
 | Missing ring texture | Clear diagnostic; no crash |
 
 ## 8. Current repository status
 
-The current repository has pure C++ geometry helpers, a radar-scope policy model, tests, bootstrap code, and diagnostics. The ASI resolves Script Hook V APIs at runtime and registers its script thread outside `DllMain`. The script thread reads health, armor, underwater context and HUD palette colours, requests the game's `minimap` Scaleform movie, and submits only `SET_HEALTH_ARMOUR_BAR_VISIBLE(false)`. The D3D11 Present callback asynchronously reads a minimap-stage crop and samples the original yellow ability fill for the left segment on land; underwater the left segment uses `GET_PLAYER_UNDERWATER_TIME_REMAINING` normalized against the remaining-time value captured at dive start. The ASI-owned ring renderer uses `radardisc.png` and the adapted wave-fill mechanics. The ability sampler rejects isolated one-column colour noise, expires accepted values after 30 frames, and requires three consecutive missing samples before treating a previously established fill as empty. The underwater baseline ratio is a proxy for the original 0–100 air display and is not yet verified against `SET_AIR_BAR`; it uses no fixed air maximum or undocumented memory offset. `EnableWaveEffect` controls only the fill-edge animation. The oxygen segment changes to the HUD red warning colour below 33%, matching the documented original threshold.
+The current repository has pure C++ geometry helpers, a radar-scope policy model, tests, bootstrap code, and diagnostics. The ASI resolves Script Hook V APIs at runtime and registers its script thread outside `DllMain`. The script thread reads health, armour, underwater context and HUD palette colours, requests the game's `minimap` Scaleform movie, and submits the health/armour visibility request. On land it reads the primary ability meter through the signature-selected single-slot/dual-slot structure resolver; the D3D11 Present callback only draws the ASI-owned ring and does not sample the original ability pixels. Underwater, the left segment uses `GET_PLAYER_UNDERWATER_TIME_REMAINING` normalized against the remaining-time value captured at dive start. The ring renderer uses the required external `radardisc.png` alpha mask and the adapted wave-fill mechanics. The old pixel sampler and D3D11 readback remain test-only and are not compiled into the production ASI target. The underwater baseline ratio is a proxy for the original 0–100 air display and is not yet verified against `SET_AIR_BAR`; it uses no fixed air maximum. `EnableWaveEffect` controls only the fill-edge animation. The oxygen segment changes to the HUD red warning colour below 33%, matching the documented original threshold.
 
-This runtime remains experimental and has not been validated in game. The health/armour visibility request's visual effect is unverified. On land, the ability clip remains visible because its rendered fill is the current read-only value source. Underwater, the runtime calls `HIDE_AIR_BAR()` followed by `SET_ABILITY_BAR_VISIBLE(false)`; the left segment instead uses the per-dive remaining-breath ratio, whose equivalence to the original `SET_AIR_BAR` display is unverified. The visual effects of these calls, the Present callback's actual ordering, gameplay-only timing, screen placement, alpha appearance and pause-map exclusion are also unverified. The current map crop uses the small gameplay radar layout; expanded-radar support is not established.
+This runtime remains experimental and has not been validated in game. The health/armour visibility request's visual effect is unverified. On land, the original ability clip is hidden after the air-hide/rescale handoff and its value is read from the guarded structure resolver. Underwater, the runtime calls `HIDE_AIR_BAR()` followed by `SET_ABILITY_BAR_VISIBLE(false)` on each sample; the left segment uses the per-dive remaining-breath ratio, whose equivalence to the original `SET_AIR_BAR` display is unverified. The visual effects of these calls, the Present callback's actual ordering, gameplay-only timing, screen placement, alpha appearance and pause-map exclusion are also unverified. The current map crop uses the small gameplay radar layout; expanded-radar support is not established.
 
 No claim is made that the current ASI:
 - clips map imagery, blips, off-screen indicators, player arrow, area/radius markers, or GPS in game;
-- has a target-build-verified map/blip/GPS render hook or a common circular clip;
-- hides all original status artwork (only the health/armour setter is submitted; ability/air remain visible);
-- has visually verified health/armour suppression or fully suppresses the original Scaleform meters;
-- reads a native special-ability scalar or native oxygen seconds; the third segment is an experimental pixel-derived visual sample;
+- has a supported-profile-verified map/blip/GPS render hook or a common circular clip;
+- has in-game-confirmed suppression of all original status artwork (health/armour, ability and air visibility methods are submitted, but their visual effect is unverified);
+- has visually verified health/armour/ability/air suppression or proven complete suppression of the original Scaleform meters;
+- reads a documented native special-ability scalar or native oxygen seconds; land ability uses an experimental read-only internal structure resolver and underwater oxygen uses a per-dive remaining-time proxy;
 - supports the expanded gameplay radar or a whole-radar top/bottom position transform;
 - has in-game-proven pause-map isolation, even though the pause map is explicitly out of scope and the runtime checks the pause-menu state.
 
-The next implementation gates are to establish (1) a reliable third-meter value path that can continue after the original ability/air artwork is hidden, (2) a target-build-verified clipping mechanism covering map imagery, every applicable blip/indicator and GPS while excluding the pause map, and (3) expanded gameplay-radar behavior. The agreed whole-radar `Position=0/1` option is deliberately deferred until the end, after the other radar functions are complete. No `HIDE_HEALTH_ARMOUR()` / `SHOW_HEALTH_ARMOUR()` diagnostic is part of the current workflow.
+The next implementation gates are to (1) validate the signature-selected ability reader across supported executable profiles and compare the underwater ratio with the original `SET_AIR_BAR` display; (2) establish a narrowly scoped clipping mechanism covering map imagery, every applicable blip/indicator and GPS while excluding the pause map; and (3) establish expanded gameplay-radar behavior. The agreed whole-radar `Position=0/1` option is deliberately deferred until the end, after the other radar functions are complete. No `HIDE_HEALTH_ARMOUR()` / `SHOW_HEALTH_ARMOUR()` diagnostic is part of the current workflow.
 
 
 ## 9. Comparative reference: shared radar anchor in Bully-ish-HudUi
