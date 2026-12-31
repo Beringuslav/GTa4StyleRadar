@@ -8,7 +8,7 @@ namespace gt4sr::radar
     // HUD_RADAR height = 0.211 of the display viewport height.
     inline constexpr double kGta4HdRadarHeightRatio = 0.211;
     // Normalized rightward correction, refined by the user's follow-up alignment observation.
-    inline constexpr double kRadarArtworkHorizontalOffsetRatio = 0.007;
+    inline constexpr double kRadarArtworkHorizontalOffsetRatio = 0.008;
 
     struct RadarArtworkLayout
     {

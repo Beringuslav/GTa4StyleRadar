@@ -158,7 +158,7 @@ For the PC-oriented reference, use the [HD] HUD_RADAR entry from the supplied GT
 
 This preserves a true circle on 16:9, 21:9, 32:9 and other aspect ratios; viewport width must not independently enlarge the circle.
 
-The center starts from the GTA V gameplay minimap mask bounds and applies a small normalized rightward correction (`0.007 × viewport width`), refining the initial #503 alignment correction after the user observed a remaining sliver of empty space below the disc. This is a small additional rightward shift; it does not change diameter. This changes position only, not diameter. GTA IV's `0.064,0.745` position is not copied into GTA V because the two games' HUD coordinate origins, safe-area rules and radar transforms have not been proven equivalent. GTA V continues to own map projection, blips, icons and GPS.
+The center starts from the GTA V gameplay minimap mask bounds and applies a small normalized rightward correction (`0.008 × viewport width`), refining the initial #503 alignment correction after the user observed a remaining sliver of empty space below the disc. A further 0.001 × viewport-width shift (0.1 percentage point) was applied after the user's latest alignment request; it changes position only, not diameter. This changes position only, not diameter. GTA IV's `0.064,0.745` position is not copied into GTA V because the two games' HUD coordinate origins, safe-area rules and radar transforms have not been proven equivalent. GTA V continues to own map projection, blips, icons and GPS.
 
 The HD radar-blip and map-blip dimensions are recorded separately above as reference data; they are not used to resize GTA V's native blips. Their rendering remains under GTA V control.
 
