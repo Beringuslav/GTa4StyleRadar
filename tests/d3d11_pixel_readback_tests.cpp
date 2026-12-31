@@ -361,28 +361,34 @@ namespace
         settings.subdivisionsAcrossBand = 64;
         settings.subdivisionsPerFullCircle = 128;
 
-        gt4sr::assets::Rgba8Image opaqueMask{};
-        opaqueMask.width = 16;
-        opaqueMask.height = 16;
-        opaqueMask.pixels.resize(16u * 16u * 4u);
+        gt4sr::assets::Rgba8Image ringArtwork{};
+        ringArtwork.width = 16;
+        ringArtwork.height = 16;
+        ringArtwork.pixels.resize(16u * 16u * 4u, 0);
         for (std::size_t y = 0; y < 16; ++y)
         {
             for (std::size_t x = 0; x < 16; ++x)
             {
+                const double dx = static_cast<double>(x) + 0.5 - 8.0;
+                const double dy = static_cast<double>(y) + 0.5 - 8.0;
+                const double radius = std::sqrt(dx * dx + dy * dy);
+                const bool ringPixel = radius >= 6.5 && radius <= 8.0;
                 const std::size_t offset = (y * 16 + x) * 4;
-                const bool whiteMeterField =
-                    x >= 2 && x <= 13 && y >= 2 && y <= 13;
-                const std::uint8_t channel = whiteMeterField ? 255 : 0;
-                opaqueMask.pixels[offset + 0] = channel;
-                opaqueMask.pixels[offset + 1] = channel;
-                opaqueMask.pixels[offset + 2] = channel;
-                opaqueMask.pixels[offset + 3] = 255;
+                ringArtwork.pixels[offset + 0] = 0;
+                ringArtwork.pixels[offset + 1] = 0;
+                ringArtwork.pixels[offset + 2] = 0;
+                ringArtwork.pixels[offset + 3] = ringPixel ? 255 : 0;
             }
         }
 
+        if (!Check(ringArtwork.HasUsableAlphaMask(),
+            "canonical black ring artwork has a usable authored alpha silhouette"))
+        {
+            return false;
+        }
         D3D11RingRenderer renderer;
-        if (!Check(renderer.Initialize(device, context, opaqueMask),
-            "D3D11 ring renderer initializes with an opaque test mask on WARP"))
+        if (!Check(renderer.Initialize(device, context, ringArtwork),
+            "D3D11 ring renderer initializes black ring artwork on transparency"))
         {
             return false;
         }
@@ -626,21 +632,21 @@ namespace
 
         // Meter fill opacity is controlled by meter state and geometry,
         // never by the alpha channel of either artwork layer.
-        gt4sr::assets::Rgba8Image translucentMask{};
-        translucentMask.width = 1;
-        translucentMask.height = 1;
-        translucentMask.pixels = { 255, 255, 255, 35 };
-        D3D11RingRenderer translucentMaskRenderer;
-        if (!Check(translucentMaskRenderer.Initialize(
-            device, context, translucentMask),
-            "D3D11 renderer initializes a translucent interior alpha mask"))
+        gt4sr::assets::Rgba8Image translucentArtwork{};
+        translucentArtwork.width = 1;
+        translucentArtwork.height = 1;
+        translucentArtwork.pixels = { 255, 255, 255, 35 };
+        D3D11RingRenderer translucentArtworkRenderer;
+        if (!Check(translucentArtworkRenderer.Initialize(
+            device, context, translucentArtwork),
+            "D3D11 renderer initializes translucent front artwork for alpha-compositing checks"))
         {
             return false;
         }
         D3D11RingRenderStyle translucentMeterStyle = style;
         translucentMeterStyle.discTint.a = 0;
         context->ClearRenderTargetView(target.Get(), clearColor);
-        if (!Check(translucentMaskRenderer.Render(
+        if (!Check(translucentArtworkRenderer.Render(
             target.Get(), plan, translucentMeterStyle, settings),
             "meter fills preserve the source artwork alpha without disc-layer overlap"))
         {
@@ -689,7 +695,7 @@ namespace
             return false;
         }
         context->ClearRenderTargetView(target.Get(), clearColor);
-        if (!Check(translucentMaskRenderer.Render(
+        if (!Check(translucentArtworkRenderer.Render(
             target.Get(), threeSectorPlan, threeSectorStyle, settings),
             "all three status fills render through the shared low-alpha source mask"))
         {
@@ -751,7 +757,7 @@ namespace
             return false;
         }
         context->ClearRenderTargetView(target.Get(), clearColor);
-        if (!Check(translucentMaskRenderer.Render(
+        if (!Check(translucentArtworkRenderer.Render(
             target.Get(), emptyDiscPlan, style, settings),
             "translucent authored-RGB disc renders without meter overlays"))
         {
@@ -796,7 +802,7 @@ namespace
             Rgba8{ 13, 47, 25, 255 }
         };
         context->ClearRenderTargetView(target.Get(), clearColor);
-        if (!Check(translucentMaskRenderer.Render(
+        if (!Check(translucentArtworkRenderer.Render(
             target.Get(), emptyDiscPlan, translucentTroughStyle, settings),
             "geometry-driven dark-green trough keeps its colour and opacity independently of front artwork alpha"))
         {
@@ -868,15 +874,15 @@ namespace
         // The top-right quadrant of this artwork texture is fully transparent. Its
         // alpha must not clip geometry-driven meter fills; the separate opaque
         // bottom-left quadrant provides a second independent fill sample.
-        gt4sr::assets::Rgba8Image quadrantMask{};
-        quadrantMask.width = 4;
-        quadrantMask.height = 4;
-        quadrantMask.pixels.resize(4 * 4 * 4, 255);
+        gt4sr::assets::Rgba8Image quadrantArtwork{};
+        quadrantArtwork.width = 4;
+        quadrantArtwork.height = 4;
+        quadrantArtwork.pixels.resize(4 * 4 * 4, 255);
         for (std::size_t y = 0; y < 2; ++y)
         {
             for (std::size_t x = 2; x < 4; ++x)
             {
-                quadrantMask.pixels[(y * 4 + x) * 4 + 3] = 0;
+                quadrantArtwork.pixels[(y * 4 + x) * 4 + 3] = 0;
             }
         }
 
@@ -893,7 +899,7 @@ namespace
         }
 
         D3D11RingRenderer geometryRenderer;
-        if (!Check(geometryRenderer.Initialize(device, context, quadrantMask),
+        if (!Check(geometryRenderer.Initialize(device, context, quadrantArtwork),
             "D3D11 ring renderer initializes the transparent-quadrant artwork texture") )
         {
             return false;
@@ -945,7 +951,7 @@ namespace
         context->ClearRenderTargetView(target.Get(), clearColor);
         if (!Check(geometryRenderer.Render(
             target.Get(), geometryPlan, style, staticSettings),
-            "the same alpha mask is applied with static fill geometry"))
+            "static fill geometry remains independent of artwork alpha"))
         {
             return false;
         }
