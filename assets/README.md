@@ -43,5 +43,13 @@ Open the archive at the selected location and replace its existing `minimap.gfx`
 
 - `radarmasksm.png` — reference image for the small gameplay radar mask (`radarmasksm` entry in `graphics.ytd`).
 - `radarmasklg.png` — reference image for the expanded gameplay radar mask (`radarmasklg` entry in `graphics.ytd`).
+in mods folder
+```text
+\mods\update\update.rpf\x64\textures
+```
+or in game-root
+```text
+update\update.rpf\x64\textures
+```
 
 These are separate from the disc artwork layers. They are source images for manually replacing only the matching entries in the user's `graphics.ytd`, if target-build research confirms that this is required. Do not replace the whole dictionary or modify pause-map entries. See the README's "Optional manual radar-mask preparation" section for the example archive paths and precautions.
