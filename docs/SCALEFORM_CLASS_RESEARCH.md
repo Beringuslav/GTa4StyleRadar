@@ -234,3 +234,19 @@ ScriptHookVDotNet's public `Scaleform.RequestMovie` documentation states that on
 This does **not** prove that a handle obtained by the standalone ASI is the exact movie instance currently drawn by the gameplay HUD. The wrapper's `FromHandle` validation also uses ScriptHookVDotNet-specific native validation and script-resource management; those checks are not an ASI identity mechanism. The runtime must continue to log `active_game_movie_identity=unverified` until the target Legacy build provides direct evidence tying the returned handle to the live gameplay HUD movie and a controlled visual change confirms the effect.
 
 Reference: [ScriptHookVDotNet `Scaleform.cs`](https://github.com/scripthookvdotnet/scripthookvdotnet/blob/main/source/scripting_v3/GTA/Scaleform.cs) (`RequestMovie` and `FromHandle`).
+
+
+## Runtime native-hash audit — Scaleform loaded-state check (2026-12-31)
+
+A source audit found that the current src/scaleform_runtime_probe.cpp assigns 0xDF6E5987D2B4D140 to kHasScaleformMovieLoaded and passes it a Scaleform movie handle. This is the wrong native for that argument: public GTA V native catalogs identify this hash as HAS_SCALEFORM_SCRIPT_HUD_MOVIE_LOADED(int hudComponent), which takes a scripted HUD component ID.
+
+The correct standalone GTA V native for checking a requested Scaleform movie handle is HAS_SCALEFORM_MOVIE_LOADED(int scaleformHandle), hash 0x85F01B8D5B90570E. The two functions are distinct and must not be interchanged. The current wrong call could therefore produce a false loaded-state result or otherwise invalidate the probe's handle lifecycle checks when the gated path is enabled.
+
+This finding is a static native-contract correction, not proof that the returned REQUEST_SCALEFORM_MOVIE("minimap") handle is the game-owned gameplay HUD movie. Active movie identity remains unverified, and kGameplayOverlayEnabled=false must remain in place.
+
+References:
+- GTA V native catalogue listing the handle-based HAS_SCALEFORM_MOVIE_LOADED as 0x85F01B8D5B90570E: https://pyloaderv.readthedocs.io/en/latest/reference/natives/graphics.html
+- GTA V native catalogue listing HAS_SCALEFORM_SCRIPT_HUD_MOVIE_LOADED(int hudComponent) as 0xDF6E5987D2B4D140: https://lsmp.gg/docs/natives/graphics/has-scaleform-script-hud-movie-loaded
+- Independent build-native listing distinguishing both functions: https://gist.github.com/fingaweg/1d41ef267fe8a72eafe1de29e971e0ac
+
+The follow-up code change must update the hash and add a regression test that asserts the exact native hash used for handle-loaded checks. It must not enable the gameplay overlay or issue visibility calls.
