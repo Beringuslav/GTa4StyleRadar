@@ -64,7 +64,7 @@ _ATTACH_MOVIE_CALL_RE = re.compile(
 )
 
 _DISPLAY_LIST_OPERATION_RE = re.compile(
-    r"""(?:(?P<receiver>(?:this\\s*\\.\\s*)?[A-Za-z_$][\\w$]*(?:\\s*\\.\\s*[A-Za-z_$][\\w$]*)*)\\s*\\.\\s*)?(?P<operation>setMask|addChildAt|addChild|removeChild|removeMovieClip|swapDepths|createEmptyMovieClip)\\s*\\(""",
+    r"""(?:(?P<receiver>(?:this\s*\.\s*)?[A-Za-z_$][\w$]*(?:\s*\.\s*[A-Za-z_$][\w$]*)*)\s*\.\s*)?(?P<operation>setMask|addChildAt|addChild|removeChild|removeMovieClip|swapDepths|createEmptyMovieClip)\s*\(""",
     re.IGNORECASE,
 )
 
@@ -489,9 +489,9 @@ def _extract_display_list_operations(
             operations.append(
                 {
                     "method": method_name,
-                    "line": body.count("\\n", 0, match.start()) + 1,
+                    "line": body.count("\n", 0, match.start()) + 1,
                     "receiver": (
-                        re.sub(r"\\s+", "", match.group("receiver"))
+                        re.sub(r"\s+", "", match.group("receiver"))
                         if match.group("receiver")
                         else None
                     ),
