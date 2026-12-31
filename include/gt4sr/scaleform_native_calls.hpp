@@ -49,12 +49,14 @@ namespace gt4sr::runtime
     // Underwater, HIDE_AIR_BAR performs Rockstar's rescale/handoff logic; then
     // hide the ability clip it may have restored. Reapply while submerged.
     bool ApplyOriginalMinimapUnderwaterVisibilityOverride(
-        const ScriptHookVApi& api, int scaleformHandle) noexcept;
+        const ScriptHookVApi& api, int scaleformHandle,
+        int* abilityMethodReturnHandle = nullptr) noexcept;
 
     // On land, run the original air-hide/rescale handoff, then explicitly hide
     // ability as in the modified MINIMAP.as contextual meter logic.
     bool ApplyOriginalMinimapLandVisibilityOverride(
-        const ScriptHookVApi& api, int scaleformHandle) noexcept;
+        const ScriptHookVApi& api, int scaleformHandle,
+        int* abilityMethodReturnHandle = nullptr) noexcept;
     bool ApplyOriginalMinimapAbilityVisibilityOverride(
         const ScriptHookVApi& api, int scaleformHandle) noexcept;
 
@@ -80,6 +82,17 @@ namespace gt4sr::runtime
             int scaleformHandle,
             const char* methodName,
             bool value) const noexcept;
+        // Queues a Boolean method and obtains the asynchronous Scaleform
+        // return-value handle. The method result must be polled separately.
+        bool CallBoolReturning(
+            int scaleformHandle,
+            const char* methodName,
+            bool value,
+            int& returnValueHandle) const noexcept;
+        bool IsReturnValueReady(int returnValueHandle) const noexcept;
+        bool GetReturnValueBool(
+            int returnValueHandle,
+            bool& value) const noexcept;
 
     private:
         bool Begin(int scaleformHandle, const char* methodName) const noexcept;

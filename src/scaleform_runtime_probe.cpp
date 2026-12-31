@@ -86,6 +86,9 @@ void RunRadarStateSampler() {
  bool abilityReaderValid=false;
  int visibilityMovieHandle=0;
  bool visibilityContextKnown=false,lastAppliedUnderwater=false;
+ int abilityVisibilityReturnHandle=0;
+ ULONGLONG abilityVisibilityReturnRequestedAt=0;
+ bool abilityVisibilityReturnLogged=false;
  while(g_running.load(std::memory_order_acquire)) {
   if(!callbackInvocationLogged&&WasRadarOverlayCallbackInvoked()) {
    AppendRuntimeLog(g_owner,"[GTa4StyleRadar] present_callback_invoked=1\r\n");
@@ -175,12 +178,19 @@ void RunRadarStateSampler() {
       visibilityContextKnown=false;
       lastAppliedUnderwater=false;
       visibilityLogged=false;
+      abilityVisibilityReturnHandle=0;
+      abilityVisibilityReturnRequestedAt=0;
+      abilityVisibilityReturnLogged=false;
      }
      bool thirdVisibilityQueued=false;
      if(!visibilityContextKnown) {
       thirdVisibilityQueued=underwaterContext
-       ?ApplyOriginalMinimapUnderwaterVisibilityOverride(g_api,g_minimapScaleformHandle)
-       :ApplyOriginalMinimapLandVisibilityOverride(g_api,g_minimapScaleformHandle);
+       ?ApplyOriginalMinimapUnderwaterVisibilityOverride(
+          g_api,g_minimapScaleformHandle,&abilityVisibilityReturnHandle)
+       :ApplyOriginalMinimapLandVisibilityOverride(
+          g_api,g_minimapScaleformHandle,&abilityVisibilityReturnHandle);
+      if(abilityVisibilityReturnHandle>0)
+       abilityVisibilityReturnRequestedAt=now;
       if(thirdVisibilityQueued) {
        lastAppliedUnderwater=underwaterContext;
        visibilityContextKnown=true;
@@ -190,7 +200,10 @@ void RunRadarStateSampler() {
        g_api,g_minimapScaleformHandle);
       if(thirdVisibilityQueued)lastAppliedUnderwater=true;
      } else if(lastAppliedUnderwater) {
-      thirdVisibilityQueued=ApplyOriginalMinimapLandVisibilityOverride(g_api,g_minimapScaleformHandle);
+      thirdVisibilityQueued=ApplyOriginalMinimapLandVisibilityOverride(
+       g_api,g_minimapScaleformHandle,&abilityVisibilityReturnHandle);
+      if(abilityVisibilityReturnHandle>0)
+       abilityVisibilityReturnRequestedAt=now;
       if(thirdVisibilityQueued)lastAppliedUnderwater=false;
      } else {
       thirdVisibilityQueued=ApplyOriginalMinimapAbilityVisibilityOverride(
@@ -198,6 +211,26 @@ void RunRadarStateSampler() {
      }
      const bool healthArmorQueued=ApplyOriginalMinimapHealthArmorVisibilityOverride(
       g_api,g_minimapScaleformHandle);
+     if(!abilityVisibilityReturnLogged&&abilityVisibilityReturnHandle>0) {
+      ScaleformNativeCalls returnCalls(g_api);
+      bool methodResult=false;
+      if(returnCalls.GetReturnValueBool(abilityVisibilityReturnHandle,methodResult)) {
+       char returnLine[320]{};
+       std::snprintf(returnLine,sizeof(returnLine),
+        "[GTa4StyleRadar] ability_visibility_method_return=ready method=SET_ABILITY_BAR_VISIBLE value=%u return_handle=%d active_game_movie_identity=unverified\\r\\n",
+        methodResult?1U:0U,abilityVisibilityReturnHandle);
+       AppendRuntimeLog(g_owner,returnLine);
+       abilityVisibilityReturnLogged=true;
+      } else if(now>=abilityVisibilityReturnRequestedAt&&
+                now-abilityVisibilityReturnRequestedAt>=2000) {
+       char returnLine[256]{};
+       std::snprintf(returnLine,sizeof(returnLine),
+        "[GTa4StyleRadar] ability_visibility_method_return=timeout return_handle=%d active_game_movie_identity=unverified\\r\\n",
+        abilityVisibilityReturnHandle);
+       AppendRuntimeLog(g_owner,returnLine);
+       abilityVisibilityReturnLogged=true;
+      }
+     }
      if((thirdVisibilityQueued||healthArmorQueued)&&!visibilityLogged) {
       char visibilityLine[384]{};
       std::snprintf(visibilityLine,sizeof(visibilityLine),

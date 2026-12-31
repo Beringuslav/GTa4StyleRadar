@@ -11,6 +11,9 @@ namespace gt4sr::runtime
         constexpr std::uint64_t kScaleformMovieMethodAddParamFloat = 0xD69736AAE04DB51AULL;
         constexpr std::uint64_t kScaleformMovieMethodAddParamInt = 0xC3D0841A0CC546A6ULL;
         constexpr std::uint64_t kEndScaleformMovieMethod = 0xC6796A8FFA375E53ULL;
+        constexpr std::uint64_t kEndScaleformMovieMethodReturnValue = 0xC50AA39A577AF886ULL;
+        constexpr std::uint64_t kIsScaleformMovieMethodReturnValueReady = 0x768FF8961BA904D6ULL;
+        constexpr std::uint64_t kGetScaleformMovieMethodReturnValueBool = 0xD80A80346A45D761ULL;
 
         bool IsSupported(ScaleformParameterType type) noexcept
         {
@@ -129,6 +132,56 @@ namespace gt4sr::runtime
             methodName,
             { ScaleformParameter::Boolean(value) });
     }
+    bool ScaleformNativeCalls::CallBoolReturning(
+        int scaleformHandle,
+        const char* methodName,
+        bool value,
+        int& returnValueHandle) const noexcept
+    {
+        returnValueHandle = 0;
+        if (!Begin(scaleformHandle, methodName))
+        {
+            return false;
+        }
+
+        api_.Invoke(
+            kScaleformMovieMethodAddParamBool,
+            { value ? 1ULL : 0ULL });
+
+        returnValueHandle = static_cast<int>(
+            api_.Invoke(kEndScaleformMovieMethodReturnValue, {}));
+        return returnValueHandle > 0;
+    }
+
+    bool ScaleformNativeCalls::IsReturnValueReady(
+        int returnValueHandle) const noexcept
+    {
+        if (returnValueHandle <= 0)
+        {
+            return false;
+        }
+
+        return api_.Invoke(
+            kIsScaleformMovieMethodReturnValueReady,
+            { static_cast<std::uint64_t>(returnValueHandle) }) != 0;
+    }
+
+    bool ScaleformNativeCalls::GetReturnValueBool(
+        int returnValueHandle,
+        bool& value) const noexcept
+    {
+        value = false;
+        if (!IsReturnValueReady(returnValueHandle))
+        {
+            return false;
+        }
+
+        value = api_.Invoke(
+            kGetScaleformMovieMethodReturnValueBool,
+            { static_cast<std::uint64_t>(returnValueHandle) }) != 0;
+        return true;
+    }
+
     bool ApplyOriginalMinimapHealthArmorVisibilityOverride(
         const ScriptHookVApi& api, int scaleformHandle) noexcept
     {
@@ -138,22 +191,44 @@ namespace gt4sr::runtime
     }
 
     bool ApplyOriginalMinimapUnderwaterVisibilityOverride(
-        const ScriptHookVApi& api, int scaleformHandle) noexcept
+        const ScriptHookVApi& api, int scaleformHandle,
+        int* abilityMethodReturnHandle) noexcept
     {
         ScaleformNativeCalls calls(api);
         const bool airHidden = calls.CallNoArgs(scaleformHandle, "HIDE_AIR_BAR");
-        const bool abilityHidden = calls.CallBool(
-            scaleformHandle, "SET_ABILITY_BAR_VISIBLE", false);
+        bool abilityHidden = false;
+        if (abilityMethodReturnHandle != nullptr)
+        {
+            abilityHidden = calls.CallBoolReturning(
+                scaleformHandle, "SET_ABILITY_BAR_VISIBLE", false,
+                *abilityMethodReturnHandle);
+        }
+        else
+        {
+            abilityHidden = calls.CallBool(
+                scaleformHandle, "SET_ABILITY_BAR_VISIBLE", false);
+        }
         return airHidden && abilityHidden;
     }
 
     bool ApplyOriginalMinimapLandVisibilityOverride(
-        const ScriptHookVApi& api, int scaleformHandle) noexcept
+        const ScriptHookVApi& api, int scaleformHandle,
+        int* abilityMethodReturnHandle) noexcept
     {
         ScaleformNativeCalls calls(api);
         const bool airHidden = calls.CallNoArgs(scaleformHandle, "HIDE_AIR_BAR");
-        const bool abilityHidden = calls.CallBool(
-            scaleformHandle, "SET_ABILITY_BAR_VISIBLE", false);
+        bool abilityHidden = false;
+        if (abilityMethodReturnHandle != nullptr)
+        {
+            abilityHidden = calls.CallBoolReturning(
+                scaleformHandle, "SET_ABILITY_BAR_VISIBLE", false,
+                *abilityMethodReturnHandle);
+        }
+        else
+        {
+            abilityHidden = calls.CallBool(
+                scaleformHandle, "SET_ABILITY_BAR_VISIBLE", false);
+        }
         return airHidden && abilityHidden;
     }
 

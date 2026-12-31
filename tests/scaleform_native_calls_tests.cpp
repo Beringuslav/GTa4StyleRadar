@@ -16,6 +16,9 @@ namespace
     int g_failures = 0;
     std::uint64_t g_lastHash = 0;
     std::uint64_t g_beginResult = 1;
+    std::uint64_t g_returnHandle = 13;
+    std::uint64_t g_returnReady = 1;
+    std::uint64_t g_returnBool = 1;
     std::vector<NativeCallRecord> g_calls;
 
     void Check(bool condition, const char* message)
@@ -44,9 +47,24 @@ namespace
     PUINT64 MockNativeCall()
     {
         static std::uint64_t result[1];
-        result[0] = (g_lastHash == 0xF6E48914C7A8694EULL)
-            ? g_beginResult
-            : 0;
+        switch (g_lastHash)
+        {
+        case 0xF6E48914C7A8694EULL:
+            result[0] = g_beginResult;
+            break;
+        case 0xC50AA39A577AF886ULL:
+            result[0] = g_returnHandle;
+            break;
+        case 0x768FF8961BA904D6ULL:
+            result[0] = g_returnReady;
+            break;
+        case 0xD80A80346A45D761ULL:
+            result[0] = g_returnBool;
+            break;
+        default:
+            result[0] = 0;
+            break;
+        }
         return result;
     }
 
@@ -88,6 +106,9 @@ int main()
     constexpr std::uint64_t addFloatHash = 0xD69736AAE04DB51AULL;
     constexpr std::uint64_t addIntHash = 0xC3D0841A0CC546A6ULL;
     constexpr std::uint64_t endHash = 0xC6796A8FFA375E53ULL;
+    constexpr std::uint64_t endReturnHash = 0xC50AA39A577AF886ULL;
+    constexpr std::uint64_t returnReadyHash = 0x768FF8961BA904D6ULL;
+    constexpr std::uint64_t returnBoolHash = 0xD80A80346A45D761ULL;
 
     g_calls.clear();
     g_beginResult = 1;
@@ -120,6 +141,46 @@ int main()
         "false is encoded as a zero boolean argument");
     Check(g_calls.size() >= 3 && g_calls[2].hash == endHash,
         "boolean call ends the Scaleform method");
+
+    g_calls.clear();
+    int methodReturnHandle = 0;
+    Check(calls.CallBoolReturning(handle, abilityMethod, false, methodReturnHandle),
+        "Boolean Scaleform method can return an asynchronous result handle");
+    Check(methodReturnHandle == static_cast<int>(g_returnHandle),
+        "return-value handle is preserved from END_SCALEFORM_MOVIE_METHOD_RETURN_VALUE");
+    Check(g_calls.size() == 3 && g_calls[2].hash == endReturnHash,
+        "returning Boolean call uses END_SCALEFORM_MOVIE_METHOD_RETURN_VALUE");
+    Check(g_calls[1].hash == addBoolHash && g_calls[1].arguments[0] == 0,
+        "returning Boolean call preserves the false parameter");
+    g_calls.clear();
+    Check(calls.IsReturnValueReady(methodReturnHandle),
+        "Scaleform return-value readiness is queried with its handle");
+    Check(g_calls.size() == 1 && g_calls[0].hash == returnReadyHash &&
+        g_calls[0].arguments[0] == static_cast<std::uint64_t>(methodReturnHandle),
+        "return readiness native receives the exact return handle");
+    g_calls.clear();
+    bool methodReturnValue = false;
+    Check(calls.GetReturnValueBool(methodReturnHandle, methodReturnValue) &&
+        methodReturnValue,
+        "ready Boolean method result is retrieved separately");
+    Check(g_calls.size() == 2 && g_calls[0].hash == returnReadyHash &&
+        g_calls[1].hash == returnBoolHash,
+        "Boolean result retrieval waits for readiness before reading");
+    g_returnBool = 0;
+    g_calls.clear();
+    methodReturnValue = true;
+    Check(calls.GetReturnValueBool(methodReturnHandle, methodReturnValue) &&
+        !methodReturnValue,
+        "a successful false ActionScript result is distinguished from retrieval failure");
+    g_returnBool = 1;
+    g_returnReady = 0;
+    g_calls.clear();
+    methodReturnValue = true;
+    Check(!calls.GetReturnValueBool(methodReturnHandle, methodReturnValue) &&
+        !methodReturnValue,
+        "an unready return handle is not read");
+    g_returnReady = 1;
+    g_calls.clear();
 
     g_calls.clear();
     const char* meterMethod = "SET_PLAYER_HEALTH";
@@ -189,6 +250,15 @@ int main()
           methodNameAt(0, "HIDE_AIR_BAR") &&
           methodNameAt(2, "SET_ABILITY_BAR_VISIBLE"),
         "land transition submits HIDE_AIR_BAR before SET_ABILITY_BAR_VISIBLE(false)");
+
+    g_calls.clear();
+    int transitionReturnHandle = 0;
+    Check(ApplyOriginalMinimapLandVisibilityOverride(
+        api, handle, &transitionReturnHandle),
+        "land handoff can capture the ability visibility method result");
+    Check(transitionReturnHandle == static_cast<int>(g_returnHandle) &&
+        g_calls.size() == 5 && g_calls[4].hash == endReturnHash,
+        "land handoff returns the Boolean ability method's asynchronous handle");
 
     g_calls.clear();
     Check(ApplyOriginalMinimapAbilityVisibilityOverride(api, handle),
