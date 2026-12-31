@@ -97,6 +97,14 @@ The ActionScript shows these explicit attachment targets:
 
 These calls establish attachment targets, not the complete runtime parent chain. In particular, the supplied class does not show that the blip `mc` objects are children of `CONTENT`, nor that the separately attached `healthContainer` clips are children of the masked `CONTENT`. The source also does not by itself establish the engine-side parent/transform of the GPS route display. Therefore, do not claim that `CONTENT.setMask(mapMask)` clips every blip, label, GPS path, satnav, depth or status element. The actual timeline ancestry and engine-side display-list wiring still need target-matched evidence.
 
+## Inspector coverage and interpretation
+
+The read-only `tools/inspect_minimap_scaleform.py` inspector now reports direct display-list mutation calls found in each exported ActionScript method. Supported call names include `setMask`, `addChild`, `addChildAt`, `removeChild`, `removeMovieClip`, `swapDepths` and `createEmptyMovieClip`. Each record preserves the method name, source line within that method body, direct receiver expression (when present), operation name and raw argument expressions.
+
+For the supplied source, the inspector reports `CONTENT.setMask(TIMELINE.mapMask)` as a direct call with receiver `CONTENT` and argument `TIMELINE.mapMask`. In the type-3 sample it also reports the direct `HEALTH_ARMOUR_ABILITY.removeMovieClip()` call. This makes the explicit call sites easier to compare with attachment records without treating method names or clip symbols as proof of the complete display-list tree.
+
+The report is intentionally conservative: it does not resolve variables or aliases, infer inherited mask behavior, reconstruct timeline ancestry, or observe display-list operations performed by the native engine. A direct `setMask` call proves only that the exported ActionScript invokes that method on the reported receiver with the reported expression. It does not prove which map, blip, GPS, satnav or status objects are descendants of that receiver at runtime.
+
 ## Relevance to the reported white halo
 
 The source gives a concrete masking lead: the timeline's `mapMask` is applied to `CONTENT` during initialization. It also distinguishes that masked content from clips attached to `healthContainer` and from the separately attached satnav/status elements. The white/whitish halo observed around the circular radar when using the unmodified movie may therefore require investigation of the Scaleform timeline/mask/display hierarchy, not simply another overlay drawn over the edge.
