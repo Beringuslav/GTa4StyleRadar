@@ -255,13 +255,13 @@ class MinimapScaleformInspectorTests(unittest.TestCase):
         )
         source = source_path.read_text(encoding="utf-8")
 
-        self.assertRegex(
+        self.assertIn(
+            "constexpr bool kOriginalMeterSuppressionEnabled=true;",
             source,
-            r"constexpr\\s+bool\\s+kOriginalMeterSuppressionEnabled\\s*=\\s*true\\s*;",
         )
-        self.assertRegex(
+        self.assertIn(
+            "if(kOriginalMeterSuppressionEnabled&&gameplayContext)",
             source,
-            r"if\\s*\\(\\s*kOriginalMeterSuppressionEnabled\\s*&&\\s*gameplayContext\\s*\\)",
         )
         suppression_branch = source.split(
             "if(kOriginalMeterSuppressionEnabled&&gameplayContext)", 1
