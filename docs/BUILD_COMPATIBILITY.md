@@ -1,58 +1,81 @@
-# Build compatibility identity
+# Universal GTA V Legacy build compatibility
 
-## Purpose
+## Project target
 
-Runtime hooks for GTA V Legacy are executable-build-specific. The ASI must identify the loaded main executable before selecting any independently verified signature set or installing any hook. An unknown or malformed image must remain untouched.
+GTa4StyleRadar is intended to work across older and newer 64-bit GTA V Legacy executable builds. It is not a mod for one specific GTA V release, and it must not be pinned to `1.0.3725.0`, `1.0.3889.0`, or any other single game version.
 
-## Identity fields
+The GTA V executable version, PE timestamp, image size, and Script Hook V file version are diagnostic facts. They are not a product-version allowlist, a minimum-version gate, or a reason to reject an otherwise usable runtime. In particular, the Script Hook V version must never be treated as the GTA V executable version.
 
-The PeImageIdentity helper reads the in-memory PE headers and records:
+## Architecture boundary
+
+This project currently builds an x64 ASI for x64 GTA V Legacy. The runtime must verify that the loaded main module is a valid AMD64 (0x8664), PE32+ (0x020B) image before using x64-specific logic. This is an architecture and memory-safety requirement, not a restriction to a particular GTA V release.
+
+## Version-independent compatibility policy
+
+- Do not gate ASI initialization, the HUD, or general feature availability on a hardcoded GTA V version string, PE timestamp, image size, or Script Hook V version.
+- Do not maintain a closed allowlist of GTA V / Script Hook V version pairs.
+- Detect the runtime capabilities, relevant interfaces, data layouts, and available engine behavior directly.
+- Treat executable identity values as diagnostic metadata and as evidence labels for test records only.
+- Where builds differ internally, resolve the difference through verified runtime signatures, structural checks, calling-convention checks, and feature-specific capability probes. Do not assume one address, signature, data layout, or ABI applies to every build.
+- A signature must be validated in the loaded executable's bounded executable image section, must resolve unambiguously, and must be corroborated by the expected surrounding code, ABI, and runtime state. A version label alone cannot validate a signature.
+- Keep alternate signature/layout variants attached to the feature they identify, not behind a hardcoded game-version allowlist. Evaluate the available variants on the running executable and accept only a uniquely and independently validated result.
+- If one feature cannot be validated on a particular runtime, disable only that dependent feature and log the precise reason. Do not disable unrelated HUD features or reject the entire game / Script Hook V combination merely because one probe failed.
+- Never install a hook or call a native with guessed addresses, guessed arguments, or an unverified movie/structure identity.
+
+This is how the mod can adapt to internal changes in older and newer builds without pretending that internal engine code is identical everywhere. It does not mean blindly applying one unsafe hook to every build.
+
+## Runtime identity and diagnostics
+
+The PE identity reader records:
 
 - COFF machine type;
 - PE optional-header magic;
 - PE TimeDateStamp;
 - optional-header SizeOfImage.
 
-This x64 ASI requires an AMD64 (0x8664), PE32+ (0x020B) executable. The timestamp and image size form a useful build fingerprint, but are not by themselves a complete compatibility guarantee. A hook signature must still be unique and validated in the target executable.
+The diagnostics worker also records the GTA V executable file version as `main_file_version` and the loaded Script Hook V file version separately as `scripthookv_file_version`. These fields must remain clearly distinguished.
 
-## Safety behavior
+The timestamp and image size are useful for comparing logs and identifying test environments. They are not a complete compatibility guarantee and must not be used by themselves to block an older or newer executable.
 
-- No executable file is opened or modified.
-- No code bytes are patched by the identity reader.
-- The parser bounds-checks all header offsets before reading.
-- The main-module identity reader uses GetModuleHandleW(nullptr) and VirtualQuery. It is called by the read-only diagnostics worker after DllMain has returned; it does not run under the loader lock. The separate section-view reader is not currently called at runtime.
-- If the PE headers cannot be read or the image is not x64 PE32+, return failure and do not install game hooks.
+## Script Hook V and Scaleform
 
-## Current status
+Script Hook V is probed independently of the GTA V executable version:
 
-The pure PE parser is unit-tested with valid AMD64 and x86 images, malformed signatures, truncated headers and invalid image sizes. RuntimeDiagnostics calls `ReadMainModuleIdentity` at startup and records the loaded main executable's PE identity in the log. The bounded executable-section reader and generic pattern scanner are compiled and tested but are not called by runtime initialization; no `.text` bytes are scanned and no GTA V hook is installed.
+- check whether `ScriptHookV.dll` is loaded;
+- resolve the required exports;
+- register the script callback only when the required API is available;
+- record whether the script callback enters;
+- probe optional Present callback support separately.
 
-## Multi-build GTA V Legacy target
+Do not reject a runtime because its Script Hook V file version differs from a previously tested one. Probe the actual exports and callback behavior. A missing capability disables only the feature that depends on it.
 
-The compatibility target is GTA V Legacy across its supported executable builds, not only the newest release. The test matrix must include older Legacy builds needed by Liberty City Preservation Project as well as newer builds.
+Scaleform movie identity and native-call contracts must be established at runtime before any operation that changes visibility or rendering. A failed or ambiguous lookup is not permission to guess a handle or suppress the game's original HUD.
 
-Do not use one timestamp, one image size or one signature as a universal gameplay-hook compatibility rule. Maintain a build profile for each verified executable fingerprint, with its own independently validated signature set and state/ABI notes. Where a signature is shared by multiple builds, record the builds in which it was independently verified. These profiles govern future gameplay hooks only; they must not become a version allowlist that blocks ASI initialization or the read-only Script Hook V / Scaleform capability probe.
+## Signature and layout validation across builds
 
-For any future build profile, including an unrecognized build being evaluated for support:
+When executable-specific integration is necessary:
 
-- identify the PE architecture and fingerprint;
-- if signature research is later approved, scan only a bounded executable `.text` section from the same `MEM_IMAGE` allocation;
-- accept a candidate only when its independently derived signature has exactly one match;
-- still require disassembly and function/state verification for that build;
-- skip hook installation if any required proof is missing or ambiguous.
+1. Inspect the currently loaded executable's in-memory PE headers and bounded executable sections. Do not modify or open the executable on disk for runtime patching.
+2. Evaluate the feature's independently researched signature variants against the current executable, without using the executable version as an allow/deny condition.
+3. Require exactly one valid candidate for the selected variant.
+4. Verify the surrounding instructions, call sites, calling convention, pointer ownership, state layout, and expected runtime values before using the candidate.
+5. Where multiple internal layouts exist, resolve them from validated structural/signature evidence rather than a version string.
+6. If the evidence is missing, ambiguous, or inconsistent, leave that feature inactive and continue unrelated functionality.
 
-This is a future validation procedure, not current runtime behavior. Executable version strings are never used as an allowlist. Unknown builds still receive runtime diagnostics and may attempt the Script Hook V / Scaleform capability probe when the required API is present. No signature scan or gameplay hook installation occurs until that hook's own build-specific evidence is complete.
+Signature variants may be documented with the builds on which they have been tested. Those build labels are evidence records, not a list that limits which versions the mod may run on.
+
+## Current implementation status
+
+The pure PE parser is unit-tested with valid AMD64 and x86 images, malformed signatures, truncated headers, and invalid image sizes. Runtime diagnostics read the loaded main executable's PE identity and record its file version separately from Script Hook V's version.
+
+The bounded executable-section reader and generic pattern scanner are compiled and tested. Their use for a gameplay hook must still be individually justified by runtime evidence; compiling a scanner does not establish that a GTA V hook is safe or implemented.
+
+The special-ability reader resolves its supported internal layouts through signature evidence rather than a GTA V version label. Its ability to resolve and read the current runtime must be judged from its detailed diagnostic status, not inferred from the executable's displayed version.
 
 ## Validation matrix
 
-No particular GTA V Legacy executable is designated as the project's reference version. The compatibility goal is multi-build support. Each executable profile is added only after its PE identity, required signatures, calling conventions, state layout, and relevant HUD/Scaleform behavior have been independently validated. The special-ability reader additionally selects between its known single-slot and dual-slot layouts by unique signatures; this selection is not based on a version label.
+The compatibility test matrix must grow across older and newer GTA V Legacy executable builds and across separately installed Script Hook V releases. It is a record of what has actually been tested, not a whitelist enforced by the ASI.
 
-| Executable family | PE architecture | Signature profile | Scaleform/HUD contract | Runtime hooks approved |
-|---|---|---|---|---|
-| GTA V Legacy builds | AMD64 / PE32+ required by this x64 ASI | Per-build evidence required; not yet generally approved | Must be independently verified | Only individually validated hooks |
+For each tested environment, record the executable identity, Script Hook V identity, successful runtime capabilities, feature-specific signature/layout resolution, and HUD/Scaleform behavior. A green build or a successful test on one executable does not prove runtime compatibility with every other executable.
 
-Do not infer compatibility with one executable from another executable's fingerprint or test result. The PE identity is diagnostic input for selecting a separately validated profile; it is not a product version target or a universal allowlist.
-
-## Version-independent runtime probing
-
-There is no hardcoded allowlist of GTA V Legacy executable versions, Script Hook V versions, or version pairs. Compatibility is determined by runtime capability checks and independently validated profiles for executable-specific hooks, not by a user's installed version. Every x64 Legacy / Script Hook V combination is eligible for a runtime capability attempt. The ASI checks whether `ScriptHookV.dll` is present, whether the required exports resolve, whether the script callback enters, and whether the optional Present callback registration API is available. The current runtime does not request a Scaleform movie. A missing or incompatible capability disables only the dependent feature and is logged as such; it does not reject the combination by version number. This policy permits attempts, not a guarantee that every release has a compatible API or HUD contract. Gameplay hooks remain separately gated by verified executable-specific signatures and state/ABI evidence.
+No single GTA V executable version is the project's reference version. The goal is broad cross-build compatibility through runtime detection and independently validated feature paths.
