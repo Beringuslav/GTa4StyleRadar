@@ -58,8 +58,8 @@ _TRAILING_MULTIPLIER_RE = re.compile(
 )
 
 
-_ATTACH_MOVIE_RE = re.compile(
-    r"""(?P<target>(?:this\s*\.\s*)?[A-Za-z_$][\w$]*)\s*\.\s*attachMovie\s*\(\s*["'](?P<symbol>[^"']+)["']\s*,\s*["'](?P<instance>[^"']+)["'](?:\s*,\s*(?P<depth>[^,)]+))?""",
+_ATTACH_MOVIE_CALL_RE = re.compile(
+    r"""(?:(?P<target>(?:this\s*\.\s*)?[A-Za-z_$][\w$]*(?:\s*\.\s*[A-Za-z_$][\w$]*)*)\s*\.\s*)?\battachMovie\s*\(""",
     re.IGNORECASE,
 )
 
@@ -297,21 +297,149 @@ def _extract_mask_contract(
     }
 
 
+def _code_mask(source: str) -> str:
+    """Replace strings and comments with spaces while preserving source offsets."""
+    masked = list(source)
+    index = 0
+    quote: str | None = None
+    escaped = False
+    line_comment = False
+    block_comment = False
+
+    while index < len(source):
+        char = source[index]
+        next_char = source[index + 1] if index + 1 < len(source) else ""
+
+        if line_comment:
+            if char == "\\n":
+                line_comment = False
+            elif char != "\\r":
+                masked[index] = " "
+            index += 1
+            continue
+
+        if block_comment:
+            if char == "*" and next_char == "/":
+                masked[index] = masked[index + 1] = " "
+                block_comment = False
+                index += 2
+            else:
+                if char not in "\\r\\n":
+                    masked[index] = " "
+                index += 1
+            continue
+
+        if quote is not None:
+            if char not in "\\r\\n":
+                masked[index] = " "
+            if escaped:
+                escaped = False
+            elif char == "\\\\":
+                escaped = True
+            elif char == quote:
+                quote = None
+            index += 1
+            continue
+
+        if char in ("'", '"'):
+            quote = char
+            masked[index] = " "
+            index += 1
+            continue
+        if char == "/" and next_char == "/":
+            masked[index] = masked[index + 1] = " "
+            line_comment = True
+            index += 2
+            continue
+        if char == "/" and next_char == "*":
+            masked[index] = masked[index + 1] = " "
+            block_comment = True
+            index += 2
+            continue
+        index += 1
+
+    return "".join(masked)
+
+
+def _matching_parenthesis(source: str, opening: int) -> int | None:
+    """Return a call's closing parenthesis, ignoring strings and comments."""
+    masked = _code_mask(source)
+    depth = 0
+    for index in range(opening, len(source)):
+        if masked[index] == "(":
+            depth += 1
+        elif masked[index] == ")":
+            depth -= 1
+            if depth == 0:
+                return index
+    return None
+
+
+def _split_call_arguments(argument_source: str) -> list[str]:
+    """Split call arguments at commas outside nested expressions and strings."""
+    masked = _code_mask(argument_source)
+    parts: list[str] = []
+    start = 0
+    paren_depth = bracket_depth = brace_depth = 0
+    for index, char in enumerate(masked):
+        if char == "(":
+            paren_depth += 1
+        elif char == ")":
+            paren_depth = max(0, paren_depth - 1)
+        elif char == "[":
+            bracket_depth += 1
+        elif char == "]":
+            bracket_depth = max(0, bracket_depth - 1)
+        elif char == "{":
+            brace_depth += 1
+        elif char == "}":
+            brace_depth = max(0, brace_depth - 1)
+        elif char == "," and not (paren_depth or bracket_depth or brace_depth):
+            parts.append(argument_source[start:index].strip())
+            start = index + 1
+    tail = argument_source[start:].strip()
+    if tail or parts:
+        parts.append(tail)
+    return parts
+
+
+def _string_literal_value(expression: str) -> str | None:
+    match = re.fullmatch(r"""\\s*(['"])(.*?)\\1\\s*""", expression, re.DOTALL)
+    return match.group(2) if match else None
+
+
 def _extract_display_list_attachments(
     methods: dict[str, dict[str, Any]],
-) -> list[dict[str, str | None]]:
-    """Report explicit attachMovie targets without inferring their parent chains."""
-    attachments: list[dict[str, str | None]] = []
+) -> list[dict[str, Any]]:
+    """Report explicit attachMovie calls without inferring their parent chains."""
+    attachments: list[dict[str, Any]] = []
     for method_name, method in methods.items():
         body = method.get("body", "")
-        for match in _ATTACH_MOVIE_RE.finditer(body):
+        code = _code_mask(body)
+        for match in _ATTACH_MOVIE_CALL_RE.finditer(code):
+            opening = match.end() - 1
+            closing = _matching_parenthesis(body, opening)
+            if closing is None:
+                continue
+            arguments = _split_call_arguments(body[opening + 1 : closing])
+            if not arguments:
+                continue
             attachments.append(
                 {
                     "method": method_name,
-                    "target": re.sub(r"\s+", "", match.group("target")),
-                    "symbol": match.group("symbol"),
-                    "instance": match.group("instance"),
-                    "depth": match.group("depth").strip() if match.group("depth") else None,
+                    "target": (
+                        re.sub(r"\\s+", "", match.group("target"))
+                        if match.group("target")
+                        else "this"
+                    ),
+                    "symbol": _string_literal_value(arguments[0]) or arguments[0],
+                    "instance": (
+                        _string_literal_value(arguments[1])
+                        if len(arguments) > 1
+                        else None
+                    ),
+                    "depth": arguments[2] if len(arguments) > 2 else None,
+                    "argument_count": len(arguments),
                 }
             )
     return attachments
