@@ -4,10 +4,10 @@ This directory contains two different groups of source images. Do not mix their 
 
 ## Disc artwork layers
 
-- `radardisc.png` — front ring artwork and source stencil for the three meter sectors.
-- `radarringback.png` — separate semi-transparent backing artwork, drawn beneath the front ring.
+- `radardisc.png` — front ring artwork. It does **not** contain the old white background/white field and must not be interpreted using a white-RGB threshold or white-pixel radius estimator.
+- `radarringback.png` — filled, semi-transparent backing artwork, drawn beneath the front ring.
 
-Both files are loaded by the ASI from the game-root `radardisc/` folder. The CMake Release build copies them into that folder beside `GTa4StyleRadar.asi`, and the CI artifact includes the same directory. Keep the two PNGs separate and preserve their original RGBA channels.
+Both files are loaded by the ASI from the game-root `radardisc/` folder. The CMake Release build copies them into that folder beside `GTa4StyleRadar.asi`, and the CI artifact includes the same directory. Keep the two PNGs separate and preserve their original RGBA channels. Their artwork-compositing role does not establish either image as the meter-fill stencil; that clipping mechanism remains to be verified.
 
 Expected installed layout:
 
