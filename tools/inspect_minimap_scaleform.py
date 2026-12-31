@@ -424,9 +424,28 @@ def _extract_display_list_attachments(
             arguments = _split_call_arguments(body[opening + 1 : closing])
             if not arguments:
                 continue
+            statement_start = max(
+                code.rfind(";", 0, match.start()),
+                code.rfind("\n", 0, match.start()),
+                code.rfind("{", 0, match.start()),
+                code.rfind("}", 0, match.start()),
+            ) + 1
+            statement_prefix = code[statement_start:match.start()]
+            assignment_match = re.search(
+                r"(?P<lhs>(?:this\s*\.\s*)?[A-Za-z_$][\w$]*"
+                r"(?:\s*\.\s*[A-Za-z_$][\w$]*)*)\s*=\s*$",
+                statement_prefix,
+            )
+            instance_expression = arguments[1] if len(arguments) > 1 else None
             attachments.append(
                 {
                     "method": method_name,
+                    "line": body.count("\n", 0, match.start()) + 1,
+                    "assignment_target": (
+                        re.sub(r"\s+", "", assignment_match.group("lhs"))
+                        if assignment_match
+                        else None
+                    ),
                     "target": (
                         re.sub(r"\s+", "", match.group("target"))
                         if match.group("target")
@@ -434,10 +453,11 @@ def _extract_display_list_attachments(
                     ),
                     "symbol": _string_literal_value(arguments[0]) or arguments[0],
                     "instance": (
-                        _string_literal_value(arguments[1])
-                        if len(arguments) > 1
+                        _string_literal_value(instance_expression)
+                        if instance_expression is not None
                         else None
                     ),
+                    "instance_expression": instance_expression,
                     "depth": arguments[2] if len(arguments) > 2 else None,
                     "argument_count": len(arguments),
                 }
