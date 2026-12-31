@@ -90,7 +90,7 @@ void OnPresent(void* opaque) noexcept{
  radar::D3D11RingRenderStyle style{};
  style.meterColors={Unpack(healthColor.load()),Unpack(armorColor.load()),renderedThirdColor};
  style.separatorColor=Unpack(separatorColor.load());
- style.discTint={0,0,0,discArtworkAvailable.load(std::memory_order_acquire)?std::uint8_t(180):std::uint8_t(0)};
+ style.discTint={255,255,255,discArtworkAvailable.load(std::memory_order_acquire)?std::uint8_t(180):std::uint8_t(0)};
  radar::D3D11RingRenderSettings settings{};
  settings.centerX=cx+radius*kDiscRightOffset;settings.centerY=cy;
  settings.pixelsPerUnit=radius;settings.discTextureRadius=1.0;

@@ -364,7 +364,7 @@ namespace
         gt4sr::assets::Rgba8Image opaqueMask{};
         opaqueMask.width = 1;
         opaqueMask.height = 1;
-        opaqueMask.pixels = { 255, 255, 255, 255 };
+        opaqueMask.pixels = { 255, 250, 245, 255 };
 
         D3D11RingRenderer renderer;
         if (!Check(renderer.Initialize(device, context, opaqueMask),
@@ -503,8 +503,10 @@ namespace
             }
         }
 
-        const bool discIsTranslucentBlack = discArtworkPixel[0] < 10 &&
-            discArtworkPixel[1] < 10 && discArtworkPixel[2] < 10 &&
+        const bool discPreservesAuthoredRgb =
+            std::abs(int(discArtworkPixel[0]) - 180) <= 1 &&
+            std::abs(int(discArtworkPixel[1]) - 176) <= 1 &&
+            std::abs(int(discArtworkPixel[2]) - 173) <= 1 &&
             discArtworkPixel[3] >= 170 && discArtworkPixel[3] <= 190;
         const bool healthRed = healthPixels > 100;
         const bool armorGreen = armorPixels > 40;
@@ -513,8 +515,8 @@ namespace
             topDivider[1] < 10 && topDivider[2] < 10 &&
             topDivider[3] > 240;
 
-        const bool discCheck = Check(discIsTranslucentBlack,
-            "ring renderer keeps the outer artwork black and translucent");
+        const bool discCheck = Check(discPreservesAuthoredRgb,
+            "ring renderer preserves authored artwork RGB with independent translucency");
         const bool healthCheck = Check(healthRed,
             "full health segment is rasterized with its supplied colour");
         const bool armorCheck = Check(armorGreen,
