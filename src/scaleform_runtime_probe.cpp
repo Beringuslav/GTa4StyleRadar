@@ -116,6 +116,9 @@ void RunRadarStateSampler() {
  bool abilityReaderValid=false;
  bool minimapMovieLoaded=false,minimapMovieWasLoaded=false;
  bool minimapMovieRequestAttempted=false,minimapMovieRequestAccepted=false;
+  bool minimapMovieHandleFromNamedLookup=false,minimapNamedLookupFound=false;
+  bool minimapNamedLookupMatchesCachedHandle=false;
+  int minimapNamedLookupHandle=0;
  ULONGLONG lastMinimapMovieProbe=0,lastMinimapMovieDiagnostic=0;
  int visibilityMovieHandle=0;
  bool visibilityContextKnown=false,lastAppliedUnderwater=false;
