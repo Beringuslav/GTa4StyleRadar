@@ -1,0 +1,91 @@
+# Project rules and recovery plan
+
+**Status:** governing project agreement, recorded 31 December 2026. This document supersedes any older wording that conflicts with the user's latest explicit requirements. It records requirements; it does not claim that the features are implemented or validated.
+
+## 1. Workflow and acceptance
+
+- Work on the existing `main` branch only. Do not create branches.
+- Before a substantive implementation change, identify the source or mechanism it will be based on. The user approved the source set in the project conversation: the user's own `Beringuslav/Bully-ish-HudUi` for the visual sprite/wave technique; official Script Hook V documentation for the ASI/native runtime boundary; Microsoft Direct3D 11 documentation for GPU resource, sampling and blending behavior; public GTA V NativeDB/CitizenFX references as research leads only; and public Scaleform/GFx references as research leads only. Cfx/FiveM behavior is not proof of standalone Legacy availability.
+- Do not use leaked game assets, leaked executable data, questionable dumps, or unverified memory addresses. Use trustworthy SDKs and public documentation. Target-build files supplied by the user may be inspected as user-provided evidence, without redistribution.
+- Record new agreements and source findings in the repository before implementation changes. Keep private local paths, account details and other private data out of tracked files.
+- Implement real functionality only. No placeholder behavior, fake success states, or speculative hooks presented as working.
+- One commit / GitHub Actions run at a time. After each commit, inspect its run. If it is pending or red, do not make another commit; diagnose and fix the failure first. Require green Actions, but do not treat a green build as proof of in-game behavior.
+- Do not ask the user to test until the original radar remains intact, the replacement presentation is technically validated, the relevant compatibility checks pass, and the package is genuinely worth testing. Provide only meaningful progress checkpoints.
+
+## 2. Core architecture: adapt the original game
+
+The original GTA V radar, Scaleform and HUD mechanisms are the foundation. Do not replace the original map renderer with a custom map or make an ASI-owned renderer the default source of gameplay behavior.
+
+Preserve the game's original responsibility for:
+- map imagery and projection;
+- player position and heading;
+- every native blip, icon, marker, radius and off-screen indicator;
+- GPS route and navigation presentation;
+- radar rotation, tilt, zoom, perspective and scale;
+- small and expanded gameplay radar states;
+- interiors, vehicles, aircraft, swimming and other contextual behavior;
+- live health, armor, ability and oxygen values, capacities, state transitions, warning colors and timing wherever original interfaces can provide them.
+
+The ASI may selectively suppress only original gameplay-HUD visuals that conflict with the new circular presentation, and may add the ring artwork and its meter presentation. It must not take over unrelated gameplay behavior. Prefer adapting the original health/armor/ability/air meter lifecycle and its live update path. Reading values and passing them into a replacement renderer is not equivalent to preserving the original system; a custom meter renderer is only a justified presentation fallback after the original mechanism has been investigated and its limitation documented.
+
+## 3. Circular clipping is an engine integration requirement
+
+A decorative circular overlay or a geometry helper is not a solution to map clipping. Identify and validate the actual standalone GTA V Legacy runtime interception point that clips all engine-rendered gameplay radar content to the circular viewport.
+
+The circular clip must cover map imagery, all blips/icons, player marker, GPS route and markers at the perimeter. Do not manually enumerate known blips, move them one by one, or approximate clipping by drawing over rectangular remnants. Preserve original projection and updates. Validate small and expanded gameplay radar separately.
+
+Do not modify `minimap.gfx`, original `radarmasksm` / `radarmasklg`, pause-map assets, or game archives as part of runtime patching. Do not use a black texture overlay to conceal rectangular map remnants. Use the original game's mask/display-area mechanism or a verified runtime equivalent. Any manually prepared asset route requires separate explicit user agreement and target-build validation; never redistribute Rockstar archives.
+
+## 4. Ring artwork and three status sectors
+
+The ring contains exactly three equal 120-degree sectors:
+- health on the right;
+- armor on the bottom;
+- special ability on the left while on land;
+- oxygen replaces special ability in that same left sector underwater; never add a fourth sector.
+
+**Draw the three sector dividers** at the shared boundaries between the three meter states. The three divider strokes meet at the center and extend to the intended outer edge of the meter field (nominal junctions at 12, 4 and 8 o'clock). They must remain visible and clean, separate the sectors without becoming extra meter segments, and be masked to the intended artwork. Validate their geometry and appearance together with the fills.
+
+Use the high-resolution `radardisc.png` artwork, preserve its aspect ratio and original alpha, allow dimensions greater than 512x512, and scale it to the actual display size. The transparent center must reveal the original map. Keep the artwork's alpha mask independent of the optional wave effect; masking remains active when the wave is disabled. Do not infer the PNG's exact pixel structure or dimensions without inspecting its actual bytes.
+
+The ring layer owns the artwork, three sector fills, three dividers and optional wave edge only. It must not draw a replacement map, alter game-state values, or replace gameplay radar logic. Use appropriate filtering/mipmaps and smooth, restrained alpha edges; avoid chalky or marker-pen fills. Preserve original game colors and warning states, including distinct darker trough colors for health, armor, ability and oxygen. Fill only the intended meter area and preserve the artwork outline and transparency.
+
+The optional liquid wave applies to health, armor, ability and oxygen. It changes only the visible fill boundary, not the underlying meter values or transitions. Its enable/disable setting is independent of texture alpha masking.
+
+For the visual wave/sprite technique, adapt the user's own `Beringuslav/Bully-ish-HudUi` source: draw the source texture/base first; use the same sprite texture, UV coordinates and source alpha for fill; use the source's 48-column subdivision and two-sine wave boundary as the starting point. Do not copy Bully's sector-side placement into GTA V; GTA V's right/bottom/left arrangement above is authoritative. Do not treat that source as evidence of GTA V runtime clipping.
+
+## 5. Original meter state and colors
+
+Preserve the original game's meter values, capacities, colors, alpha, warnings and context transitions. The left sector changes from ability to oxygen because the game is underwater, and returns to ability when the game exits that state. Do not use an arbitrary timer or oxygen percentage threshold to decide which meter is active. The wave never changes the actual value.
+
+Do not hide original health/armor/ability/air elements unless a verified replacement is already rendering correctly in the same gameplay context. If any dependency, reader, Scaleform call, renderer callback, asset or compatibility profile is unavailable or unverified, fail safely by leaving original game HUD elements visible. In particular, an unsupported ability reader must not result in the original meter disappearing.
+
+Preserve all original trough distinctions; do not guess darker colors by applying arbitrary multipliers. Extract them from the target movie/artwork or observe the target game's actual rendered troughs before implementing them.
+
+## 6. Compatibility and coexistence
+
+- Target GTA V Legacy PC. Support as many Legacy builds as practical.
+- Do not use arbitrary version-number allowlists or fingerprints as a substitute for runtime capability detection.
+- Validate every hook, calling convention, interface and compatibility profile independently for each supported build. Never assume a function resolved for one build is valid on another.
+- Unknown or unverified runtime capabilities fail safely.
+- Prefer one ASI if the architecture allows it. Coexist with other mods and preserve unrelated HUD elements and game menus.
+- Do not alter pause-menu maps, settings screens or other HUD components.
+
+## 7. Priority order
+
+1. Establish the genuine gameplay map/blip/GPS circular clipping integration while preserving the original radar renderer.
+2. Correct the ring artwork and alpha masking, including the three sector fills and the three visible divider strokes.
+3. Preserve original health, armor and special-ability meter mechanisms and state behavior.
+4. Implement the underwater oxygen replacement in the same left sector, using the game's real underwater context.
+5. Verify blips, GPS, markers, scaling, expanded radar, vehicles, interiors, compatibility and coexistence.
+6. Move the complete radar between Bottom and Top only after all other work is complete. This late feature must move the entire radar, not only the ring.
+
+## 8. Current recovery boundary
+
+The previous user test of commit `ddec020` / Actions #351 reported an invisible minimap, invisible status bars, a black disc and marker-pen-like fill. The subsequent commit `f7820ad4d77a780123913f779b89e02610b1b2ec` disables the experimental gameplay overlay as a fail-closed safeguard. Actions #352 passed its Windows x64 build, but this only validates compilation of that safeguard; it does not fix or validate radar rendering.
+
+Do not re-enable the overlay merely because it compiles. The current custom shader's brightness-derived white-field mask is not an approved substitute for the user's original sprite/UV/alpha masking technique. Existing experimental ability reading, underwater normalization, Scaleform visibility dispatch and Present timing are not established as correct. The original game HUD must remain visible until a replacement is proven to render in the correct gameplay layer.
+
+The modified user-supplied `MINIMAP.as` findings are recorded in `docs/MINIMAP_AS_MODIFIED_SOURCE_NOTES.md`. Its `CONTENT.setMask(TIMELINE.mapMask)` proves only that this content clip receives that mask; it does not prove that separately attached blips, labels, satnav or status clips are descendants of the masked clip. Inspect actual target-build timeline ancestry and mask shape before claiming full clipping.
+
+This document is a requirements baseline, not a feature-completion claim. Update implementation status and evidence as each real capability is developed and verified.
