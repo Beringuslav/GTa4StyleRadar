@@ -249,7 +249,7 @@ References:
 - GTA V native catalogue listing HAS_SCALEFORM_SCRIPT_HUD_MOVIE_LOADED(int hudComponent) as 0xDF6E5987D2B4D140: https://lsmp.gg/docs/natives/graphics/has-scaleform-script-hud-movie-loaded
 - Independent build-native listing distinguishing both functions: https://gist.github.com/fingaweg/1d41ef267fe8a72eafe1de29e971e0ac
 
-The follow-up code change must update the hash and add a regression test that asserts the exact native hash used for handle-loaded checks. It must not enable the gameplay overlay or issue visibility calls.
+The follow-up code change corrected the hash in commit `20b5fde` and added a regression test for the exact native hash and forwarded movie handle. The gameplay overlay remains disabled; this correction does not authorize visibility calls.
 
 
 ## Runtime native-call contract audit — Scaleform invocation (2026-12-31)
@@ -296,3 +296,23 @@ References:
 - CitizenFX NativeDB `BEGIN_SCALEFORM_SCRIPT_HUD_MOVIE_METHOD`: https://github.com/citizenfx/natives/blob/master/GRAPHICS/BeginScaleformScriptHudMovieMethod.md
 - Cfx native reference `BEGIN_SCALEFORM_SCRIPT_HUD_MOVIE_METHOD`: https://docs.fivem.net/natives/?_0x056A8A219B8E829F=
 - LS:MP `HAS_SCALEFORM_SCRIPT_HUD_MOVIE_LOADED`: https://lsmp.gg/docs/natives/graphics/has-scaleform-script-hud-movie-loaded
+
+
+## Candidate lookup for an already-loaded named Scaleform (2026-12-31)
+
+A newer public native reference documents `_HAS_SCALEFORM_MOVIE_NAMED_LOADED` (`0x9743BCCF7CD6E1F6`) with this native signature:
+
+```cpp
+BOOL _HAS_SCALEFORM_MOVIE_NAMED_LOADED(int* scaleformHandle, const char* scaleformName);
+```
+
+It returns a Boolean and writes a Scaleform handle through the first, output-pointer argument. The reference marks it as introduced in GTA V legacy build 3407. The project's user-confirmed target build is 3889.0, so this native is a credible candidate to probe on the target build. LS:MP marks it unavailable in its own older game build; that coverage note does not establish that it is unavailable in build 3889.0.
+
+This is materially different from `HAS_SCALEFORM_MOVIE_FILENAME_LOADED`, which only returns a Boolean, and from `REQUEST_SCALEFORM_MOVIE`, which requests a movie. The named-loaded native may allow the ASI to discover a handle for a movie already loaded under the name `"minimap"` without requesting another instance.
+
+**Not yet verified:** no runtime evidence currently proves that the native is present and returns the live gameplay minimap handle on GTA V Legacy 1.0.3889.0. The next code step should add a small, isolated wrapper and a mock test for the output-pointer contract, then log the result of a non-destructive lookup in game. It must not issue Scaleform visibility methods, release the returned handle, or enable the replacement overlay. A successful lookup alone is not sufficient proof of the visible game's active movie; that still requires controlled in-game confirmation.
+
+References:
+- LS:MP native signature, output value, and introduced-build metadata: https://lsmp.gg/docs/natives/graphics/has-scaleform-movie-named-loaded
+- LS:MP GRAPHICS native catalogue: https://lsmp.gg/docs/natives/graphics
+- Independent public native hash listing for build 3407: https://gist.github.com/fingaweg/1d41ef267fe8a72eafe1de29e971e0ac
