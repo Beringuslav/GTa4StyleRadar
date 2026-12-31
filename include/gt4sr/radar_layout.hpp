@@ -7,6 +7,8 @@ namespace gt4sr::radar
     // GTA IV Complete Edition (Steam 1.2.0.59) data/hud.dat [HD]:
     // HUD_RADAR height = 0.211 of the display viewport height.
     inline constexpr double kGta4HdRadarHeightRatio = 0.211;
+    // Small normalized rightward correction from the user's #503 in-game alignment test.
+    inline constexpr double kRadarArtworkHorizontalOffsetRatio = 0.005;
 
     struct RadarArtworkLayout
     {
@@ -33,7 +35,8 @@ namespace gt4sr::radar
             return false;
 
         RadarArtworkLayout candidate{};
-        candidate.centerX = (maskX + maskWidth * 0.5) * viewportWidth;
+        candidate.centerX = (maskX + maskWidth * 0.5 +
+            kRadarArtworkHorizontalOffsetRatio) * viewportWidth;
         candidate.centerY = (1.0 - maskY - maskHeight * 0.5) * viewportHeight;
         candidate.radius = viewportHeight * kGta4HdRadarHeightRatio * 0.5 /
             measuredOuterAlphaRadius;
