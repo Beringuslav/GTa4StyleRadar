@@ -347,6 +347,16 @@ namespace gt4sr::runtime
             << std::fixed << std::setprecision(4) << radardiscMaskStatus.innerRadiusRatio << "\r\n";
         log << "radardisc_alpha_ring_outer_radius_ratio="
             << std::fixed << std::setprecision(4) << radardiscMaskStatus.outerRadiusRatio << "\r\n";
+        log << "radar_renderer_init_attempted="
+            << (radardiscMaskStatus.rendererInitializationAttempted ? 1 : 0) << "\r\n";
+        log << "radar_renderer_initialized="
+            << (radardiscMaskStatus.rendererInitialized ? 1 : 0) << "\r\n";
+        log << "radar_ring_geometry_valid="
+            << (radardiscMaskStatus.ringGeometryValid ? 1 : 0) << "\r\n";
+        log << "radar_render_attempted="
+            << (radardiscMaskStatus.renderAttempted ? 1 : 0) << "\r\n";
+        log << "radar_render_success="
+            << (radardiscMaskStatus.renderSucceeded ? 1 : 0) << "\r\n";
 
         log << "radardisc_asset="
             << (radardiscFound ? "found" : "missing_or_unreadable") << "\r\n";

@@ -21,6 +21,13 @@ namespace gt4sr::runtime
 
     constexpr std::uint64_t kMaximumOverlayStateAgeMs = 250;
 
+    constexpr bool IsRendererInitializationRetryDue(
+        std::uint64_t nowMs,
+        std::uint64_t nextRetryAtMs) noexcept
+    {
+        return nowMs >= nextRetryAtMs;
+    }
+
     constexpr bool IsOverlayStateFresh(
         std::uint64_t nowMs,
         std::uint64_t publishedAtMs,

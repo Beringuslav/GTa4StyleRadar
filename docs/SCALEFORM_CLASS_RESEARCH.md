@@ -322,21 +322,24 @@ References:
 
 ## Current runtime implementation — 2026-12-31
 
-The runtime no longer relies on `_HAS_SCALEFORM_MOVIE_NAMED_LOADED` to discover the gameplay minimap. That named lookup returned no handle in the user's latest log. The current path is:
+The runtime resolves the minimap Scaleform handle non-destructively, preferring an already-loaded named movie:
 
-1. Request `"minimap"` through `REQUEST_SCALEFORM_MOVIE` (`0x11FE353CF9733E6F`).
-2. Validate the returned handle with `HAS_SCALEFORM_MOVIE_LOADED` (`0x85F01B8D5B90570E`).
-3. Cache the handle across pause/menu transitions. If a handle that was previously loaded becomes invalid, discard it and request a fresh handle.
+1. Try `_HAS_SCALEFORM_MOVIE_NAMED_LOADED("minimap")` (`0x9743BCCF7CD6E1F6`) and independently validate the returned handle with `HAS_SCALEFORM_MOVIE_LOADED` (`0x85F01B8D5B90570E`). If found, use that existing named handle.
+2. If the named lookup finds no loaded minimap, request `"minimap"` through `REQUEST_SCALEFORM_MOVIE` (`0x11FE353CF9733E6F`) and validate the returned handle with `HAS_SCALEFORM_MOVIE_LOADED`.
+3. Cache the selected handle across pause/menu transitions. If a previously loaded handle becomes invalid, discard it and retry the lookup/request lifecycle.
 4. Submit the selective methods from the user-reviewed `MINIMAP.as` interface: `SET_HEALTH_ARMOUR_BAR_VISIBLE(false)`; for the third slot, `HIDE_AIR_BAR()` followed by `SET_ABILITY_BAR_VISIBLE(false)`.
-5. Track request attempt/acceptance, loaded state, method dispatch acceptance and asynchronous result availability separately.
-
-The public ScriptHookVDotNet wrapper documents that only one instance of a given Scaleform movie can be active at a time and uses `REQUEST_SCALEFORM_MOVIE` followed by `HAS_SCALEFORM_MOVIE_LOADED`. This supports the ordinary request lifecycle, but it does not by itself prove that the standalone ASI's handle is the exact movie instance rendered by the gameplay HUD. The current runtime therefore continues to report `active_game_movie_identity=unverified` and `active_movie_visual_effect=unverified` until the target Legacy build provides in-game confirmation.
+5. Track whether the named lookup found a handle, whether it matched the cached request handle, the selected handle source, request attempt/acceptance, loaded state, method-dispatch acceptance and asynchronous result availability separately.
 
 The original-meter suppression path is independent of radial renderer readiness. It must not be gated on the radial ring's visible state, alpha geometry, palette or meter samples. Diagnostics must never report `original_meter_visibility=suppressed` merely because a request was made or a method dispatch was accepted; until visible effect is confirmed, use `original_meter_visibility=not_verified`.
 
-Actions #472–#477 passed their complete Windows x64 workflows, including unit tests, Scaleform inspector tests, artwork package validation and upload. CI verifies the code and package, not the visible result in GTA V Legacy.
+The D3D11 path now exposes separate runtime status for renderer initialization, annular geometry validation, render-plan construction and the boolean result returned by `D3D11RingRenderer::Render`. A failed renderer initialization is retried on the same device after a two-second delay instead of permanently disabling further attempts after the first failure. These statuses indicate that the renderer accepted its work, not that the pixels were visibly correct in the target game.
+
+**Verification boundary:** even if the named lookup returns the same handle as the cached request, that does not by itself prove the handle is the exact movie instance rendered by the gameplay HUD. The runtime continues to report `active_game_movie_identity=unverified` and `active_movie_visual_effect=unverified` until the target Legacy build provides controlled in-game confirmation.
+
+Actions #481 and #483 passed their complete Windows x64 workflows, including Release build, C++ tests, Scaleform inspector tests, radar-artwork package validation and artifact upload. Action #482 failed at compilation because the first implementation omitted local declarations for the new lookup diagnostics; #483 added the declarations, updated stale source-inspector expectations, and passed all workflow steps. CI verifies the code and package, not the visible result in GTA V Legacy.
 
 References:
 - ScriptHookVDotNet Scaleform request and one-active-instance contract: https://github.com/scripthookvdotnet/scripthookvdotnet/blob/main/source/scripting_v3/GTA/Scaleform.cs
+- `_HAS_SCALEFORM_MOVIE_NAMED_LOADED` signature, output handle and introduced build: https://lsmp.gg/docs/natives/graphics/has-scaleform-movie-named-loaded
 - `REQUEST_SCALEFORM_MOVIE` native signature/hash: https://lsmp.gg/docs/natives/graphics/request-scaleform-movie
 - `HAS_SCALEFORM_MOVIE_LOADED` native signature/hash: https://lsmp.gg/docs/natives/graphics/has-scaleform-movie-loaded

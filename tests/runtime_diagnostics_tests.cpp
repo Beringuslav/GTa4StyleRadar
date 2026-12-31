@@ -78,6 +78,18 @@ int main()
     Check(!IsOverlayStateFresh(1200, 900, 250), "stale script state suppresses Present overlay");
     Check(!IsOverlayStateFresh(900, 1000, 250), "clock reversal fails closed");
     Check(!IsOverlayStateFresh(1000, 0, 250), "missing script snapshot fails closed");
+    Check(!gt4sr::runtime::IsRendererInitializationRetryDue(999, 1000),
+        "renderer initialization retry waits until its scheduled retry time");
+    Check(gt4sr::runtime::IsRendererInitializationRetryDue(1000, 1000),
+        "renderer initialization retry becomes due at its scheduled time");
+    const auto initialRadarStatus=gt4sr::runtime::GetRadarOverlayAssetStatus();
+    Check(!initialRadarStatus.rendererInitializationAttempted &&
+        !initialRadarStatus.rendererInitialized &&
+        !initialRadarStatus.ringGeometryValid &&
+        !initialRadarStatus.renderPlanValid &&
+        !initialRadarStatus.renderAttempted &&
+        !initialRadarStatus.renderSucceeded,
+        "renderer diagnostics start unverified before the first Present draw");
 
     gt4sr::runtime::FileVersion kernelVersion{};
     const auto kernelStatus = gt4sr::runtime::ProbeLoadedModuleFileVersion(

@@ -2,6 +2,7 @@
 #include "gt4sr/meter_pixel_sampler.hpp"
 #include "gt4sr/scripthookv_api.hpp"
 #include "gt4sr/radar_texture_asset.hpp"
+#include <cstdint>
 namespace gt4sr::runtime {
  struct RadarOverlayAssetStatus {
   bool usable=false;
@@ -9,6 +10,13 @@ namespace gt4sr::runtime {
   bool alphaRingGeometryMeasured=false;
   double innerRadiusRatio=0.0;
   double outerRadiusRatio=0.0;
+  bool rendererInitializationAttempted=false;
+  bool rendererInitialized=false;
+  bool ringGeometryValid=false;
+  bool renderPlanValid=false;
+  bool renderAttempted=false;
+  bool renderSucceeded=false;
+  std::uint64_t lastRenderAttemptAtMs=0;
  };
  RadarOverlayAssetStatus GetRadarOverlayAssetStatus() noexcept;
  bool RegisterRadarOverlayCallback(const ScriptHookVApi& api) noexcept;

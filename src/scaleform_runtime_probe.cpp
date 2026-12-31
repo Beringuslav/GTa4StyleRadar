@@ -318,6 +318,20 @@ PublishRadarOverlayState(visible,h,a,third,healthColor,blue,thirdColor,separator
      SpecialAbilityReaderStatusName(abilityMeterReader.GetStatus()),abilityReaderValid?1U:0U,
      abilityReaderValue,underwaterContext?1U:0U,playerPedAvailable?1U:0U);
     AppendRuntimeLog(g_owner,meterLine);
+    const RadarOverlayAssetStatus renderStatus=GetRadarOverlayAssetStatus();
+    const ULONGLONG lastRenderAt=renderStatus.lastRenderAttemptAtMs;
+    const ULONGLONG renderAge=lastRenderAt>0&&now>=lastRenderAt?now-lastRenderAt:0;
+    char renderLine[512]{};
+    std::snprintf(renderLine,sizeof(renderLine),
+     "[GTa4StyleRadar] radar_renderer_init_attempted=%u initialized=%u ring_geometry_valid=%u render_plan_valid=%u render_attempted=%u render_success=%u last_render_attempt_age_ms=%llu\r\n",
+     renderStatus.rendererInitializationAttempted?1U:0U,
+     renderStatus.rendererInitialized?1U:0U,
+     renderStatus.ringGeometryValid?1U:0U,
+     renderStatus.renderPlanValid?1U:0U,
+     renderStatus.renderAttempted?1U:0U,
+     renderStatus.renderSucceeded?1U:0U,
+     static_cast<unsigned long long>(renderAge));
+    AppendRuntimeLog(g_owner,renderLine);
     lastMeterDiagnostic=now;
    }
   if(!kGameplayRingEnabled&&!logged) {

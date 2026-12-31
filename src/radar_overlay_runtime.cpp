@@ -17,6 +17,9 @@ namespace {
 using Microsoft::WRL::ComPtr;
 std::atomic<bool> registrationRequested{false},callbackInvoked{false},visible{false},waveEffectEnabled{true},discArtworkAvailable{false};
 std::atomic<bool> alphaMaskUsable{false},alphaRingGeometryMeasured{false};
+std::atomic<bool> rendererInitializationAttempted{false},rendererInitialized{false};
+std::atomic<bool> ringGeometryValid{false},renderPlanValid{false},renderAttempted{false},renderSucceeded{false};
+std::atomic<std::uint64_t> lastRenderAttemptAtMs{0};
 std::atomic<std::uint32_t> healthRatio{0},armorRatio{0},thirdSegmentRatio{0},healthColor{0},armorColor{0},abilityColor{0},separatorColor{0},airWarningColor{0};
 std::atomic<bool> underwaterMeterActive{false};
 std::atomic<std::uint64_t> statePublishedAtMs{0};
@@ -25,7 +28,8 @@ std::mutex maskImageMutex;
 assets::Rgba8Image maskImage;
 assets::Rgba8Image backingArtworkImage;
 ComPtr<ID3D11Device> rendererDevice;
-bool initAttempted=false;
+std::uint64_t nextRendererInitializationAttemptAtMs=0;
+constexpr std::uint64_t kRendererInitializationRetryIntervalMs=2000;
 std::atomic<double> innerRadiusRatio{0.0},outerRadiusRatio{0.0};
 std::uint32_t Pack(const radar::Rgba8& c) noexcept{return std::uint32_t(c.r)|(std::uint32_t(c.g)<<8)|(std::uint32_t(c.b)<<16)|(std::uint32_t(c.a)<<24);}
 radar::Rgba8 Unpack(std::uint32_t c) noexcept{return {std::uint8_t(c),std::uint8_t(c>>8),std::uint8_t(c>>16),std::uint8_t(c>>24)};}
@@ -41,21 +45,35 @@ void OnPresent(void* opaque) noexcept{
  if(!ShouldRenderMaskedOverlay(stateFresh,gameplayVisible,hasDiscArtwork)||!opaque) {
   return;
  }
+ ringGeometryValid.store(false,std::memory_order_release);
+ renderPlanValid.store(false,std::memory_order_release);
+ renderAttempted.store(false,std::memory_order_release);
+ renderSucceeded.store(false,std::memory_order_release);
  auto* chain=static_cast<IDXGISwapChain*>(opaque); DXGI_SWAP_CHAIN_DESC sd{};
  if(FAILED(chain->GetDesc(&sd))||!sd.OutputWindow||!sd.BufferDesc.Width||!sd.BufferDesc.Height)return;
  ComPtr<ID3D11Device> device;
  if(FAILED(chain->GetDevice(__uuidof(ID3D11Device),reinterpret_cast<void**>(device.GetAddressOf())))||!device)return;
  if(rendererDevice.Get()!=device.Get()){
-  renderer.Reset();rendererDevice=device;initAttempted=false;
+  renderer.Reset();rendererDevice=device;nextRendererInitializationAttemptAtMs=0;
+  rendererInitializationAttempted.store(false,std::memory_order_release);
+  rendererInitialized.store(false,std::memory_order_release);
+  ringGeometryValid.store(false,std::memory_order_release);
+  renderPlanValid.store(false,std::memory_order_release);
+  renderAttempted.store(false,std::memory_order_release);
+  renderSucceeded.store(false,std::memory_order_release);
+  lastRenderAttemptAtMs.store(0,std::memory_order_release);
  }
  ComPtr<ID3D11DeviceContext> context;device->GetImmediateContext(context.GetAddressOf());if(!context)return;
  if(!renderer.IsInitialized()){
-  if(initAttempted)return;
+  if(!IsRendererInitializationRetryDue(nowMs,nextRendererInitializationAttemptAtMs))return;
   std::lock_guard<std::mutex> lock(maskImageMutex);
   if(!maskImage.HasUsableAlphaMask())return;
-  initAttempted=true;
+  rendererInitializationAttempted.store(true,std::memory_order_release);
+  nextRendererInitializationAttemptAtMs=nowMs+kRendererInitializationRetryIntervalMs;
   const assets::Rgba8Image* backing=backingArtworkImage.IsValid()?&backingArtworkImage:nullptr;
-  if(!renderer.Initialize(device.Get(),context.Get(),maskImage,backing))return;
+  const bool initialized=renderer.Initialize(device.Get(),context.Get(),maskImage,backing);
+  rendererInitialized.store(initialized,std::memory_order_release);
+  if(!initialized)return;
  }
  ComPtr<ID3D11Texture2D> back;
  if(FAILED(chain->GetBuffer(0,__uuidof(ID3D11Texture2D),reinterpret_cast<void**>(back.GetAddressOf())))||!back)return;
@@ -72,7 +90,10 @@ void OnPresent(void* opaque) noexcept{
  if(!std::isfinite(innerRadius)||!std::isfinite(outerRadius))return;
  const double radius=mapRadius;
  if(!std::isfinite(mapRadius)||!std::isfinite(radius)||radius<12.0)return;
- radar::RingBandGeometry band{};if(!radar::BuildRingBandGeometryFromRatios(innerRadius,outerRadius,band))return;
+ radar::RingBandGeometry band{};
+ const bool geometryValid=radar::BuildRingBandGeometryFromRatios(innerRadius,outerRadius,band);
+ ringGeometryValid.store(geometryValid,std::memory_order_release);
+ if(!geometryValid)return;
  const double hv=double(healthRatio.load(std::memory_order_relaxed))/10000.0;
  const double av=double(armorRatio.load(std::memory_order_relaxed))/10000.0;
  const bool airContext=underwaterMeterActive.load(std::memory_order_acquire);
@@ -88,7 +109,9 @@ void OnPresent(void* opaque) noexcept{
   ?radar::SelectAirMeterColor(tv,baseThirdColor,airWarning)
   :baseThirdColor;
  radar::RingRenderPlan plan{};
- if(!radar::BuildRingRenderPlan(band,{hv,av,tv},{1.0,1.0,1.0},.022,plan))return;
+ const bool planValid=radar::BuildRingRenderPlan(band,{hv,av,tv},{1.0,1.0,1.0},.022,plan);
+ renderPlanValid.store(planValid,std::memory_order_release);
+ if(!planValid)return;
  radar::D3D11RingRenderStyle style{};
  const radar::Rgba8 originalHealthColor=Unpack(healthColor.load());
  // Keep the requested GTA4-style green health fill; preserve the native
@@ -113,7 +136,9 @@ void OnPresent(void* opaque) noexcept{
  settings.elapsedSeconds=double(GetTickCount64())/1000.0;
  settings.enableWaveEffect=waveEffectEnabled.load(std::memory_order_acquire);
  settings.subdivisionsAcrossBand=48;settings.subdivisionsPerFullCircle=256;
- renderer.Render(target.Get(),plan,style,settings);
+ renderAttempted.store(true,std::memory_order_release);
+ lastRenderAttemptAtMs.store(nowMs,std::memory_order_release);
+ renderSucceeded.store(renderer.Render(target.Get(),plan,style,settings),std::memory_order_release);
 }
 }
 bool RegisterRadarOverlayCallback(const ScriptHookVApi& api) noexcept{
@@ -124,7 +149,14 @@ bool RegisterRadarOverlayCallback(const ScriptHookVApi& api) noexcept{
 }
 void UnregisterRadarOverlayCallback(const ScriptHookVApi& api) noexcept{
  if(registrationRequested.exchange(false,std::memory_order_acq_rel))api.UnregisterPresentCallback(&OnPresent);
- renderer.Reset();rendererDevice.Reset();initAttempted=false;
+ renderer.Reset();rendererDevice.Reset();nextRendererInitializationAttemptAtMs=0;
+ rendererInitializationAttempted.store(false,std::memory_order_release);
+ rendererInitialized.store(false,std::memory_order_release);
+ ringGeometryValid.store(false,std::memory_order_release);
+ renderPlanValid.store(false,std::memory_order_release);
+ renderAttempted.store(false,std::memory_order_release);
+ renderSucceeded.store(false,std::memory_order_release);
+ lastRenderAttemptAtMs.store(0,std::memory_order_release);
  {std::lock_guard<std::mutex> lock(maskImageMutex);maskImage={};backingArtworkImage={};}
  discArtworkAvailable.store(false,std::memory_order_release);
  alphaMaskUsable.store(false,std::memory_order_release);
@@ -169,7 +201,14 @@ RadarOverlayAssetStatus GetRadarOverlayAssetStatus() noexcept{
   alphaMaskUsable.load(std::memory_order_acquire),
   alphaRingGeometryMeasured.load(std::memory_order_acquire),
   innerRadiusRatio.load(std::memory_order_acquire),
-  outerRadiusRatio.load(std::memory_order_acquire)
+  outerRadiusRatio.load(std::memory_order_acquire),
+  rendererInitializationAttempted.load(std::memory_order_acquire),
+  rendererInitialized.load(std::memory_order_acquire),
+  ringGeometryValid.load(std::memory_order_acquire),
+  renderPlanValid.load(std::memory_order_acquire),
+  renderAttempted.load(std::memory_order_acquire),
+  renderSucceeded.load(std::memory_order_acquire),
+  lastRenderAttemptAtMs.load(std::memory_order_acquire)
  };
 }
 }
