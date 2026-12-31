@@ -287,6 +287,35 @@ class MinimapScaleformInspectorTests(unittest.TestCase):
         )
         self.assertTrue(report["features"]["sonar_sweep_method_present"])
 
+    def test_reports_one_two_and_three_argument_attach_movie_calls(self):
+        source = SAMPLE.replace(
+            '        SATNAV = healthContainer.attachMovie("satnav", "satnav", 2);',
+            '        SATNAV = healthContainer.attachMovie("satnav", "satnav", 2);\\n'
+            '        var depth = healthContainer.attachMovie("depth_bar", "depthBar");\\n'
+            '        var nested = healthContainer.attachMovie("nested", makeName("a,b"), calculateDepth(1, 2));\\n'
+            '        // attachMovie("commented", "fake", 99)\\n'
+            '        var text = "attachMovie(\\\"string\\\", \\\"fake\\\", 99)";',
+        )
+        attachments = analyze_source(source)["display_list_attachments"]
+        by_symbol = {item["symbol"]: item for item in attachments}
+        self.assertEqual(
+            (by_symbol["GOLF"]["target"], by_symbol["GOLF"]["argument_count"],
+             by_symbol["GOLF"]["instance"], by_symbol["GOLF"]["depth"]),
+            ("this", 1, None, None),
+        )
+        self.assertEqual(
+            (by_symbol["depth_bar"]["target"], by_symbol["depth_bar"]["argument_count"],
+             by_symbol["depth_bar"]["instance"], by_symbol["depth_bar"]["depth"]),
+            ("healthContainer", 2, "depthBar", None),
+        )
+        self.assertEqual(
+            (by_symbol["nested"]["argument_count"], by_symbol["nested"]["instance"],
+             by_symbol["nested"]["depth"]),
+            (3, 'makeName("a,b")', "calculateDepth(1, 2)"),
+        )
+        self.assertNotIn("commented", by_symbol)
+        self.assertNotIn("string", by_symbol)
+
     def test_modified_source_reports_hidden_status_container_and_missing_sonar(self):
         modified = SAMPLE.replace(
             "HEALTH_ARMOUR_ABILITY._visible = true;",
