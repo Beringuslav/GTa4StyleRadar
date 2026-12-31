@@ -4,7 +4,7 @@
 
 This document records the ActionScript 2.0 support classes supplied as text from the JPEXS export of the GTA V minimap Scaleform resources. It is a running research record: additional classes from the same package may be appended after they are reviewed.
 
-The evidence is limited to the source text supplied for inspection. The original binary movie, export byte hashes, extraction metadata, and exact originating game build have not been independently verified here. The user's installed GTA V Legacy version is reported as 1.0.3725.0; that fact alone does not prove that every supplied export came from that build.
+The evidence is limited to the source text supplied for inspection. The original binary movie, export byte hashes, extraction metadata, and exact originating game build have not been independently verified here. Do not infer the origin or universal compatibility of supplied exports from the user's installation; each binary must be matched and validated separately.
 
 The summaries below describe the visible ActionScript behavior. They do not prove native/game-side call sites, runtime hook availability, renderer behavior, or compatibility with every GTA V build. No Rockstar ActionScript or game assets are to be copied into or shipped with GTa4StyleRadar.
 

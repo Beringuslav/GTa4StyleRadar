@@ -90,7 +90,7 @@ The supplied `MINIMAP` package does not yet establish:
 3. The full map controller: map coordinates, zoom, rotation, normal/expanded modes, and layer updates.
 4. Whether blips, labels, and GPS share the `CONTENT` mask or use additional display/render paths.
 5. The runtime method by which the target GTA V Legacy build applies the mask to the gameplay radar.
-6. Whether the pasted export exactly matches GTA V Legacy 1.0.3889.0.
+6. Whether the pasted source text exactly matches the supplied modified gameplay GFX binary.
 
 ## Next evidence to inspect
 
@@ -115,7 +115,7 @@ Do not spend time collecting more one-off blip colour classes unless a later fin
 
 The project materials reviewed do not contain a complete, verifiable pair of original and modified target `MINIMAP.as` exports. Therefore no target-build difference in `SHOW_HEALTH_ARMOUR`, `HIDE_HEALTH_ARMOUR`, `SET_HEALTH_ARMOUR_BAR_VISIBLE`, `SET_ABILITY_BAR_VISIBLE`, `HIDE_AIR_BAR`, or `SETUP_HEALTH_ARMOUR` is confirmed here. The runtime's current Scaleform calls are experimental, and their effect on the active Legacy gameplay HUD has not been established.
 
-A public build-3889 decompile contains separate visibility methods; those are cross-build examples only. Do not treat their presence or behavior as proof that the user's target build exposes the same methods.
+A public reference decompile contains separate visibility methods; those are comparative examples only. Do not treat their presence or behavior as proof that the user's target build exposes the same methods.
 
 ## External Scaleform visibility references (cross-build evidence)
 

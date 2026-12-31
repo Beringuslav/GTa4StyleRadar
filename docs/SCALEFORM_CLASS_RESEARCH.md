@@ -1,6 +1,6 @@
 # Minimap Scaleform class research
 
-Research status: based on two public extracted GTA V Scaleform ActionScript samples. The older Local9 sample's exact game build is not established. A second decompile is explicitly identified by its publisher as game build 3889. Neither replaces inspection of the target Legacy installation and its file hash.
+Research status: based on two public extracted GTA V Scaleform ActionScript samples. The older Local9 sample's exact originating build is not established. A second decompile is identified by its publisher as a separate reference build. Neither replaces inspection of the actual gameplay movie and its file hash.
 
 ## Public sample examined
 
@@ -66,9 +66,9 @@ Therefore:
 
 Reference for the public class/method inventory: https://tomgrobbe.com/fivem/scaleform/
 
-## Cross-check against a newer decompile (game build 3889)
+## Cross-check against a second public decompile
 
-A second public decompile, identified by its publisher as GTA V game build `3889`, contains the same `com.rockstargames.gtav.minimap.MINIMAP` class. This provides a newer comparison point than the older Local9 sample, though it still does not replace the target installation's own files.
+A second public decompile contains the same `com.rockstargames.gtav.minimap.MINIMAP` class. It provides a separate comparison point to the older Local9 sample, though it still does not replace inspection of the supplied gameplay movie.
 
 The newer class retains:
 - `INITIALISE()` attaching `CONTENT` and applying `TIMELINE.mapMask` to it;
@@ -83,9 +83,9 @@ Do not infer from the empty `MOVE_MAPMASKSQUARE` method that the game has no min
 
 Source: https://github.com/floppystudiodev/GTAV-Scaleforms-Decompiled/blob/main/minimap.gfx/scripts/__Packages/com/rockstargames/gtav/minimap/MINIMAP.as
 
-### Build 3889: underwater air / ability handoff
+### Underwater air / ability handoff in the public reference
 
-The publisher of the second decompile identifies its repository as GTA V game build `3889`. Its `MINIMAP.as` contains the following behavior (observed directly in the public ActionScript; this is a behavioral summary, not copied implementation code):
+The publisher identifies the second decompile as a separate game reference. Its `MINIMAP.as` contains the following behavior (observed directly in the public ActionScript; this is a behavioral summary, not copied implementation code):
 
 - `SET_AIR_BAR(newAirValue)` accepts values in the inclusive range 0–100. It updates the air fill, makes `AIR_BAR_MC` visible, and hides `ABILITY_BAR_MC`.
 - Values below 33 activate the red air warning animation. Values at or above 33 stop/hide that warning.
@@ -95,14 +95,14 @@ The publisher of the second decompile identifies its repository as GTA V game bu
 - In the single-player / ability-enabled path, `rescaleAllBars()` makes the ability clip visible again when the air clip is hidden.
 - `SET_ABILITY_BAR` first calls `HIDE_AIR_BAR` if the air clip is still visible, then updates the ability fill and glow.
 
-This confirms the contextual third-slot handoff in the build-3889 public decompile: Air replaces Ability while the air clip is active; hiding Air restores the Ability presentation. It also exposes timing and warning behavior that a replacement must preserve or deliberately reproduce.
+This confirms the contextual third-slot handoff in the public reference decompile: Air replaces Ability while the air clip is active; hiding Air restores the Ability presentation. It also exposes timing and warning behavior that a replacement must preserve or deliberately reproduce.
 
 The method's `newAirValue` is already a 0–100 presentation value. The decompile does **not** show how the game computes that value from the player's breath timer, nor does it establish how the original game decides every transition. Do not infer the missing native-side calculation from this ActionScript alone.
 
-Source: [GTAV-Scaleforms-Decompiled, build 3889](https://github.com/floppystudiodev/GTAV-Scaleforms-Decompiled/blob/4a4cb80d73170b2c60c3605ac1b4d7ccd5b41586/minimap.gfx/scripts/__Packages/com/rockstargames/gtav/minimap/MINIMAP.as). The repository describes itself as a decompilation of game build 3889. Treat it as read-only structural/behavioral evidence; do not copy the ActionScript into this project or ship Rockstar assets.
-### Build 3889: original meter visibility controls
+Source: [GTAV-Scaleforms-Decompiled public reference](https://github.com/floppystudiodev/GTAV-Scaleforms-Decompiled/blob/4a4cb80d73170b2c60c3605ac1b4d7ccd5b41586/minimap.gfx/scripts/__Packages/com/rockstargames/gtav/minimap/MINIMAP.as). Treat it as read-only structural/behavioral evidence; do not copy the ActionScript into this project or ship Rockstar assets.
+### Original meter visibility controls in the public reference decompile
 
-The same public build-3889 `MINIMAP.as` exposes separate methods for changing meter visibility without replacing the value-update methods:
+The same public reference `MINIMAP.as` exposes separate methods for changing meter visibility without replacing the value-update methods:
 
 - `SET_HEALTH_ARMOUR_BAR_VISIBLE(_vis)` sets `HEALTH_ARMOUR_BAR_MC._visible`. When called with false, it hides the health/armour group; its ability-group branch only explicitly makes the ability group visible when the argument is true.
 - `HIDE_HEALTH_ARMOUR()` and `SHOW_HEALTH_ARMOUR()` directly hide or show the health/armour group.
@@ -111,7 +111,7 @@ The same public build-3889 `MINIMAP.as` exposes separate methods for changing me
 
 These are presentation-visibility controls, separate from `SET_PLAYER_HEALTH`, `SET_PLAYER_ARMOUR`, `SET_ABILITY_BAR`, and `SET_AIR_BAR`, which continue to own the meter value and state updates. This is a promising route for selectively suppressing original artwork while preserving the original controller logic; it does not itself turn the linear meter artwork into circular segments.
 
-**Important build-specific boundary:** the public build-3889 decompile attaches the golf clip as a hidden replacement for the standard meter group when `healthType == 3`, and skips the normal meter-setup block for that branch. The user's reported target symbol inventory says `GOLF` contains meter groups, but the complete target type-3 method body and visibility assignments are not available. No original-versus-modified target visibility difference is confirmed. The inspector can report exact type-3 operations only after a complete target `.as` export is available. Do not use the public build-3889 branch as a substitute for the user's target export or call `SETUP_HEALTH_ARMOUR(3)` as a universal hiding method.
+**Cross-source boundary:** the public reference decompile attaches the golf clip as a hidden replacement for the standard meter group when `healthType == 3`, and skips the normal meter-setup block for that branch. The user-supplied modified `MINIMAP.as` text is separately documented in the project source notes and shows its own type-3 attach/remove path; do not assume the public reference branch matches it. The supplied modified source still needs to be tied to the actual gameplay GFX binary, and an original-versus-modified binary diff has not yet been established. Do not use the public reference branch as a substitute for the user's supplied source or call `SETUP_HEALTH_ARMOUR(3)` as a universal hiding method.
 
 The ordinary Scaleform native sequence (`REQUEST_SCALEFORM_MOVIE`, `HAS_SCALEFORM_MOVIE_LOADED`, `BEGIN_SCALEFORM_MOVIE_METHOD`, parameter push, `END_SCALEFORM_MOVIE_METHOD`) is a candidate for invoking movie methods. A public FiveM guide states that requesting `"minimap"` returns a handle to the running HUD movie, but this handle-sharing behavior is only comparative evidence. The current runtime does submit selected visibility calls; their method availability and effect on the active standalone Legacy gameplay HUD remain unverified. Do not treat the calls as proof that the original artwork is hidden.
 

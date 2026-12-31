@@ -165,7 +165,7 @@ The official Script Hook V page describes Script Hook V as a library for calling
 
 Official page: https://www.dev-c.com/gtav/scripthookv/
 
-The page currently lists version v3889.0 / 1158.13 and supported patches 1.0.3889.0 / 1.0.1158.13 (checked 29 December 2026). This is a compatibility statement for that Script Hook V release, not proof that GTa4StyleRadar's internal hooks would work on those builds.
+The page lists a current Script Hook V release and supported GTA V patches (checked 29 December 2026). This is a compatibility statement for that release, not proof that GTa4StyleRadar's internal hooks work across supported Legacy executables.
 
 ### Direct3D presentation callback: overlay only, not radar clipping
 
@@ -281,9 +281,9 @@ Sources:
 
 Evidence status: the callback signature and dispatch ordering are documented by the public SDK header/source. This is not a guarantee that every installed ScriptHookV.dll build has identical implementation details, and it does not identify a GTA V radar render hook.
 
-### Current Script Hook V release and target-build status (30 December 2026)
+### Script Hook V release notes and multi-build compatibility policy
 
-The official Script Hook V product page currently reports v3889.0 / 1158.13 and lists GTA V patch 1.0.3889.0. GTA V Legacy build 1.0.3889.0 is not available in the current validation environment. The last runtime log supplied in this project reports main executable version 1.0.3725.0 with Script Hook V 3889.0 / 1158.13. Treat that log as the last observed environment, not as confirmation of the user's current installation after any later updates. Confirm the actual installed build before the next in-game test; do not ask the user to obtain 1.0.3889.0.
+The official Script Hook V product page lists a current release and associated GTA V patch support. That compatibility statement does not prove that GTa4StyleRadar's internal hooks work on every Legacy executable. Historical runtime logs are observations of past test environments only; they must not designate a reference game version or be used to infer the user's current installation. Do not ask the user to change or downgrade the game. Establish compatibility through version-independent capability detection, validated signatures, and controlled in-game tests.
 
 The official page's current support list does not establish compatibility of every older Legacy build with the current Script Hook V release. The project's runtime policy is version-agnostic capability detection rather than a hardcoded version-pair allowlist: it resolves the required exports and attempts registration when the module/API is present. This does not guarantee that every combination works. Any unsupported or missing capability must remain inactive and be reported without rejecting a build solely because its version string is unfamiliar.
 
