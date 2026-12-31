@@ -308,7 +308,7 @@ def _extract_display_list_attachments(
             attachments.append(
                 {
                     "method": method_name,
-                    "target": re.sub(r"\\s+", "", match.group("target")),
+                    "target": re.sub(r"\s+", "", match.group("target")),
                     "symbol": match.group("symbol"),
                     "instance": match.group("instance"),
                     "depth": match.group("depth").strip() if match.group("depth") else None,
