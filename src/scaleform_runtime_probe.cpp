@@ -118,7 +118,7 @@ void RunRadarStateSampler() {
   if(gameplayContext&&now-lastMinimapMovieDiagnostic>=5000) {
    char movieLine[320]{};
    std::snprintf(movieLine,sizeof(movieLine),
-    "[GTa4StyleRadar] named_minimap_scaleform_lookup=%s handle=%d native=0x9743BCCF7CD6E1F6 active_game_movie_identity=unverified\\r\\n",
+    "[GTa4StyleRadar] named_minimap_scaleform_lookup=%s handle=%d native=0x9743BCCF7CD6E1F6 active_game_movie_identity=unverified\r\n",
     minimapMovieLoaded?"found":"not_found",g_minimapScaleformHandle);
    AppendRuntimeLog(g_owner,movieLine);
    lastMinimapMovieDiagnostic=now;
