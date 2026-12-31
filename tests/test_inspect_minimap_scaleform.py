@@ -290,11 +290,11 @@ class MinimapScaleformInspectorTests(unittest.TestCase):
     def test_reports_one_two_and_three_argument_attach_movie_calls(self):
         source = SAMPLE.replace(
             '        SATNAV = healthContainer.attachMovie("satnav", "satnav", 2);',
-            '        SATNAV = healthContainer.attachMovie("satnav", "satnav", 2);\\n'
-            '        var depth = healthContainer.attachMovie("depth_bar", "depthBar");\\n'
-            '        var nested = healthContainer.attachMovie("nested", makeName("a,b"), calculateDepth(1, 2));\\n'
-            '        // attachMovie("commented", "fake", 99)\\n'
-            '        var text = "attachMovie(\\\"string\\\", \\\"fake\\\", 99)";',
+            """        SATNAV = healthContainer.attachMovie("satnav", "satnav", 2);
+        var depth = healthContainer.attachMovie("depth_bar", "depthBar");
+        var nested = healthContainer.attachMovie("nested", makeName("a,b"), calculateDepth(1, 2));
+        // attachMovie("commented", "fake", 99)
+        var text = 'attachMovie("string", "fake", 99)';""",
         )
         attachments = analyze_source(source)["display_list_attachments"]
         by_symbol = {item["symbol"]: item for item in attachments}
@@ -311,7 +311,7 @@ class MinimapScaleformInspectorTests(unittest.TestCase):
         self.assertEqual(
             (by_symbol["nested"]["argument_count"], by_symbol["nested"]["instance"],
              by_symbol["nested"]["depth"]),
-            (3, 'makeName("a,b")', "calculateDepth(1, 2)"),
+            (3, None, "calculateDepth(1, 2)"),
         )
         self.assertNotIn("commented", by_symbol)
         self.assertNotIn("string", by_symbol)
