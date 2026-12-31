@@ -621,10 +621,12 @@ namespace
         {
             return false;
         }
+        D3D11RingRenderStyle translucentMeterStyle = style;
+        translucentMeterStyle.discTint.a = 0;
         context->ClearRenderTargetView(target.Get(), clearColor);
         if (!Check(translucentMaskRenderer.Render(
-            target.Get(), plan, style, settings),
-            "meter fills preserve the source artwork alpha"))
+            target.Get(), plan, translucentMeterStyle, settings),
+            "meter fills preserve the source artwork alpha without disc-layer overlap"))
         {
             return false;
         }
