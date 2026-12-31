@@ -76,3 +76,12 @@ Rendering requirements:
 - Do not claim that adding the two artwork layers alone creates circular clipping. Verify that both gameplay mask variants are actually used by the game for their respective radar modes and that map tiles, all blips, and GPS are clipped by the engine's own mask path.
 
 Implementation is pending inspection of the user's actual `radarringback.png` RGBA asset and verification of the GTA V small/large radar mask integration. Until that evidence is available, retain the current renderer behavior and do not synthesize a replacement texture or change the existing mask assets.
+
+
+### GTA V gameplay mask storage clarification
+
+The small and large circular gameplay masks are texture entries inside the game's `graphics.ytd` dictionary, named `radarmasksm` and `radarmasklg`. They are not standalone PNG files in the mod's `radardisc/` folder and must not be documented or packaged as such.
+
+The mod's external artwork assets remain `radardisc/radardisc.png` and (once supplied and verified) `radardisc/radarringback.png`. These artwork layers do not replace the two `graphics.ytd` entries. Any change to those entries must be treated as a separate game-asset installation/modification operation, with explicit backup and verification; the ASI must not silently patch `graphics.ytd`.
+
+The runtime investigation must establish how GTA V selects and applies the `radarmasksm` and `radarmasklg` dictionary entries for small/large gameplay radar modes, and preserve the engine's map, blip and GPS rendering as well as vehicle perspective.
