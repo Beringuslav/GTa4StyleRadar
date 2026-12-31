@@ -11,6 +11,7 @@
 #endif
 #include <Windows.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <limits>
