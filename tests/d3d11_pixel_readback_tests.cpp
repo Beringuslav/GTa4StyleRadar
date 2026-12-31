@@ -865,9 +865,9 @@ namespace
             return false;
         }
 
-        // The top-right quadrant of this mask is fully transparent. Its alpha
-        // must clip the right-hand ability fill, while the opaque bottom-left
-        // quadrant leaves the left half of the bottom armor sector visible.
+        // The top-right quadrant of this mask is fully transparent. Artwork
+        // alpha must not clip geometry-driven meter fills; the separate opaque
+        // bottom-left quadrant provides a second independent fill sample.
         gt4sr::assets::Rgba8Image quadrantMask{};
         quadrantMask.width = 4;
         quadrantMask.height = 4;
@@ -929,13 +929,13 @@ namespace
         {
             return maskedPixels.data() + y * maskedResult.rowPitchBytes + x * 4;
         };
-        const std::uint8_t* maskedAbilityPixel = maskedPixelAt(75, 53);
+        const std::uint8_t* maskedHealthPixel = maskedPixelAt(75, 53);
         const std::uint8_t* unmaskedArmorPixel = maskedPixelAt(53, 75);
 
-        if (!Check(maskedAbilityPixel[3] < 16,
-            "transparent radardisc alpha removes the matching right ability-fill pixels") ||
+        if (!Check(maskedHealthPixel[0] > 150 && maskedHealthPixel[3] > 240,
+            "transparent artwork alpha does not clip the geometry-driven health fill") ||
             !Check(unmaskedArmorPixel[1] > 150 && unmaskedArmorPixel[3] > 240,
-                "opaque radardisc alpha preserves fill in a different quadrant"))
+                "artwork alpha does not clip the geometry-driven armor fill"))
         {
             return false;
         }
@@ -973,14 +973,15 @@ namespace
         {
             return staticPixels.data() + y * staticResult.rowPitchBytes + x * 4;
         };
-        const std::uint8_t* staticMaskedAbilityPixel = staticPixelAt(75, 53);
+        const std::uint8_t* staticMaskedHealthPixel = staticPixelAt(75, 53);
         const std::uint8_t* staticUnmaskedArmorPixel = staticPixelAt(53, 75);
 
-        return Check(staticMaskedAbilityPixel[3] < 16,
-            "transparent radardisc alpha clips static right ability fill") &&
+        return Check(staticMaskedHealthPixel[0] > 150 &&
+            staticMaskedHealthPixel[3] > 240,
+            "transparent artwork alpha does not clip static geometry-driven health fill") &&
             Check(staticUnmaskedArmorPixel[1] > 150 &&
                 staticUnmaskedArmorPixel[3] > 240,
-                "opaque radardisc alpha preserves static armor fill");
+                "artwork alpha does not clip static geometry-driven armor fill");
     }
 
     bool TestRgbaCropAndMeterSampling(ID3D11Device* device,
