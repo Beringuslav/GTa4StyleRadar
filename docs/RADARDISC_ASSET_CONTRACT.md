@@ -35,7 +35,7 @@ The shared divider strokes meet at 12, 4 and 8 o'clock. Meter values must come f
 
 The wave effect is optional and controlled by `EnableWaveEffect`. Disabling it must not disable artwork compositing or whichever independently verified meter clipping mechanism is ultimately used.
 
-Do not hide the original horizontal meters until the radial replacements have been validated in-game. A successful build or WARP test is not proof of correct in-game appearance.
+The original horizontal health, armor and special-ability meters must be hidden as part of the HUD replacement; hide them before the radial replacements are tested in-game. Their visibility must not depend on prior in-game validation of the radial meters. Do not leave the original horizontal meters visible as a fallback or treat them as an acceptable interim implementation. This requirement applies only to the original horizontal status meters, not unrelated HUD elements. A successful build or WARP test is not proof of correct in-game appearance.
 
 ## Separate gameplay map masks
 
