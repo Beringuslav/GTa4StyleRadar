@@ -49,7 +49,7 @@ If a required artwork file is missing, unreadable, invalid or outside supported 
 
 The current implementation has a known contract mismatch: the renderer still derives meter fill alpha and field radius from a white RGB region in `radardisc.png`. That logic is incompatible with the current front artwork and must be removed or replaced before the radial meter rendering can be considered correct. Do not conceal this mismatch by changing the supplied PNG.
 
-The current CI package step copies both artwork layers beside the ASI. The runtime diagnostics tests must account for the packaged files rather than assuming that the test executable's directory contains no artwork. In-game visual correctness remains unverified.
+The CMake post-build step copies both artwork layers beside the ASI. The downloadable CI artifact must include the ASI, default INI, and both PNG files under `radardisc/`; a green workflow that uploads only the ASI and INI is an incomplete package and must fail its packaging validation. The runtime diagnostics tests must account for the packaged files rather than assuming that the test executable's directory contains no artwork. In-game visual correctness remains unverified.
 
 ## Source asset preservation
 
