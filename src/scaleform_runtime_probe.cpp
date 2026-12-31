@@ -32,11 +32,10 @@ HMODULE g_owner=nullptr,g_scriptHookModule=nullptr;
 std::atomic<bool> g_running{false},g_registrationAttempted{false};
 std::atomic<bool> g_scriptRegisterCallCompleted{false},g_scriptMainEntered{false};
 std::atomic<bool> g_probeEnableDecisionResolved{false},g_probeEnabled{false};
-// Recovery mode: draw the earlier three-segment ring for a controlled
-// visual test, but never suppress the game's original horizontal meters.
-// Re-enable suppression only after the radial replacement is validated.
+// Keep original horizontal status artwork suppressed during gameplay even
+// before radial-meter visual acceptance: those bars obstruct the circular radar.
 constexpr bool kGameplayRingEnabled=true;
-constexpr bool kOriginalMeterSuppressionEnabled=false;
+constexpr bool kOriginalMeterSuppressionEnabled=true;
 int g_minimapScaleformHandle=0;
 bool IsGameplayRadarContext() noexcept {
  return g_api.Invoke(kPause,{})==0&&g_api.Invoke(kPauseMenuState,{})==0&&
@@ -246,7 +245,7 @@ void RunRadarStateSampler() {
      if((thirdVisibilityQueued||healthArmorQueued)&&!visibilityLogged) {
       char visibilityLine[384]{};
       std::snprintf(visibilityLine,sizeof(visibilityLine),
-       "[GTa4StyleRadar] original_minimap_meters=visibility_requests scaleform_handle=%d handle_origin=REQUEST_SCALEFORM_MOVIE handle_loaded=1 health_armour_setter_queued=%u third_visibility_queued=%u underwater=%u land_ability_clip=hidden_after_original_air_handoff active_game_movie_identity=unverified active_movie_visual_effect=unverified\r\n",
+       "[GTa4StyleRadar] original_minimap_meters=visibility_requests suppression_enabled=1 scaleform_handle=%d handle_origin=REQUEST_SCALEFORM_MOVIE handle_loaded=1 health_armour_setter_queued=%u third_visibility_queued=%u underwater=%u land_ability_clip=hidden_after_original_air_handoff active_game_movie_identity=unverified active_movie_visual_effect=unverified\r\n",
        g_minimapScaleformHandle,healthArmorQueued?1U:0U,thirdVisibilityQueued?1U:0U,underwaterContext?1U:0U);
       AppendRuntimeLog(g_owner,visibilityLine);
       visibilityLogged=true;
@@ -273,11 +272,11 @@ PublishRadarOverlayState(visible,h,a,third,healthColor,blue,thirdColor,separator
     lastMeterDiagnostic=now;
    }
   if(!kGameplayRingEnabled&&!logged) {
-   AppendRuntimeLog(g_owner,"[GTa4StyleRadar] gameplay_ring_overlay=disabled_by_development_gate original_minimap_and_meters_preserved=1\r\n");
+   AppendRuntimeLog(g_owner,"[GTa4StyleRadar] gameplay_ring_overlay=disabled_by_development_gate original_minimap_map_and_unrelated_hud_preserved=1 original_meter_suppression=enabled\r\n");
    logged=true;
   }
   if(visible&&!logged) {
-   AppendRuntimeLog(g_owner,"[GTa4StyleRadar] gameplay_ring_overlay=directional_three_segment_visual_test_candidate segment_layout=health_right_armor_bottom_ability_left health_fill=top_to_bottom armor_fill=right_to_left ability_and_oxygen_fill=top_to_bottom color_source=GET_HUD_COLOUR health_source=GET_ENTITY_HEALTH armor_source=GET_PED_ARMOUR special_ability_source=native_primary_special_ability_structure_reader_on_land underwater_air_source=GET_PLAYER_UNDERWATER_TIME_REMAINING_over_dive_start_baseline original_meter_visibility=preserved_for_visual_validation original_meter_suppression=disabled pause_gate=IS_PAUSE_MENU_ACTIVE+GET_PAUSE_MENU_STATE+fresh_script_snapshot\r\n");
+   AppendRuntimeLog(g_owner,"[GTa4StyleRadar] gameplay_ring_overlay=directional_three_segment_visual_test_candidate segment_layout=health_right_armor_bottom_ability_left health_fill=top_to_bottom armor_fill=right_to_left ability_and_oxygen_fill=top_to_bottom color_source=GET_HUD_COLOUR health_source=GET_ENTITY_HEALTH armor_source=GET_PED_ARMOUR special_ability_source=native_primary_special_ability_structure_reader_on_land underwater_air_source=GET_PLAYER_UNDERWATER_TIME_REMAINING_over_dive_start_baseline original_meter_visibility=suppressed original_meter_suppression=enabled pause_gate=IS_PAUSE_MENU_ACTIVE+GET_PAUSE_MENU_STATE+fresh_script_snapshot\r\n");
    logged=true;
   }
   g_api.Wait(0);

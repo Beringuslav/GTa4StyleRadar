@@ -246,6 +246,35 @@ class MinimapScaleformInspectorTests(unittest.TestCase):
             [{"clip": "HEALTH_ARMOUR_BAR_MC", "expression": "false"}],
         )
 
+
+    def test_runtime_enables_original_horizontal_meter_suppression_independently_of_radial_readiness(self):
+        source_path = (
+            Path(__file__).resolve().parents[1]
+            / "src"
+            / "scaleform_runtime_probe.cpp"
+        )
+        source = source_path.read_text(encoding="utf-8")
+
+        self.assertRegex(
+            source,
+            r"constexpr\\s+bool\\s+kOriginalMeterSuppressionEnabled\\s*=\\s*true\\s*;",
+        )
+        self.assertRegex(
+            source,
+            r"if\\s*\\(\\s*kOriginalMeterSuppressionEnabled\\s*&&\\s*gameplayContext\\s*\\)",
+        )
+        suppression_branch = source.split(
+            "if(kOriginalMeterSuppressionEnabled&&gameplayContext)", 1
+        )[1].split("PublishRadarOverlayState", 1)[0]
+        self.assertIn("if(minimapMovieLoaded)", suppression_branch)
+        self.assertIn("ApplyOriginalMinimapHealthArmorVisibilityOverride", suppression_branch)
+        self.assertIn("ApplyOriginalMinimapUnderwaterVisibilityOverride", suppression_branch)
+        self.assertIn("ApplyOriginalMinimapLandVisibilityOverride", suppression_branch)
+        self.assertIn("ApplyOriginalMinimapAbilityVisibilityOverride", suppression_branch)
+        self.assertNotIn("if(visible", suppression_branch)
+        self.assertNotIn("paletteReady&&", suppression_branch)
+        self.assertNotIn("kGameplayRingEnabled&&", suppression_branch)
+
     def test_reports_blip_presentation_and_mask_methods(self):
         report = analyze_source(SAMPLE)
         self.assertIn("SET_BLIP_LABEL", report["blip_presentation_methods"])
