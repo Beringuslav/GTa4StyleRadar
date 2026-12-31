@@ -50,3 +50,29 @@ The trough color is the user-requested `#0D2F19`, with translucency supplied by 
 
 
 The meter geometry is a filled disc sector, not a narrow annular band: its outer radius is set from the measured central white field in the installed artwork. The artwork quad keeps its independent full radius so the dark outer edge remains visible. Sector separators extend from the center to the edge of the white field.
+
+
+## Dual-layer disc artwork and gameplay minimap masks (2026-12-31)
+
+The user has clarified the intended GTA IV reference composition: `radarringfront.png` is pixel-identical to the project's existing `radardisc.png`, while `radarringback.png` is a filled, semi-transparent backing layer positioned underneath the front artwork. Treat this as a two-layer artwork composition, not as a generated binary stencil and not as a replacement for the game's map clipping masks.
+
+The intended runtime asset layout is:
+
+```text
+GTA V/
+├── GTa4StyleRadar.asi
+└── radardisc/
+    ├── radardisc.png
+    └── radarringback.png
+```
+
+Rendering requirements:
+- Draw `radarringback.png` first as the translucent backing, then draw the existing `radardisc.png` front artwork above it. Both layers must share the same center, scale, orientation, UV convention and active radar viewport transform.
+- Preserve each PNG's own RGBA values and use normal source-alpha compositing. Do not recolor the full disc to opaque/solid black, derive a substitute backing from the front texture, or invent an opacity value. The backing image's own alpha is authoritative.
+- The additional backing layer must not alter the existing three meter sectors, their source values, their colors, or their fixed health-right / armor-bottom / ability-or-oxygen-left layout.
+- Keep the original GTA V gameplay map pipeline. The modded circular `radarmasksm.png` and `radarmasklg.png` are separate gameplay map masks, used for the corresponding small and large radar modes. They control clipping of the live map and its engine-rendered blips/GPS; they are not the same asset as either disc-artwork layer.
+- Keep the game's vehicle/perspective radar transform, map zoom, blip placement and GPS rendering intact. The artwork pair must follow the active radar transform rather than replacing the minimap renderer with an independent flat map.
+- Do not modify pause-map masks or unrelated entries in `graphics.ytd`. No runtime archive patching is permitted. Any manual preparation of the two gameplay mask entries remains a separate, explicitly documented installation step only if verified necessary.
+- Do not claim that adding the two artwork layers alone creates circular clipping. Verify that both gameplay mask variants are actually used by the game for their respective radar modes and that map tiles, all blips, and GPS are clipped by the engine's own mask path.
+
+Implementation is pending inspection of the user's actual `radarringback.png` RGBA asset and verification of the GTA V small/large radar mask integration. Until that evidence is available, retain the current renderer behavior and do not synthesize a replacement texture or change the existing mask assets.
