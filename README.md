@@ -29,7 +29,7 @@ The ASI must not patch or replace Scaleform movies at runtime. The user-supplied
 
 ## Inspect a target minimap Scaleform
 
-The repository includes a read-only inspector for ActionScript exported from the target game's own `minimap.gfx`. This is analysis only: the project does not modify or replace that file.
+The repository includes a read-only inspector for ActionScript exported from the target game's `minimap.gfx`. The ASI does not patch movies at runtime. The user-supplied modified gameplay `minimap.gfx` is a candidate manual integration asset that must be compared with the original and validated before packaging or recommending installation; keep the original for rollback and leave pause-menu map assets untouched.
 
 1. Export `minimap.gfx` from the exact GTA V Legacy build with OpenIV or CodeWalker.
 2. Open that file in JPEXS Free Flash Decompiler and export the ActionScript for `com.rockstargames.gtav.minimap.MINIMAP`.

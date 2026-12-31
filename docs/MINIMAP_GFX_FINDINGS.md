@@ -2,11 +2,11 @@
 
 ## Scope and evidence status
 
-This document combines user-reported JPEXS/Gemini symbol-inventory findings with public, cross-build ActionScript research. A complete target-build `MINIMAP.as` export, including the relevant method bodies, was not present in the project materials reviewed; earlier notes recorded that the exported script section was truncated. The user's confirmed working GTA V Legacy version is 1.0.3889.0. The earlier symbol inventory and supplied modified movie still need to be tied to a verified `.gfx` byte hash and extraction record before making binary-provenance claims.
+This document combines the user's JPEXS symbol-inventory findings, the complete modified `MINIMAP.as` class text supplied in the project conversation (preserved in [MINIMAP_AS_MODIFIED_SOURCE_NOTES.md](MINIMAP_AS_MODIFIED_SOURCE_NOTES.md)), and public cross-build ActionScript research. The supplied ActionScript text is a source-level reference; it has not yet been tied to a verified `.gfx` byte hash and extraction record. The modified gameplay movie remains a candidate manual integration asset pending direct binary comparison with the original.
 
-The symbol and child-group names below are user-reported JPEXS findings. Exact target method signatures, method bodies, attach/remove/visibility operations, numeric transforms, and timeline bounds must not be described as confirmed until the full target export or direct JPEXS timeline measurements are available. Public decompiles are comparative evidence only. None of this establishes native-side call sites, runtime hook addresses, or renderer behavior not present in the inspected source.
+The symbol and child-group names below are user-reported JPEXS findings. The supplied modified `MINIMAP.as` text provides the method bodies and visibility distinctions recorded in the source notes, but its correspondence to a particular binary movie is not independently verified. Exact timeline transforms, bounds, and binary provenance still require direct JPEXS/GFX inspection. Public decompiles are comparative evidence only. None of this establishes native-side call sites, runtime hook addresses, or renderer behavior not present in the inspected source.
 
-## Reported meter-controller notes (target method bodies not independently verified)
+## User-supplied modified `MINIMAP.as` meter-controller findings
 
 The public decompiles examined identify `com.rockstargames.gtav.minimap.MINIMAP` as a Scaleform-side controller for health, armour, ability, and air indicators. Prior project notes also summarized target-meter findings, but a complete target ActionScript export is not preserved in the reviewed materials. Treat target-specific method details in this section as reported leads pending source verification.
 
@@ -125,9 +125,9 @@ Community references corroborate that the `minimap` Scaleform owns status UI whi
 - JG Scripts' September 2, 2025 guide keeps the satnav attachment when replacing `SETUP_HEALTH_ARMOUR`, but still requires a modified `minimap.gfx`. Reference: https://blog.jgscripts.com/hiding-health-armour-bars-minimap-gfx
 - A September 2026 FiveM Scaleform guide describes `REQUEST_SCALEFORM_MOVIE("minimap")` as returning a handle to the running HUD movie, and explains that `SETUP_HEALTH_ARMOUR(3)` switches to the golf layout. It also notes that the game may rebuild the movie and reapply its own layout. Reference: https://fivem-minimaps.com/guides/fivem-minimap-scaleform-health-armour
 
-These are cross-build references, not proof of identical behavior in the target GTA V Legacy build. The user's supplied target-specific source remains authoritative: its `GOLF` symbol contains status-meter groups, and the modified source hides the relevant clips while preserving map, blips and GPS. Do not blindly replace the target layout with `SETUP_HEALTH_ARMOUR(3)`; doing so may change the satnav or attach a different status layout.
+These are cross-build references, not proof of identical behavior across GTA V Legacy builds. The user's supplied modified source is the primary source for the visibility-method distinctions: it exposes separate health/armour, ability, and air controls, while the class also retains distinct map, blip, satnav and GPS-related methods. This supports selective clip handling, but does not establish native-side callers or prove that a particular GFX binary has the same hierarchy. Do not blindly replace the layout with `SETUP_HEALTH_ARMOUR(3)`; doing so may change satnav or attach a different status layout.
 
-The current ASI submits `SET_HEALTH_ARMOUR_BAR_VISIBLE(false)` during gameplay. While underwater it calls `HIDE_AIR_BAR()` followed by `SET_ABILITY_BAR_VISIBLE(false)`; after surfacing it calls `HIDE_AIR_BAR()` once and preserves the ability clip on land for read-only sampling. The underwater air value is obtained separately from the native remaining-time value normalized against a per-dive baseline. Acceptance of any Scaleform call is not proof that the visible HUD clip is hidden; visual confirmation in the target game remains outstanding.
+The current ASI submits `SET_HEALTH_ARMOUR_BAR_VISIBLE(false)` during gameplay. On the initial land/underwater handoff it calls `HIDE_AIR_BAR()` followed by `SET_ABILITY_BAR_VISIBLE(false)`. Underwater it repeats that pair to suppress the original air update; on land it reasserts `SET_ABILITY_BAR_VISIBLE(false)` during gameplay. The land ability value comes from the guarded read-only single-slot/dual-slot structure resolver. Underwater air is obtained separately from the native remaining-time value normalized against a per-dive baseline. Acceptance of any Scaleform call is not proof that the visible HUD clip is hidden; visual confirmation remains outstanding.
 
 ## Empty-meter colour evidence boundary
 
@@ -231,12 +231,12 @@ Record the originating game build and the exact `minimap.gfx` identity for the e
 
 ## ASI-side selective visibility integration
 
-The ASI does not copy or modify the movie. The supplied source material establishes three separate visibility operations:
+The ASI does not patch or replace Scaleform movies at runtime. The user-supplied modified gameplay `minimap.gfx` remains a candidate manual integration asset pending binary comparison and validation; keep the original for rollback and leave pause-menu map assets untouched. The supplied source material establishes three separate visibility operations:
 
 - `SET_HEALTH_ARMOUR_BAR_VISIBLE(false)` hides the health/armour bar clip.
 - `HIDE_AIR_BAR()` hides the oxygen clip and runs the movie's original rescaling logic.
 - `SET_ABILITY_BAR_VISIBLE(false)` hides the ability parent clip, including its glow children, after any air-bar rescaling.
 
-The health/armour setter is submitted during gameplay. Underwater, the runtime calls `HIDE_AIR_BAR()` followed by `SET_ABILITY_BAR_VISIBLE(false)`; after surfacing it calls `HIDE_AIR_BAR()` once. The land ability clip remains visible for read-only sampling. Do not describe all original ability/oxygen artwork as hidden or claim full original-meter suppression.
+The health/armour setter is submitted during gameplay. On the initial land/underwater handoff, the runtime calls `HIDE_AIR_BAR()` followed by `SET_ABILITY_BAR_VISIBLE(false)`. Underwater it repeats that pair to suppress the original air update; on land it reasserts the ability visibility setter. The land ability value comes from the guarded read-only structure resolver, not pixel sampling. Do not claim full visual suppression is confirmed until the original clips have been checked in game.
 
 The previous HIDE_HEALTH_ARMOUR() / SHOW_HEALTH_ARMOUR() probe is not repeated, and no unverified glow-method names are invoked. Even for the health/armour setter, a successful Scaleform BEGIN only proves that the native accepted the request; active movie identity and visible suppression require in-game confirmation. Pause-map isolation also remains unverified.

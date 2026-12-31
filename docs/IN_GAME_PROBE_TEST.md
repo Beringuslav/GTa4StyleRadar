@@ -17,12 +17,12 @@ The recorded result established that Script Hook V loaded, ScriptMain was entere
 - Armor fills the bottom sector and depletes from right to left. The remaining colored area is left of the moving vertical boundary.
 - Special ability and underwater oxygen share the left sector and deplete from top to bottom. Oxygen never creates a fourth sector.
 - Meter colors are read from the game's HUD palette through `GET_HUD_COLOUR`: health green / low-health red, armor blue, special ability yellow, and underwater oxygen blue.
-- A publicly available `MINIMAP.as` decompile from a separate, unverified reference documents `SET_ABILITY_BAR` and its fill/glow behavior; the user's JPEXS symbol inventory reports an ability group and fill/glow children, but a complete target-build method export is not available. On land the ring reads the primary special-ability meter structure through guarded, uniquely resolved game functions; the rendered yellow fill is no longer sampled. The reader fails closed if its signatures or meter values cannot be validated, and still needs verification in the supported Legacy executable builds.
+- A publicly available `MINIMAP.as` decompile from a separate, unverified reference documents `SET_ABILITY_BAR` and its fill/glow behavior. Separately, the user-supplied modified `MINIMAP.as` class text and JPEXS symbol inventory are preserved in the project source notes; their binary provenance still needs confirmation. On land the ring reads the primary special-ability structure through the signature-selected single-slot/dual-slot resolver; the rendered yellow fill is no longer sampled. The reader fails closed if signatures or meter values cannot be validated, and still needs verification across supported Legacy executable builds.
 - Underwater oxygen now uses `GET_PLAYER_UNDERWATER_TIME_REMAINING` normalized against the first valid remaining-time sample at the start of the current dive. It does not use a fixed maximum breath duration. This ratio still needs in-game comparison with the target Scaleform's `SET_AIR_BAR` display. The air and ability clips are hidden underwater after the original rescale handoff.
 - `EnableWaveEffect` optionally animates only the depletion boundary. It does not change the direction of depletion or disable the texture alpha mask. A full meter remains completely full.
 - The `radardisc.png` texture supplies the disc artwork and its alpha masks the fills and divider strokes. The renderer does not draw an additional ring perimeter.
 - The original health/armour artwork is submitted for suppression through `SET_HEALTH_ARMOUR_BAR_VISIBLE(false)`. Underwater, `HIDE_AIR_BAR()` is followed by `SET_ABILITY_BAR_VISIBLE(false)`; after surfacing `HIDE_AIR_BAR()` is called once. The ability clip is explicitly hidden on land after the original air-hide/rescale handoff; its value comes from the guarded native meter reader. Visual effects remain unverified.
-- The original `minimap.gfx` remains read-only. No pause-menu map asset is patched.
+- The ASI does not patch GFX files at runtime. The user-supplied modified gameplay `minimap.gfx` is a candidate manual integration asset: compare and validate it against the original before packaging or recommending installation, and retain the original for rollback. No pause-menu map asset may be modified.
 - The Present callback and script-thread pause/freshness gate are in place, but the latest visual result still requires an in-game check.
 
 ## What this test must verify
@@ -51,7 +51,7 @@ Send the resulting `GTa4StyleRadar.log` and one clear gameplay screenshot showin
 - `color_source=GET_HUD_COLOUR`;
 - `special_ability_source=native_primary_special_ability_structure_reader_on_land`;
 - `underwater_air_source=GET_PLAYER_UNDERWATER_TIME_REMAINING_over_dive_start_baseline`;
-- periodic `meter_snapshot` lines showing normalized health, armor, third-segment source/value, ability-sample validity, underwater state, and player-ped availability.
+- periodic `meter_snapshot` lines showing normalized health, armor, third-segment source/value, ability-reader validity, underwater state, and player-ped availability.
 
 The health input still uses the player-ped health normalization `(health - 100) / (maxHealth - 100)`; armor uses the live player armor/max-armor ratio. These still require visual comparison with the original horizontal meters.
 
@@ -63,4 +63,4 @@ Do not request a gameplay test while any workflow is pending or failing.
 
 ## Test environment
 
-Use GTA V Legacy Story Mode/offline only. Do not use GTA Online. Keep the pause-menu map unchanged. The user should not need to modify or replace `minimap.gfx`; the ASI must not edit game archives at runtime.
+Use GTA V Legacy Story Mode/offline only. Do not use GTA Online. Keep the pause-menu map unchanged. The ASI must not edit game archives or patch GFX at runtime. A manually installed modified gameplay `minimap.gfx` may be required if its mask/layout changes pass comparison and validation; the original must be backed up, and pause-menu map assets must remain untouched.
