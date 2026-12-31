@@ -944,7 +944,7 @@ namespace
             return geometryPixels.data() + y * geometryResult.rowPitchBytes + x * 4;
         };
         const std::uint8_t* geometryHealthPixel = geometryPixelAt(53, 53);
-        const std::uint8_t* geometryArmorPixel = geometryPixelAt(75, 75);
+        const std::uint8_t* geometryArmorPixel = geometryPixelAt(53, 75);
 
         if (!Check(geometryHealthPixel[0] > 150 && geometryHealthPixel[3] > 240,
             "transparent artwork alpha does not clip the geometry-driven health fill") ||
@@ -988,7 +988,7 @@ namespace
             return staticPixels.data() + y * staticResult.rowPitchBytes + x * 4;
         };
         const std::uint8_t* staticGeometryHealthPixel = staticGeometryPixelAt(53, 53);
-        const std::uint8_t* staticGeometryArmorPixel = staticGeometryPixelAt(75, 75);
+        const std::uint8_t* staticGeometryArmorPixel = staticGeometryPixelAt(53, 75);
 
         return Check(staticGeometryHealthPixel[0] > 150 &&
             staticGeometryHealthPixel[3] > 240,
