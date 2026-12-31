@@ -19,6 +19,26 @@ GTA V/
     └── radarringback.png
 ```
 
+## Modified minimap Scaleform file
+
+- `minimap.gfx` — the project's modified minimap Scaleform file.
+
+To install it, use OpenIV with Edit Mode enabled and replace the existing `minimap.gfx` file **inside** the `scaleform_minimap.rpf` archive. Choose the path that matches your installation method:
+
+**Using the OpenIV `mods` folder:**
+
+```text
+mods/update/update.rpf/x64/patch/data/cdimages/scaleform_minimap.rpf
+```
+
+**Using the game's `game-root` files directly:**
+
+```text
+game-root/update/update.rpf/x64/patch/data/cdimages/scaleform_minimap.rpf
+```
+
+Open the archive at the selected location and replace its existing `minimap.gfx` with the file from this `assets` directory. Do not place the GFX file beside the archive or create an extra folder inside it. Back up the original archive or original `minimap.gfx` before replacing it. The two paths are alternatives; use only the one matching your setup.
+
 ## Graphics YTD gameplay masks
 
 - `radarmasksm.png` — reference image for the small gameplay radar mask (`radarmasksm` entry in `graphics.ytd`).
