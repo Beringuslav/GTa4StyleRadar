@@ -42,13 +42,18 @@ The restriction was introduced in the PE section reader history:
 
 This is a plausible cause for `main_text_unavailable` in a large game executable, but it is not yet proven. The reader now validates the complete section by walking consecutive `VirtualQuery` regions, requiring every covered region to be committed, readable, executable, and part of the same main-module image allocation. It does not weaken those safety checks. Deterministic tests cover a valid multi-region section, a gap, non-image, non-executable and unreadable regions, an uncommitted region, a mismatched allocation base, and address overflow. This removes the old single-region assumption; whether it resolves the supplied game log still requires the next in-game diagnostic.
 
+## Additional renderer gate discovered during recovery
+
+Commit `9c6ee384cadb931756de63fd4f0084a9ce73c928` replaced the previously hard-coded `0.736` meter-field radius with a runtime measurement. Since that change, `SetRadarOverlayMaskImage` marks the artwork usable only when the PNG decodes, `HasUsableDiscMask()` succeeds, and `TryMeasureWhiteMeterFieldRadiusRatio()` succeeds. `OnPresent` refuses to draw if this combined flag is false. Consequently, the existing log line `radardisc_texture=loaded` proves only successful PNG decoding; it does not prove that the white-field measurement succeeded or that the renderer considers the asset usable. The actual PNG bytes are not available in the repository, so the measurement must not be declared faulty or correct by assumption. When the ring path is restored for controlled testing, log the mask-validation result and measured radius separately from the PNG decode result. Do not silently reinstate a fixed radius without inspecting the actual installed asset.
+
 ## Recovery order
 
 1. Preserve the earlier meter sampler and ring renderer; do not replace them with a fresh implementation.
 2. Fix and diagnose the main-module `.text` range validation so the existing ability reader can reach signature scanning. Then inspect the next exact failure status; do not assume the current signatures match every executable build.
-3. Separate the gameplay ring-render gate from the original Scaleform meter-suppression gate. The ring may be brought back for a controlled visual test while the original horizontal meters remain visible. Never hide those original meters until the replacement has been visually validated.
-4. Keep Scaleform visibility calls disabled until a non-destructive method proves the exact active game-owned minimap movie. A successful named lookup by itself is not proof of movie identity.
-5. Compare against the pre-regression implementation and test the complete output. Do not treat a green build as proof of in-game visual correctness.
-6. Keep the requested three-segment layout and existing `radardisc.png` asset contract. Do not replace the original map renderer, alter pause-map assets, or reintroduce the previous black/opaque marker-like fill regression.
+3. Add separate runtime diagnostics for decoded PNG, usable alpha/white-field mask, and measured radius. Do not assume `radardisc_texture=loaded` means the renderer can use the image.
+4. Separate the gameplay ring-render gate from the original Scaleform meter-suppression gate. The ring may be brought back for a controlled visual test while the original horizontal meters remain visible. Never hide those original meters until the replacement has been visually validated.
+5. Keep Scaleform visibility calls disabled until a non-destructive method proves the exact active game-owned minimap movie. A successful named lookup by itself is not proof of movie identity.
+6. Compare against the pre-regression implementation and test the complete output. Do not treat a green build as proof of in-game visual correctness.
+7. Keep the requested three-segment layout and existing `radardisc.png` asset contract. Do not replace the original map renderer, alter pause-map assets, or reintroduce the previous black/opaque marker-like fill regression.
 
 This document records the recovery path before code changes. No gameplay overlay or original-meter suppression is enabled by this documentation change.
