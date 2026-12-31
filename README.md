@@ -6,10 +6,8 @@ A GTA V Legacy PC mod project to develop a circular radar/minimap inspired by th
 
 The circular perimeter is intended to contain three equally sized 120-degree live status segments:
 
-- Health — use the current colour of the original in-game health indicator, including its low-health warning colour.
-- Armor — use the original in-game armor indicator colour.
-- Health — occupies the left sector.
-- Armor — occupies the bottom sector.
+- Health — occupies the left sector and uses the current colour of the original in-game health indicator, including its low-health warning colour.
+- Armor — occupies the bottom sector and uses the original in-game armor indicator colour.
 - Special ability — occupies the right sector on the surface.
 - Air/oxygen — replaces special ability in that same right sector underwater; it never becomes a fourth segment.
 
