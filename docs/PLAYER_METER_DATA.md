@@ -131,7 +131,7 @@ See [SCALEFORM_CLASS_RESEARCH.md](SCALEFORM_CLASS_RESEARCH.md) for the observed 
 
 ## Project rule
 
-No fabricated or approximated meter values. A segment may be implemented only when its input is a verified live game value. For the special ability, the current evidence favors adapting the original Scaleform path rather than polling a nonexistent documented scalar native. For underwater air, do not divide by a fixed or guessed maximum duration; the current runtime uses a per-dive remaining-time baseline and still requires comparison with the target Scaleform value.
+No fabricated or approximated meter values. A segment may be implemented only when its input is a live value that passes runtime validation. For special ability, the current experimental implementation reads the internal primary structure using signature-selected single-slot or dual-slot access and fails closed on missing/ambiguous signatures or invalid fields. This is not a documented native API and requires validation across supported Legacy builds. For underwater air, do not divide by a fixed or guessed maximum duration; the current runtime uses a per-dive remaining-time baseline and still requires comparison with the original Scaleform value.
 
 ## References
 
@@ -158,7 +158,7 @@ The current experimental runtime reads the land ability meter from the guarded i
 3. Use an asynchronous event query to avoid mapping the staging texture before the GPU has completed the copy. Microsoft documents `CopySubresourceRegion` as asynchronous and `D3D11_QUERY_EVENT` / `GetData` as the completion mechanism.
 4. Run a CPU-side colour-run sampler over the copied pixels. Expected palette colours are supplied by the target HUD palette or inferred from the actual rendered pixels; RGB values are not hard-coded.
 5. Convert the contiguous filled width to a normalized visual fill. This reproduces the visible Scaleform meter state without reading undocumented game memory.
-6. On land, the third segment uses the stable read-only sample of the original ability fill. Underwater, it uses `GET_PLAYER_UNDERWATER_TIME_REMAINING` normalized against the first valid remaining-time sample of that dive. The runtime calls `HIDE_AIR_BAR()` then `SET_ABILITY_BAR_VISIBLE(false)` while submerged, and calls `HIDE_AIR_BAR()` once after surfacing. The ability clip remains visible on land for sampling, so full original-meter suppression is not yet implemented.
+6. On land, the third segment uses the read-only structure value. Underwater, it uses `GET_PLAYER_UNDERWATER_TIME_REMAINING` normalized against the first valid remaining-time sample of that dive. The runtime runs the original `HIDE_AIR_BAR()` rescale handoff and then explicitly hides ability; underwater it repeats this pair to suppress the original air update, while on land it reasserts the ability visibility setter.
 
 The signature-selected reader is implemented in `special_ability_meter_reader.cpp`. Unit tests cover both layout-selection paths, missing/ambiguous/conflicting signatures, and numeric normalization. The D3D11 readback and pixel sampler remain diagnostic/test infrastructure; they are not the active ability-value source.
 
@@ -208,7 +208,7 @@ The public HUD native catalogue also lists:
 
 These are setters. They do not return the current special-ability charge and must not be used as read operations. The public native catalogues examined do not document a corresponding `GET_ABILITY_BAR_VALUE` scalar getter. This is a statement about the available public references, not proof that no undocumented internal read path exists.
 
-Do not call `SET_ABILITY_BAR_VALUE` to try to sample the meter: it changes presentation state. Likewise, `SPECIAL_ABILITY_CHARGE_NORMALIZED` is a gameplay meter mutator, not a getter. The preferred source remains the game's original Scaleform update flow or a validated read-only observation of its rendered meter.
+Do not call `SET_ABILITY_BAR_VALUE` to try to sample the meter: it changes presentation state. Likewise, `SPECIAL_ABILITY_CHARGE_NORMALIZED` is a gameplay meter mutator, not a getter. The current experimental source is the guarded read-only primary-ability structure resolver; preserve the game's Scaleform update flow and never write to its meter fields.
 
 References:
 - https://lsmp.gg/docs/natives/hud/set-ability-bar-value
