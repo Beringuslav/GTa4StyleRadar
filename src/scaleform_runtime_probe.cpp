@@ -32,13 +32,9 @@ HMODULE g_owner=nullptr,g_scriptHookModule=nullptr;
 std::atomic<bool> g_running{false},g_registrationAttempted{false};
 std::atomic<bool> g_scriptRegisterCallCompleted{false},g_scriptMainEntered{false};
 std::atomic<bool> g_probeEnableDecisionResolved{false},g_probeEnabled{false};
-// Fail closed after the first in-game integration exposed broken artwork and
-// meter suppression. Keep the sampler/diagnostics available, but do not draw
-// over the game's radar or hide any original Scaleform HUD elements until the
-// complete replacement has passed visual validation.
-// Restore the earlier three-segment ring presentation for a controlled test.
-// Keep the original horizontal meters visible until the radial replacement is
-// visually validated; these two gates must never be coupled again.
+// Recovery mode: draw the earlier three-segment ring for a controlled
+// visual test, but never suppress the game's original horizontal meters.
+// Re-enable suppression only after the radial replacement is validated.
 constexpr bool kGameplayRingEnabled=true;
 constexpr bool kOriginalMeterSuppressionEnabled=false;
 int g_minimapScaleformHandle=0;
@@ -277,7 +273,7 @@ PublishRadarOverlayState(visible,h,a,third,healthColor,blue,thirdColor,separator
     lastMeterDiagnostic=now;
    }
   if(!kGameplayRingEnabled&&!logged) {
-   AppendRuntimeLog(g_owner,"[GTa4StyleRadar] gameplay_ring_overlay=disabled_by_development_gate original_minimap_and_meters_preserved=1\\r\\n");
+   AppendRuntimeLog(g_owner,"[GTa4StyleRadar] gameplay_ring_overlay=disabled_by_development_gate original_minimap_and_meters_preserved=1\r\n");
    logged=true;
   }
   if(visible&&!logged) {
