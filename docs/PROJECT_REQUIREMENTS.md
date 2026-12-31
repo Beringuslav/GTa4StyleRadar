@@ -90,13 +90,13 @@ A successful compile, unit test, WARP render, matching RGB value, or successful 
 
 ## Current known implementation limits (2026-12-31)
 
-- The D3D11 artwork/ring renderer and alpha-aware fill-mask code exist. The three-sector ring is enabled as a controlled visual-test candidate. The original selective Scaleform meter-suppression calls are implemented, but the current runtime compile-time gate is still disabled and must be enabled before asking the user to test gameplay HUD visibility. Build #430 was visually rejected by the user because the base field appeared white, the meter sectors were not visible, and the artwork was oversized; that visual defect does not justify leaving the obstructive horizontal meters enabled.
-- The runtime asset contract uses the installed `radardisc.png`, preserving source alpha and transparent regions. The actual user's PNG bytes/pixel metadata have not been independently inspected in this environment; do not invent dimensions or claim visual validation.
+- The D3D11 artwork/ring renderer and selective Scaleform meter-suppression calls exist, but the latest in-game result rejects the current package: `radardisc` is absent and the original horizontal status bars remain visible. The current runtime still has a white-RGB dependency that prevents the supplied front artwork from reaching the renderer. The current artwork draw order also places the backing/front artwork before the trough and fill meshes, so the fills can cover the artwork rather than being composed as independent layers.
+- The repository contains the canonical source files `assets/radardisc.png` and `assets/radarringback.png` (both documented as 256×256). `radardisc.png` is the black front ring on transparent background; `radarringback.png` is the separate dark backing ring. These files are already available in the repository and must be inspected there before claiming they are missing. Preserve both files byte-for-byte.
 - Current code contains a three-sector fill plan and divider geometry, but this alone does not establish correct final appearance or complete integration.
 - Actual circular clipping of engine-rendered map, blips, icons, and GPS is not yet demonstrated.
 - Exact original empty/trough colors and complete GTA V meter-rendering parity are not yet established.
-- At this checkpoint, the original horizontal bars remain visible solely because `kOriginalMeterSuppressionEnabled` is still `false`; this is an implementation gap, not an accepted safety policy. Enable the selective health/armour and ability/oxygen suppression before the user's radial-meter gameplay test. Keep the suppression scoped to active gameplay with a loaded minimap movie; preserve pause-menu map, map content, blips, GPS, and unrelated HUD elements.
-- Request a focused in-game suppression test once the gate is enabled and the full automated workflow passes. That test must first confirm the original horizontal bars are gone and the circular minimap remains unobstructed; radial-meter visual quality is a separate acceptance check and must not be used to postpone suppression.
+- The latest log reports `named_minimap_scaleform_lookup=not_found handle=0`; the visibility methods are therefore not dispatched to a verified active gameplay movie. The diagnostic `original_meter_visibility=suppressed` is false and must be removed. The current `IsMinimapScaleformLoaded()` path uses a named-loaded lookup but does not request and cache the `minimap` Scaleform handle through the normal request/load lifecycle. Do not claim suppression from a compile-time flag or a method request that never reached a valid handle.
+- Do not request another in-game test until artwork rendering and original-bar suppression each have a technically supported implementation, truthful runtime diagnostics, and the full automated workflow passes.
 
 ## Latest rejected in-game result (2026-12-31)
 
@@ -128,3 +128,7 @@ Additional observations:
 - Health and armor samples in this short log remain at 1.0000; no damage/depletion test is demonstrated.
 
 **Next work must start with documentation and diagnosis, then code.** Do not ask for another in-game test until both blockers have a technically supported implementation, the diagnostics accurately report what actually happened, and the full GitHub Actions workflow passes. Do not treat a green build or successful native dispatch as visual acceptance.
+
+## Repository-first verification rule (2026-12-31)
+
+Before reporting that a source file, image, test, or implementation is unavailable, inspect the current repository tree and the relevant path on the active project branch. In particular, the canonical artwork is already stored at `assets/radardisc.png` and `assets/radarringback.png`; do not ask the user to upload those files again. The front artwork is a black ring on a transparent background, not a white meter field. The documented asset contract in `docs/RADARDISC_ASSET_CONTRACT.md` and `docs/RADAR_ARTWORK_AND_METER_MASK_SEPARATION.md` is authoritative over stale white-field assumptions in implementation or older notes.
