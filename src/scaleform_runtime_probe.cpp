@@ -200,6 +200,9 @@ void RunRadarStateSampler() {
        g_api,g_minimapScaleformHandle);
       if(thirdVisibilityQueued)lastAppliedUnderwater=true;
      } else if(lastAppliedUnderwater) {
+      abilityVisibilityReturnHandle=0;
+      abilityVisibilityReturnRequestedAt=0;
+      abilityVisibilityReturnLogged=false;
       thirdVisibilityQueued=ApplyOriginalMinimapLandVisibilityOverride(
        g_api,g_minimapScaleformHandle,&abilityVisibilityReturnHandle);
       if(abilityVisibilityReturnHandle>0)

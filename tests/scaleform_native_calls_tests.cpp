@@ -244,6 +244,15 @@ int main()
         "underwater ability visibility is explicitly set false after air hide");
 
     g_calls.clear();
+    int underwaterReturnHandle = 0;
+    Check(ApplyOriginalMinimapUnderwaterVisibilityOverride(
+        api, handle, &underwaterReturnHandle),
+        "underwater handoff can capture the ability visibility method result");
+    Check(underwaterReturnHandle == static_cast<int>(g_returnHandle) &&
+        g_calls.size() == 5 && g_calls[4].hash == endReturnHash,
+        "underwater handoff returns the Boolean ability method's asynchronous handle");
+
+    g_calls.clear();
     Check(ApplyOriginalMinimapLandVisibilityOverride(api, handle),
         "land transition hides air, runs original rescale, then explicitly hides ability");
     Check(g_calls.size() == 5 &&
@@ -273,10 +282,22 @@ int main()
         "method call fails when BEGIN rejects the method");
     Check(g_calls.size() == 1 && g_calls[0].hash == beginHash,
         "failed BEGIN does not push parameters or call END");
+    g_calls.clear();
+    int rejectedReturnHandle = 99;
+    Check(!calls.CallBoolReturning(
+        handle, abilityMethod, false, rejectedReturnHandle) &&
+        rejectedReturnHandle == 0,
+        "rejected BEGIN clears the asynchronous return handle");
+    Check(g_calls.size() == 1 && g_calls[0].hash == beginHash,
+        "rejected returning call does not push parameters or end the method");
 
     g_calls.clear();
     Check(!calls.CallNoArgs(0, hideMethod), "zero movie handle is rejected");
     Check(g_calls.empty(), "invalid handle does not invoke a native");
+    Check(!calls.IsReturnValueReady(0),
+        "zero return handle is rejected without querying readiness");
+    Check(g_calls.empty(),
+        "invalid return handle does not invoke a native");
     Check(!calls.CallNoArgs(handle, nullptr), "null method name is rejected");
     Check(g_calls.empty(), "null method name does not invoke a native");
 

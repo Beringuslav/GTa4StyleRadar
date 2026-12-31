@@ -200,7 +200,7 @@ The native-call adapter supports ordered Boolean, Integer, and Float parameters 
 
 The adapter validates the full argument list before beginning a Scaleform method, preserves the 32-bit IEEE-754 representation for floats and the 32-bit representation for signed integers, then emits the matching parameter native in order and ends the method. Unit tests cover no-argument, Boolean, mixed-type, rejected-BEGIN, invalid-handle, null-name, and invalid-parameter cases.
 
-This is a source-level call-building capability only. The runtime does not currently use this adapter to update the HUD meters. A successful BEGIN result does not establish that the handle identifies the active game-owned gameplay HUD movie, nor that the target movie implements a given method signature. Runtime integration remains disabled until those conditions are independently verified.
+The runtime uses this adapter for the original meter visibility methods only; it does not call the original meter-value update methods or write values into the Scaleform movie. Health and armour are read from their live game natives, land ability from the guarded read-only structure resolver, and underwater oxygen from the per-dive remaining-time ratio. The SET_ABILITY_BAR_VISIBLE(false) request now captures and reads the ActionScript Boolean return value, as described below. Neither a successful BEGIN nor a returned Boolean proves that the handle identifies the active game-owned gameplay HUD movie or that the artwork was visibly suppressed; those remain separate verification gates.
 
 References:
 - https://lsmp.gg/docs/natives/graphics/scaleform-movie-method-add-param-bool
