@@ -217,7 +217,7 @@ void RunRadarStateSampler() {
       if(returnCalls.GetReturnValueBool(abilityVisibilityReturnHandle,methodResult)) {
        char returnLine[320]{};
        std::snprintf(returnLine,sizeof(returnLine),
-        "[GTa4StyleRadar] ability_visibility_method_return=ready method=SET_ABILITY_BAR_VISIBLE value=%u return_handle=%d active_game_movie_identity=unverified\\r\\n",
+        "[GTa4StyleRadar] ability_visibility_method_return=ready method=SET_ABILITY_BAR_VISIBLE value=%u return_handle=%d active_game_movie_identity=unverified\r\n",
         methodResult?1U:0U,abilityVisibilityReturnHandle);
        AppendRuntimeLog(g_owner,returnLine);
        abilityVisibilityReturnLogged=true;
@@ -225,7 +225,7 @@ void RunRadarStateSampler() {
                 now-abilityVisibilityReturnRequestedAt>=2000) {
        char returnLine[256]{};
        std::snprintf(returnLine,sizeof(returnLine),
-        "[GTa4StyleRadar] ability_visibility_method_return=timeout return_handle=%d active_game_movie_identity=unverified\\r\\n",
+        "[GTa4StyleRadar] ability_visibility_method_return=timeout return_handle=%d active_game_movie_identity=unverified\r\n",
         abilityVisibilityReturnHandle);
        AppendRuntimeLog(g_owner,returnLine);
        abilityVisibilityReturnLogged=true;
