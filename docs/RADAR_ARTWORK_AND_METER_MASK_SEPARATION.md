@@ -4,7 +4,7 @@ Status: alpha-derived annular geometry and independent meter meshes are implemen
 
 ## Non-negotiable asset roles
 
-- `radardisc.png` is the authored front artwork. It is the GTA IV `radarringfront.png` texture identified for this project, not a generic white mask.
+- `radardisc.png` is the authored front artwork and the only front-art file used by the runtime. It is not a generic white mask.
 - `radarringback.png` is a distinct authored backing layer beneath the front artwork. It remains a separate texture and render pass.
 - Preserve the original RGBA channel values of both images. Do not threshold white RGB values, derive a radius from white pixels, infer a meter field from white regions, or rewrite either decorative texture.
 - `radardisc.png` contains two concentric alpha outlines. Measure the outer boundary of the inner outline and the inner boundary of the outer outline; the radial gap BETWEEN them is the meter band. Do not mistake either decorative outline for the fill surface. The measured ratios define geometry only. The renderer must not sample artwork alpha per pixel to clip meter fills or troughs.

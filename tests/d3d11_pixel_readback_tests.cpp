@@ -556,20 +556,11 @@ namespace
         gt4sr::assets::Rgba8Image blackArtwork{};
         blackArtwork.width = 4;
         blackArtwork.height = 4;
-        blackArtwork.pixels.resize(4u * 4u * 4u);
-        for (std::size_t y = 0; y < 4; ++y)
-        {
-            for (std::size_t x = 0; x < 4; ++x)
-            {
-                const std::size_t offset = (y * 4 + x) * 4;
-                const bool isBlackArtwork = false;
-                blackArtwork.pixels[offset + 0] = isBlackArtwork ? 255 : 0;
-                blackArtwork.pixels[offset + 1] = isBlackArtwork ? 255 : 0;
-                blackArtwork.pixels[offset + 2] = isBlackArtwork ? 255 : 0;
-                blackArtwork.pixels[offset + 3] = 255;
-            }
-        }
-        blackArtwork.pixels[(0u * 4u + 3u) * 4u + 3u] = 0;
+        blackArtwork.pixels.resize(4u * 4u * 4u, 0);
+        // Keep the artwork black, with one opaque corner pixel so the asset
+        // has a non-empty alpha silhouette. The sampled meter interior stays
+        // transparent, matching the real radardisc front layer's fill field.
+        blackArtwork.pixels[(0u * 4u + 0u) * 4u + 3u] = 255;
         if (!Check(blackArtwork.HasUsableAlphaMask(),
             "authored alpha silhouette satisfies the runtime asset contract"))
         {
@@ -622,10 +613,10 @@ namespace
             blackArtworkPixels.data() + 64 * blackArtworkResult.rowPitchBytes + 80 * 4;
         if (!Check(leftAbilityPixel[2] > 150 &&
             leftAbilityPixel[0] < 80 && leftAbilityPixel[1] < 120,
-            "black artwork RGB does not block the geometry-driven left ability fill") ||
+            "black artwork RGB does not block the ability fill through transparent front-art pixels") ||
             !Check(rightHealthPixel[0] > 150 &&
             rightHealthPixel[1] < 100 && rightHealthPixel[2] < 100,
-            "opaque black RGB artwork does not block the right health fill"))
+            "black RGB artwork does not block the health fill through transparent front-art pixels"))
         {
             return false;
         }

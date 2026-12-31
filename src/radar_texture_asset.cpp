@@ -12,6 +12,7 @@
 #include <wrl/client.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 #include <utility>
@@ -78,7 +79,8 @@ namespace gt4sr::assets
         {
             const double angle = 2.0 * kPi * ray / kRayCount;
             const double dx = std::cos(angle), dy = std::sin(angle);
-            std::vector<std::pair<double, double>> contours;
+            std::array<std::pair<double, double>, 2> contours{};
+            std::size_t contourCount = 0;
             bool entered = false;
             double contourStart = 0.0;
             double contourEnd = 0.0;
@@ -102,16 +104,17 @@ namespace gt4sr::assets
                 }
                 else if (entered)
                 {
-                    contours.emplace_back(contourStart, contourEnd);
+                    if (contourCount < contours.size())
+                        contours[contourCount++] = { contourStart, contourEnd };
                     entered = false;
-                    if (contours.size() == 2) break;
+                    if (contourCount == contours.size()) break;
                 }
             }
-            if (entered && contours.size() < 2)
-                contours.emplace_back(contourStart, contourEnd);
+            if (entered && contourCount < contours.size())
+                contours[contourCount++] = { contourStart, contourEnd };
 
             // A valid ray must cross both authored circular outlines.
-            if (contours.size() >= 2 &&
+            if (contourCount == contours.size() &&
                 contours[0].second > contours[0].first &&
                 contours[1].second > contours[1].first)
             {
