@@ -442,7 +442,7 @@ int main()
                 Check(NearlyEqual(layout.centerX / viewport.width,
                           0.0755 + kRadarArtworkHorizontalOffsetRatio) &&
                       NearlyEqual(layout.centerY / viewport.height, 0.8885),
-                    "radar artwork applies the tested rightward alignment correction");
+                    "radar artwork applies the refined rightward alignment correction");
             }
         }
         RadarArtworkLayout standard{}, ultrawide{};
