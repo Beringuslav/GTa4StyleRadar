@@ -57,6 +57,14 @@ _TRAILING_MULTIPLIER_RE = re.compile(
     r"\*\s*(?P<factor>(?:\d+\.?\d*|\.\d+))\s*$"
 )
 
+
+_ATTACH_MOVIE_RE = re.compile(
+    r"(?P<target>(?:this\\s*\\.\\s*)?[A-Za-z_$][\\w$]*)\\s*\\.\\s*attachMovie\\s*"
+    r"\\(\\s*['\\"](?P<symbol>[^'\\"]+)['\\"]\\s*,\\s*['\\"](?P<instance>[^'\\"]+)['\\"]"
+    r"(?:\\s*,\\s*(?P<depth>[^,)]+))?",
+    re.IGNORECASE,
+)
+
 _CLASS_RE = re.compile(
     r"\bclass\s+(?P<name>[A-Za-z0-9_$.]+)\s+extends\s+MovieClip"
 )
@@ -291,6 +299,26 @@ def _extract_mask_contract(
     }
 
 
+def _extract_display_list_attachments(
+    methods: dict[str, dict[str, Any]],
+) -> list[dict[str, str | None]]:
+    """Report explicit attachMovie targets without inferring their parent chains."""
+    attachments: list[dict[str, str | None]] = []
+    for method_name, method in methods.items():
+        body = method.get("body", "")
+        for match in _ATTACH_MOVIE_RE.finditer(body):
+            attachments.append(
+                {
+                    "method": method_name,
+                    "target": re.sub(r"\\s+", "", match.group("target")),
+                    "symbol": match.group("symbol"),
+                    "instance": match.group("instance"),
+                    "depth": match.group("depth").strip() if match.group("depth") else None,
+                }
+            )
+    return attachments
+
+
 def analyze_source(source: str, source_path: str = "<memory>") -> dict[str, Any]:
     """Return a build-specific report without assuming fixed signatures."""
     methods = extract_methods(source)
@@ -299,6 +327,8 @@ def analyze_source(source: str, source_path: str = "<memory>") -> dict[str, Any]
     initialise_body = methods.get("INITIALISE", {}).get("body", "")
     type_three_layout = _extract_health_type_three_layout(setup_body)
     mask_contract = _extract_mask_contract(initialise_body, methods)
+    display_list_attachments = _extract_display_list_attachments(methods)
+    setup_visibility_assignments = _extract_visibility_assignments(setup_body)
 
     features = {
         "small_status_layout": "HEALTH_ARMOUR_ABILITY_SMALL" in setup_body,
@@ -332,6 +362,7 @@ def analyze_source(source: str, source_path: str = "<memory>") -> dict[str, Any]
             re.IGNORECASE,
         )),
         "air_hide_restores_layout": "rescaleAllBars" in methods.get("HIDE_AIR_BAR", {}).get("body", ""),
+        "sonar_sweep_method_present": "SHOW_SONAR_SWEEP" in methods,
         "map_content_mask_applied": bool(
             re.search(r"CONTENT\s*\.\s*setMask\s*\(", initialise_body, re.IGNORECASE)
         ),
@@ -381,6 +412,8 @@ def analyze_source(source: str, source_path: str = "<memory>") -> dict[str, Any]
         "visibility_methods": visibility_method_report,
         "health_type_3_layout": type_three_layout,
         "mask_contract": mask_contract,
+        "setup_visibility_assignments": setup_visibility_assignments,
+        "display_list_attachments": display_list_attachments,
         "features": features,
         "blip_presentation_methods": blip_methods,
         "blip_position_method_candidates": blip_position_candidates,
@@ -392,6 +425,7 @@ def analyze_source(source: str, source_path: str = "<memory>") -> dict[str, Any]
             "This tool reports structure and signatures; it does not patch the GFX.",
             "A successful report does not prove runtime compatibility or correct visual behavior.",
             "The type-3 report inspects ActionScript operations only; it does not inspect the GOLF symbol timeline artwork, bounds, or rendered appearance.",
+            "Display-list attachment results report explicit attachMovie call targets only; they do not infer runtime parent chains or prove which clips are descendants of CONTENT or share its mask.",
 
         ],
     }
