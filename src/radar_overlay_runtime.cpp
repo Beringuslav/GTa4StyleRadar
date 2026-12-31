@@ -67,7 +67,11 @@ void OnPresent(void* opaque) noexcept{
  const double mapRadius=std::min(w*vp.Width,h*vp.Height)*.5;
  const double fieldRadiusRatio=meterFieldRadiusRatio.load(std::memory_order_acquire);
  if(!std::isfinite(fieldRadiusRatio)||fieldRadiusRatio<=0.05||fieldRadiusRatio>=1.0)return;
- const double radius=mapRadius;
+ // The artwork's authored meter field is smaller than its full texture.
+ // Scale the full texture so that the field radius, not the artwork quad,
+ // matches the gameplay minimap radius. Do not add a horizontal stretch or
+ // positional offset: those caused the previous right-side overlap.
+ const double radius=mapRadius/fieldRadiusRatio;
  if(!std::isfinite(mapRadius)||!std::isfinite(radius)||radius<12.0)return;
  radar::RingBandGeometry band{};if(!radar::BuildRingBandGeometry(fieldRadiusRatio,fieldRadiusRatio,band))return;
  const double hv=double(healthRatio.load(std::memory_order_relaxed))/10000.0;

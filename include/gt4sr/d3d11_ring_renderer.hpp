@@ -19,7 +19,7 @@ namespace gt4sr::radar
     {
         Rgba8 discTint{ 255, 255, 255, 180 };
         // Optional per-meter empty/trough colours. Alpha zero disables this
-        // pass until the exact target-game values have been extracted.
+        // pass; nonzero colours are clipped by the shared source texture.
         std::array<Rgba8, 3> emptyMeterColors{};
         std::array<Rgba8, 3> meterColors{};
         Rgba8 separatorColor{};

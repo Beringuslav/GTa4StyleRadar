@@ -65,17 +65,15 @@ namespace gt4sr::radar
                 const float whiteField = smoothstep(0.72f, 0.96f, whiteLevel);
                 if (input.sampleTextureColor > 0.5f)
                 {
-                    // Preserve the artwork's authored RGB and alpha, scaled only
-                    // by the configured tint. The same source alpha is also used
-                    // by the sprite-based meter pass below.
-                    // The authored white field is reserved for the trough and
-                    // meter-fill passes below. Drawing it as part of the base
-                    // artwork creates the white disc/background seen in build
-                    // #430. Fade it out here while retaining the source alpha
-                    // and RGB everywhere the actual perimeter artwork exists.
-                    const float artworkAlpha =
-                        texel.a * input.color.a * (1.0f - whiteField);
-                    return float4(texel.rgb * input.color.rgb, artworkAlpha);
+                    // Preserve the artwork's authored RGB and alpha outside the
+                    // white meter field. The field itself is a transparency-mask
+                    // region: show it as lightly translucent black rather than
+                    // as white artwork or as a completely empty hole. Its source
+                    // alpha and the independent disc opacity remain effective.
+                    const float3 artworkRgb =
+                        lerp(texel.rgb, float3(0.0f, 0.0f, 0.0f), whiteField);
+                    const float artworkAlpha = texel.a * input.color.a;
+                    return float4(artworkRgb * input.color.rgb, artworkAlpha);
                 }
                 // Match the source-sprite compositing path: white RGB selects the
                 // meter field, while the texture's authored alpha remains effective.
@@ -563,9 +561,8 @@ namespace gt4sr::radar
             RingSegment::SpecialAbility
         };
 
-        // Draw the empty troughs first, underneath each active meter fill.
-        // Production colours remain disabled until their exact original
-        // Scaleform/GFX values are recovered; never synthesize them here.
+        // Draw the requested empty troughs first, underneath each active
+        // meter fill. Their alpha is still clipped by the source texture.
         for (std::size_t index = 0; index < segments.size(); ++index)
         {
             const Rgba8& emptyColor = style.emptyMeterColors[index];

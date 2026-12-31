@@ -57,8 +57,12 @@ The log does not prove that the renderer's three fill meshes are visually correc
 
 ### Required correction for the next renderer build
 
-1. Restore the full artwork scale using the current resolved ratio: `pixelsPerUnit = mapRadius / fieldRadiusRatio`.
+1. Restore the full artwork scale using the resolved ratio: `pixelsPerUnit = mapRadius / fieldRadiusRatio`.
 2. Keep `horizontalScale = 1.0` and no rightward offset.
-3. Draw the white RGB mask field as translucent black in the base-disc pass, preserving source alpha and disc opacity. Keep the existing same-texture alpha/white-field mask for troughs and active fills.
-4. Keep all three troughs and fills inside the three fixed sectors; verify health-right, armor-bottom, ability/oxygen-left using low-alpha WARP pixel readback.
+3. Draw the white RGB mask field as translucent black in the base-disc pass, preserving source alpha and disc opacity. Keep the same-texture white-field/source-alpha mask for troughs and active fills.
+4. Verify health-right, armor-bottom, and ability/oxygen-left using low-alpha WARP pixel readback.
 5. Keep original horizontal meter visibility unchanged until a successful in-game test verifies all three radial sectors.
+
+### Implementation recorded for build #434
+
+The renderer now restores the full artwork scale by dividing the gameplay minimap radius by the resolved field-radius ratio, without restoring the previous horizontal stretch or rightward offset. The base shader paints the white mask field black with source alpha and disc opacity instead of making it transparent. The trough remains layered over that base, and the active fill continues to use the same source texture and alpha mask. WARP tests now check the black translucent base field, its alpha composition with the trough, and all three sector fills at the synthetic 35/255 source alpha. These tests are renderer-level evidence only; the user's actual PNG and in-game appearance still require validation.

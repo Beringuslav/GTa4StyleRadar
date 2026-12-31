@@ -674,9 +674,69 @@ namespace
             return false;
         }
 
-        // The authored white field uses alpha 35/255. Both the disc and meter-fill
-        // passes preserve that alpha; the disc additionally multiplies it by
-        // the 180/255 tint opacity while retaining the authored white RGB.
+        D3D11RingRenderStyle threeSectorStyle = translucentMeterStyle;
+        threeSectorStyle.meterColors = {
+            Rgba8{ 220, 40, 30, 255 },
+            Rgba8{ 20, 180, 60, 255 },
+            Rgba8{ 30, 80, 220, 255 }
+        };
+        RingRenderPlan threeSectorPlan{};
+        if (!Check(BuildRingRenderPlan(
+            band, std::array<double, 3>{ 100.0, 100.0, 100.0 },
+            meterMaxima, 0.05, threeSectorPlan),
+            "low-alpha three-sector plan is prepared"))
+        {
+            return false;
+        }
+        context->ClearRenderTargetView(target.Get(), clearColor);
+        if (!Check(translucentMaskRenderer.Render(
+            target.Get(), threeSectorPlan, threeSectorStyle, settings),
+            "all three status fills render through the shared low-alpha source mask"))
+        {
+            return false;
+        }
+        context->Flush();
+        D3D11PixelReadback threeSectorReadback;
+        if (!Check(threeSectorReadback.Queue(
+            device, context, texture.Get(), fullTarget, 106),
+            "low-alpha three-sector target is queued for pixel verification"))
+        {
+            return false;
+        }
+        std::array<std::uint8_t, targetWidth * targetHeight * 4> threeSectorPixels{};
+        D3D11ReadbackResult threeSectorResult{};
+        if (!Check(WaitForReadback(threeSectorReadback, context,
+            threeSectorPixels.data(), targetWidth * 4,
+            threeSectorPixels.size(), threeSectorResult),
+            "low-alpha three-sector target is read back from WARP"))
+        {
+            return false;
+        }
+        const auto threeSectorPixelAt = [&](std::size_t x, std::size_t y)
+            -> const std::uint8_t*
+        {
+            return threeSectorPixels.data() +
+                y * threeSectorResult.rowPitchBytes + x * 4;
+        };
+        const std::uint8_t* lowAlphaHealth = threeSectorPixelAt(80, 64);
+        const std::uint8_t* lowAlphaArmor = threeSectorPixelAt(64, 80);
+        const std::uint8_t* lowAlphaAbility = threeSectorPixelAt(48, 64);
+        if (!Check(lowAlphaHealth[0] >= 28 && lowAlphaHealth[1] <= 8 &&
+            lowAlphaHealth[2] <= 7,
+            "health-right fill remains visible through 35/255 source alpha") ||
+            !Check(lowAlphaArmor[1] >= 23 && lowAlphaArmor[0] <= 8 &&
+            lowAlphaArmor[2] <= 9,
+            "armor-bottom fill remains visible through 35/255 source alpha") ||
+            !Check(lowAlphaAbility[2] >= 28 && lowAlphaAbility[0] <= 8 &&
+            lowAlphaAbility[1] <= 12,
+            "ability-left fill remains visible through 35/255 source alpha"))
+        {
+            return false;
+        }
+
+        // The authored white meter field is a transparency mask. In the base
+        // artwork pass it becomes black while retaining source alpha and the
+        // independent 180/255 disc opacity.
         RingRenderPlan emptyDiscPlan{};
         if (!Check(BuildRingRenderPlan(
             band,
@@ -719,8 +779,8 @@ namespace
         if (!Check(preservedAlphaPixel[0] == 0 &&
             preservedAlphaPixel[1] == 0 &&
             preservedAlphaPixel[2] == 0 &&
-            preservedAlphaPixel[3] == 0,
-            "white meter field is not drawn as a white base-disc background"))
+            preservedAlphaPixel[3] >= 24 && preservedAlphaPixel[3] <= 26,
+            "white meter field is rendered as translucent black with source alpha and disc opacity"))
         {
             return false;
         }
@@ -761,8 +821,8 @@ namespace
         if (!Check(translucentTroughPixel[0] >= 1 && translucentTroughPixel[0] <= 3 &&
             translucentTroughPixel[1] >= 5 && translucentTroughPixel[1] <= 8 &&
             translucentTroughPixel[2] >= 2 && translucentTroughPixel[2] <= 5 &&
-            translucentTroughPixel[3] >= 32 && translucentTroughPixel[3] <= 38,
-            "dark-green trough retains the authored 35/255 source alpha"))
+            translucentTroughPixel[3] >= 55 && translucentTroughPixel[3] <= 59,
+            "dark-green trough composites over the translucent-black base while retaining source alpha"))
         {
             return false;
         }
