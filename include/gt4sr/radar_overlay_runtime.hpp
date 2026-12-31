@@ -3,6 +3,8 @@
 #include "gt4sr/scripthookv_api.hpp"
 #include "gt4sr/radar_texture_asset.hpp"
 namespace gt4sr::runtime {
+ struct RadarOverlayAssetStatus { bool usable=false; double meterFieldRadiusRatio=0.0; };
+ RadarOverlayAssetStatus GetRadarOverlayAssetStatus() noexcept;
  bool RegisterRadarOverlayCallback(const ScriptHookVApi& api) noexcept;
  void UnregisterRadarOverlayCallback(const ScriptHookVApi& api) noexcept;
  void PublishRadarOverlayState(bool visible,double health,double armor,double thirdSegment,

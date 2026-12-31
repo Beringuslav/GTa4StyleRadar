@@ -330,6 +330,14 @@ namespace gt4sr::runtime
             SetRadarOverlayMaskImage(gt4sr::assets::Rgba8Image{}, false);
         }
 
+        const RadarOverlayAssetStatus radardiscMaskStatus =
+            GetRadarOverlayAssetStatus();
+        log << "radardisc_mask="
+            << (radardiscMaskStatus.usable ? "usable" : "unusable") << "\r\n";
+        log << "radardisc_meter_field_radius_ratio="
+            << std::fixed << std::setprecision(4)
+            << radardiscMaskStatus.meterFieldRadiusRatio << "\r\n";
+
         log << "radardisc_asset="
             << (radardiscFound ? "found" : "missing_or_unreadable") << "\r\n";
         log << "radardisc_texture="

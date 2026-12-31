@@ -137,4 +137,8 @@ void SetRadarOverlayMaskImage(assets::Rgba8Image&& image,bool hasDiscArtwork) no
 }
 bool IsRadarOverlayCallbackRegistrationRequested() noexcept{return registrationRequested.load(std::memory_order_acquire);}
 bool WasRadarOverlayCallbackInvoked() noexcept{return callbackInvoked.load(std::memory_order_acquire);}
+RadarOverlayAssetStatus GetRadarOverlayAssetStatus() noexcept{
+ return {discArtworkAvailable.load(std::memory_order_acquire),
+  meterFieldRadiusRatio.load(std::memory_order_acquire)};
+}
 }
