@@ -548,24 +548,24 @@ namespace
         // Artwork colour never masks meter geometry. The black artwork remains valid
         // when its source alpha contains transparent and visible pixels.
         gt4sr::assets::Rgba8Image blackArtwork{};
-        whiteFieldMask.width = 4;
-        whiteFieldMask.height = 4;
-        whiteFieldMask.pixels.resize(4u * 4u * 4u);
+        blackArtworkMask.width = 4;
+        blackArtworkMask.height = 4;
+        blackArtworkMask.pixels.resize(4u * 4u * 4u);
         for (std::size_t y = 0; y < 4; ++y)
         {
             for (std::size_t x = 0; x < 4; ++x)
             {
                 const std::size_t offset = (y * 4 + x) * 4;
-                const bool whiteField = false;
-                whiteFieldMask.pixels[offset + 0] = whiteField ? 255 : 0;
-                whiteFieldMask.pixels[offset + 1] = whiteField ? 255 : 0;
-                whiteFieldMask.pixels[offset + 2] = whiteField ? 255 : 0;
-                whiteFieldMask.pixels[offset + 3] = 255;
+                const bool blackArtwork = false;
+                blackArtworkMask.pixels[offset + 0] = blackArtwork ? 255 : 0;
+                blackArtworkMask.pixels[offset + 1] = blackArtwork ? 255 : 0;
+                blackArtworkMask.pixels[offset + 2] = blackArtwork ? 255 : 0;
+                blackArtworkMask.pixels[offset + 3] = 255;
             }
         }
-        whiteFieldMask.pixels[(0u * 4u + 3u) * 4u + 3u] = 0;
-        if (!Check(whiteFieldMask.HasUsableDiscMask(),
-            "white-field mask satisfies the runtime asset contract"))
+        blackArtworkMask.pixels[(0u * 4u + 3u) * 4u + 3u] = 0;
+        if (!Check(blackArtworkMask.HasUsableDiscMask(),
+            "artwork mask satisfies the runtime asset contract"))
         {
             return false;
         }
@@ -581,21 +581,21 @@ namespace
 
         D3D11RingRenderer blackArtworkRenderer;
         if (!Check(blackArtworkRenderer.Initialize(
-            device, context, whiteFieldMask),
+            device, context, blackArtworkMask),
             "D3D11 renderer initializes black artwork without RGB masking"))
         {
             return false;
         }
         context->ClearRenderTargetView(target.Get(), clearColor);
-        if (!Check(whiteFieldRenderer.Render(
-            target.Get(), whiteFieldPlan, style, settings),
+        if (!Check(blackArtworkRenderer.Render(
+            target.Get(), blackArtworkPlan, style, settings),
             "meter sectors render independently of artwork RGB values"))
         {
             return false;
         }
         context->Flush();
         D3D11PixelReadback blackArtworkReadback;
-        if (!Check(whiteFieldReadback.Queue(
+        if (!Check(blackArtworkReadback.Queue(
             device, context, texture.Get(), fullTarget, 104),
             "black artwork target is queued for pixel verification"))
         {
@@ -603,20 +603,20 @@ namespace
         }
         std::array<std::uint8_t, targetWidth * targetHeight * 4> blackArtworkPixels{};
         D3D11ReadbackResult blackArtworkResult{};
-        if (!Check(WaitForReadback(whiteFieldReadback, context,
-            whiteFieldPixels.data(), targetWidth * 4,
-            whiteFieldPixels.size(), whiteFieldResult),
+        if (!Check(WaitForReadback(blackArtworkReadback, context,
+            blackArtworkPixels.data(), targetWidth * 4,
+            blackArtworkPixels.size(), blackArtworkResult),
             "black artwork target is read back from WARP"))
         {
             return false;
         }
         const std::uint8_t* leftAbilityPixel =
-            whiteFieldPixels.data() + 64 * whiteFieldResult.rowPitchBytes + 48 * 4;
+            blackArtworkPixels.data() + 64 * blackArtworkResult.rowPitchBytes + 48 * 4;
         const std::uint8_t* rightHealthPixel =
-            whiteFieldPixels.data() + 64 * whiteFieldResult.rowPitchBytes + 80 * 4;
+            blackArtworkPixels.data() + 64 * blackArtworkResult.rowPitchBytes + 80 * 4;
         if (!Check(leftAbilityPixel[2] > 150 &&
             leftAbilityPixel[0] < 80 && leftAbilityPixel[1] < 120,
-            "white RGB field admits the left ability fill") ||
+            "artwork RGB field admits the left ability fill") ||
             !Check(rightHealthPixel[0] > 150 &&
             rightHealthPixel[1] < 100 && rightHealthPixel[2] < 100,
             "opaque black RGB artwork does not block the right health fill"))
@@ -625,7 +625,7 @@ namespace
         }
 
         // Meter fills retain the source sprite's authored alpha instead of
-        // promoting a translucent white field into an opaque marker-like fill.
+        // promoting a translucent artwork into an opaque marker-like fill.
         gt4sr::assets::Rgba8Image translucentMask{};
         translucentMask.width = 1;
         translucentMask.height = 1;
@@ -771,7 +771,7 @@ namespace
         {
             return false;
         }
-        // Sample inside the white field but away from the three divider strokes,
+        // Sample inside the artwork but away from the three divider strokes,
         // which meet at the center and are intentionally opaque.
         const std::uint8_t* preservedAlphaPixel =
             preservedAlphaPixels.data() + 64 * preservedAlphaResult.rowPitchBytes + 75 * 4;
