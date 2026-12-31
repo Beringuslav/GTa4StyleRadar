@@ -250,3 +250,32 @@ References:
 - Independent build-native listing distinguishing both functions: https://gist.github.com/fingaweg/1d41ef267fe8a72eafe1de29e971e0ac
 
 The follow-up code change must update the hash and add a regression test that asserts the exact native hash used for handle-loaded checks. It must not enable the gameplay overlay or issue visibility calls.
+
+
+## Runtime native-call contract audit — Scaleform invocation (2026-12-31)
+
+After correcting the loaded-state native, the complete low-level invocation sequence in `src/scaleform_native_calls.cpp` was cross-checked against public GTA V native references:
+
+| Operation | Native | Hash |
+| --- | --- | --- |
+| Request movie | `REQUEST_SCALEFORM_MOVIE(const char* scaleformName)` | `0x11FE353CF9733E6F` |
+| Check requested handle | `HAS_SCALEFORM_MOVIE_LOADED(int scaleformHandle)` | `0x85F01B8D5B90570E` |
+| Begin method | `BEGIN_SCALEFORM_MOVIE_METHOD(int scaleform, const char* methodName)` | `0xF6E48914C7A8694E` |
+| Push Boolean | `SCALEFORM_MOVIE_METHOD_ADD_PARAM_BOOL(BOOL value)` | `0xC58424BA936EB458` |
+| Push Float | `SCALEFORM_MOVIE_METHOD_ADD_PARAM_FLOAT(float value)` | `0xD69736AAE04DB51A` |
+| Push Integer | `SCALEFORM_MOVIE_METHOD_ADD_PARAM_INT(int value)` | `0xC3D0841A0CC546A6` |
+| End without result | `END_SCALEFORM_MOVIE_METHOD()` | `0xC6796A8FFA375E53` |
+| End with result handle | `END_SCALEFORM_MOVIE_METHOD_RETURN_VALUE()` | `0xC50AA39A577AF886` |
+| Poll result | `IS_SCALEFORM_MOVIE_METHOD_RETURN_VALUE_READY(int methodReturn)` | `0x768FF8961BA904D6` |
+| Read Boolean result | `GET_SCALEFORM_MOVIE_METHOD_RETURN_VALUE_BOOL(int methodReturn)` | `0xD80A80346A45D761` |
+
+The hashes and native argument/return contracts above are consistent with the public LS:MP GRAPHICS native catalogue and the Cfx Scaleform invocation guide. The repository's unit tests exercise the begin → typed parameter(s) → end sequence, the asynchronous return-handle path, and the handle-based loaded-state check. This audit confirms the public native contract; it does not prove that the target GTA V Legacy build's active gameplay minimap movie is the handle returned to this ASI.
+
+**Runtime safety boundary remains unchanged:** `kGameplayOverlayEnabled=false`. Do not issue any minimap/health/armour/ability/air visibility changes or draw the replacement until the live movie identity and controlled in-game behavior have been verified on the target build.
+
+References:
+- LS:MP GRAPHICS native catalogue: https://lsmp.gg/docs/natives/graphics
+- LS:MP `BEGIN_SCALEFORM_MOVIE_METHOD`: https://lsmp.gg/docs/natives/graphics/begin-scaleform-movie-method
+- LS:MP `REQUEST_SCALEFORM_MOVIE`: https://lsmp.gg/docs/natives/graphics/request-scaleform-movie
+- Cfx “Using Scaleform”: https://docs.fivem.net/docs/scripting-manual/using-scaleform/
+- Public ScriptHookVDotNet Scaleform wrapper (comparative API reference only): https://github.com/scripthookvdotnet/scripthookvdotnet/blob/main/source/scripting_v3/GTA/Scaleform.cs
