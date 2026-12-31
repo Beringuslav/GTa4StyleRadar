@@ -54,6 +54,14 @@ The optional liquid wave applies to health, armor, ability and oxygen. It change
 
 For the visual wave/sprite technique, adapt the user's own `Beringuslav/Bully-ish-HudUi` source: draw the source texture/base first; use the same sprite texture, UV coordinates and source alpha for fill; use the source's 48-column subdivision and two-sine wave boundary as the starting point. Do not copy Bully's sector-side placement into GTA V; GTA V's right/bottom/left arrangement above is authoritative. Do not treat that source as evidence of GTA V runtime clipping.
 
+## 4.1 Original GTA V meter-rendering quality
+
+The health, armor, ability and oxygen sectors must reproduce the visual quality and rendering character of the original GTA V HUD meters, not merely approximate their colors or normalized values. The target is a native-looking result: smooth antialiased edges, correct alpha/compositing, subtle gradients or authored texture detail where the original uses them, correct trough/fill separation, original warning/flash behavior, and the same visual fill treatment and transitions. Avoid hard-edged wedges, crude solid polygons, thick marker-like strokes, chalky fills, jagged boundaries or visibly different opacity.
+
+Treat the target game's original Scaleform meter artwork, symbols, fills, troughs, glows and animation/update paths as the primary source of truth. Inspect the target-build movie and symbol assets, and preserve or adapt its own rendering mechanisms wherever possible. The user's `Beringuslav/Bully-ish-HudUi` sprite/UV/alpha and wave implementation is a visual technique reference only; it is not authority for GTA V's meter appearance. Direct3D 11 blending/filtering documentation informs implementation details but does not define the target artwork.
+
+Do not claim visual parity based only on unit tests, WARP output, matching RGB values, or a successful build. Validate edge quality, alpha, fill/trough appearance, dividers and transitions against the original GTA V HUD at the actual in-game display scale. If the original meter appearance cannot yet be reproduced faithfully, keep the original meters visible rather than enabling a visibly inferior replacement.
+
 ## 5. Original meter state and colors
 
 Preserve the original game's meter values, capacities, colors, alpha, warnings and context transitions. The left sector changes from ability to oxygen because the game is underwater, and returns to ability when the game exits that state. Do not use an arbitrary timer or oxygen percentage threshold to decide which meter is active. The wave never changes the actual value.
