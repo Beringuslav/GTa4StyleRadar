@@ -107,9 +107,11 @@ This is a research hypothesis, not a proven root cause. Confirm which display ob
 
 The user supplied both complete source versions in the same project discussion. The comparison recorded at that time found these confirmed behavioral differences:
 
-- In `SETUP_HEALTH_ARMOUR`, the original source makes `HEALTH_ARMOUR_ABILITY._visible = true`; the modified source changes this to `false`.
-- In `SHOW_HEALTH_ARMOUR()`, the original source restores `HEALTH_ARMOUR_BAR_MC._visible = true`; the modified source instead sets it to `false`. A caller expecting the original "show" behavior therefore continues to hide the health/armour clip.
+- In `SETUP_HEALTH_ARMOUR`, the original source makes `HEALTH_ARMOUR_ABILITY._visible = true`; the modified source changes this to `false`. Because this is the parent status container for the nested health, armour, ability and air clips, that assignment hides the complete status group in the non-GOLF setup path.
+- In `SHOW_HEALTH_ARMOUR()`, the original source restores `HEALTH_ARMOUR_BAR_MC._visible = true`; the modified source instead sets it to `false`. A caller expecting the original "show" behavior therefore continues to hide the health/armour clip even if the parent container is made visible elsewhere.
 - The modified source removes the `SONAR` declaration and `SHOW_SONAR_SWEEP` method. Do not treat sonar behavior as preserved by that modified file.
+
+These edits are not a complete working replacement HUD: they suppress the original status group but do not, by themselves, provide radial meters or replace the original map renderer. Do not treat the modified ActionScript as a validated installable fix.
 
 Other differences recorded in the comparison were local-variable renumbering/renaming across health, armour, ability, blip-label/death-blip, wanted-level, size, visibility, satnav, yoke, territory/property and colour methods, plus syntactic increment rewrites such as `_loc = _loc + 1` to `_loc += 1`. These were assessed as naming or syntax changes in the reviewed passages, not confirmed behavioral changes. The satnav, distance formatting, depth, GPS and blip logic was not identified as behaviorally changed in that comparison.
 
