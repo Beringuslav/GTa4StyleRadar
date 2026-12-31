@@ -660,9 +660,9 @@ namespace
             return false;
         }
 
-        // The real radardisc white field uses alpha 35/255. Both the disc and
-        // meter-fill passes preserve that authored alpha; only the disc alpha
-        // receives the additional 180/255 tint-opacity multiplier.
+        // The authored white field uses alpha 35/255. Both the disc and meter-fill
+        // passes preserve that alpha; the disc additionally multiplies it by
+        // the 180/255 tint opacity while retaining the authored white RGB.
         RingRenderPlan emptyDiscPlan{};
         if (!Check(BuildRingRenderPlan(
             band,
@@ -670,14 +670,14 @@ namespace
             meterMaxima,
             0.05,
             emptyDiscPlan),
-            "translucent-black disc plan contains no meter fill"))
+            "translucent authored-RGB disc plan contains no meter fill"))
         {
             return false;
         }
         context->ClearRenderTargetView(target.Get(), clearColor);
         if (!Check(translucentMaskRenderer.Render(
             target.Get(), emptyDiscPlan, style, settings),
-            "black translucent disc renders without meter overlays"))
+            "translucent authored-RGB disc renders without meter overlays"))
         {
             return false;
         }
@@ -702,10 +702,11 @@ namespace
         // which meet at the center and are intentionally opaque.
         const std::uint8_t* preservedAlphaPixel =
             preservedAlphaPixels.data() + 64 * preservedAlphaResult.rowPitchBytes + 75 * 4;
-        if (!Check(preservedAlphaPixel[0] < 10 &&
-            preservedAlphaPixel[1] < 10 && preservedAlphaPixel[2] < 10 &&
+        if (!Check(preservedAlphaPixel[0] >= 22 && preservedAlphaPixel[0] <= 28 &&
+            preservedAlphaPixel[1] >= 22 && preservedAlphaPixel[1] <= 28 &&
+            preservedAlphaPixel[2] >= 22 && preservedAlphaPixel[2] <= 28 &&
             preservedAlphaPixel[3] >= 22 && preservedAlphaPixel[3] <= 28,
-            "white-field disc preserves source alpha multiplied by tint opacity"))
+            "white-field disc preserves authored RGB and source alpha multiplied by tint opacity"))
         {
             return false;
         }
