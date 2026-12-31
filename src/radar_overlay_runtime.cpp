@@ -69,10 +69,10 @@ void OnPresent(void* opaque) noexcept{
  const double mapRadius=std::min(w*vp.Width,h*vp.Height)*.5;
  const double innerRadius=innerRadiusRatio.load(std::memory_order_acquire);
  const double outerRadius=outerRadiusRatio.load(std::memory_order_acquire);
- if(!std::isfinite(innerRadius)||!std::isfinite(outerRadius)||innerRadius<=0.0||outerRadius<=innerRadius||outerRadius>=1.0)return;
+ if(!std::isfinite(innerRadius)||!std::isfinite(outerRadius))return;
  const double radius=mapRadius;
  if(!std::isfinite(mapRadius)||!std::isfinite(radius)||radius<12.0)return;
- radar::RingBandGeometry band{};if(!radar::BuildRingBandGeometry(innerRadius,outerRadius,band))return;
+ radar::RingBandGeometry band{};if(!radar::BuildRingBandGeometryFromRatios(innerRadius,outerRadius,band))return;
  const double hv=double(healthRatio.load(std::memory_order_relaxed))/10000.0;
  const double av=double(armorRatio.load(std::memory_order_relaxed))/10000.0;
  const bool airContext=underwaterMeterActive.load(std::memory_order_acquire);

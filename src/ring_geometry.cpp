@@ -52,6 +52,27 @@ namespace gt4sr::radar
         return geometry.innerRadius >= 0.0;
     }
 
+    bool BuildRingBandGeometryFromRatios(
+        double innerRadiusRatio,
+        double outerRadiusRatio,
+        RingBandGeometry& geometry) noexcept
+    {
+        geometry = {};
+        if (!std::isfinite(innerRadiusRatio) ||
+            !std::isfinite(outerRadiusRatio) ||
+            innerRadiusRatio <= 0.0 ||
+            outerRadiusRatio <= innerRadiusRatio ||
+            outerRadiusRatio > 1.0)
+        {
+            return false;
+        }
+
+        return BuildRingBandGeometry(
+            outerRadiusRatio,
+            outerRadiusRatio - innerRadiusRatio,
+            geometry);
+    }
+
     bool BuildRingSeparatorGeometry(
         const RingBandGeometry& band,
         double strokeWidth,

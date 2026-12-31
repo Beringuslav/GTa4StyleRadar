@@ -36,6 +36,18 @@ int main()
           NearlyEqual(band.innerRadius, 0.8),
         "ring thickness is the radial distance between outer and inner radii");
 
+    RingBandGeometry alphaDerivedBand{};
+    Check(BuildRingBandGeometryFromRatios(0.857, 0.986, alphaDerivedBand),
+        "alpha-derived inner/outer radius ratios create a valid ring band");
+    Check(NearlyEqual(alphaDerivedBand.innerRadius, 0.857) &&
+          NearlyEqual(alphaDerivedBand.outerRadius, 0.986) &&
+          NearlyEqual(alphaDerivedBand.thickness, 0.129),
+        "alpha-derived ratios convert to outer radius plus radial thickness");
+    Check(!BuildRingBandGeometryFromRatios(0.986, 0.857, alphaDerivedBand),
+        "reversed alpha-derived radius ratios are rejected");
+    Check(!BuildRingBandGeometryFromRatios(0.857, 1.001, alphaDerivedBand),
+        "alpha-derived outer radius above the unit disc is rejected");
+
     std::array<RingSeparatorGeometry, 3> separators{};
     Check(BuildRingSeparatorGeometry(band, 0.015, separators),
         "three separator centerlines are created for a valid ring band");

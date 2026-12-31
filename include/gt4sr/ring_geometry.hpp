@@ -51,6 +51,13 @@ namespace gt4sr::radar
         double ringThickness,
         RingBandGeometry& geometry) noexcept;
 
+    // Converts alpha-silhouette inner/outer radius ratios into the
+    // outer-radius/thickness form used by BuildRingBandGeometry.
+    bool BuildRingBandGeometryFromRatios(
+        double innerRadiusRatio,
+        double outerRadiusRatio,
+        RingBandGeometry& geometry) noexcept;
+
     bool BuildRingSeparatorGeometry(
         const RingBandGeometry& band,
         double strokeWidth,
