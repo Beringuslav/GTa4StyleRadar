@@ -423,11 +423,13 @@ namespace gt4sr::radar
         if (!std::isfinite(extent) || extent <= 0.0)
             return false;
 
-        // Health and ability fill from the top of their sectors downward.
-        // Armor begins at the right edge and advances toward the left.
+        // Health and ability retain the lower portion as their value falls:
+        // the depletion front travels from the top edge toward the bottom.
+        // Armor retains the left portion as its value falls: its front travels
+        // from the right edge toward the left.
         const double baseBoundary = verticalDrain
-            ? minimum + value * extent
-            : maximum - value * extent;
+            ? maximum - value * extent
+            : minimum + value * extent;
 
         constexpr double twoPi = 6.28318530717958647692;
         constexpr double primaryFrequency = 2.2;
@@ -455,7 +457,7 @@ namespace gt4sr::radar
                 boundary += waveAmplitude * (std::sin(primaryPhase) +
                     std::sin(secondaryPhase) * secondaryAmplitude);
             }
-            return verticalDrain ? boundary - point.y : point.x - boundary;
+            return verticalDrain ? point.y - boundary : boundary - point.x;
         };
 
         const std::size_t slices = subdivisionsAlongSegment;
@@ -525,13 +527,13 @@ namespace gt4sr::radar
         switch (segment)
         {
         // 0 degrees is the top; positive angles run clockwise.
-        // Health right, armor bottom, special ability / oxygen left.
+        // Health left, armor bottom, special ability / oxygen right.
         case RingSegment::Health:
-            return { 0.0, kDegreesPerSegment };
+            return { 240.0, kDegreesPerSegment };
         case RingSegment::Armor:
             return { 120.0, kDegreesPerSegment };
         case RingSegment::SpecialAbility:
-            return { 240.0, kDegreesPerSegment };
+            return { 0.0, kDegreesPerSegment };
         default:
             return { 0.0, 0.0 };
         }
@@ -552,8 +554,8 @@ namespace gt4sr::radar
         switch (segment)
         {
         case RingSegment::Health:
-            // Right sector: its local horizontal span is x = 0 .. +R.
-            coordinate = point.x / outerRadius;
+            // Left sector: its local horizontal span is x = -R .. 0.
+            coordinate = (point.x + outerRadius) / outerRadius;
             break;
         case RingSegment::Armor:
             // Bottom sector: the rotated wave axis is y = 0.5R .. R.
@@ -561,8 +563,8 @@ namespace gt4sr::radar
                 (outerRadius * 0.5);
             break;
         case RingSegment::SpecialAbility:
-            // Left sector: its local horizontal span is x = -R .. 0.
-            coordinate = (point.x + outerRadius) / outerRadius;
+            // Right sector: its local horizontal span is x = 0 .. +R.
+            coordinate = point.x / outerRadius;
             break;
         default:
             return 0.0;

@@ -70,8 +70,8 @@ namespace gt4sr::radar
         double separatorStrokeWidth,
         RingRenderPlan& plan) noexcept;
 
-    // Directional fill clipped to one fixed 120-degree sector. Health and ability drain
-    // top-to-bottom; armor drains right-to-left. The optional wave affects only the edge.
+    // Directional fill clipped to one fixed 120-degree sector. Health and ability
+    // deplete top-to-bottom; armor depletes right-to-left. The optional wave affects only the edge.
     bool BuildRingDirectionalFillTriangleVertices(
         const RingBandGeometry& band,
         RingSegment segment,

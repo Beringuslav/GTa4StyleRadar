@@ -99,9 +99,9 @@ int main()
     const ArcRange armor = GetSegmentArc(RingSegment::Armor);
     const ArcRange ability = GetSegmentArc(RingSegment::SpecialAbility);
 
-    Check(NearlyEqual(health.startDegrees, 0.0), "health occupies the right 120-degree sector");
+    Check(NearlyEqual(health.startDegrees, 240.0), "health occupies the left 120-degree sector");
     Check(NearlyEqual(armor.startDegrees, 120.0), "armor occupies the bottom 120-degree sector");
-    Check(NearlyEqual(ability.startDegrees, 240.0), "special ability occupies the left 120-degree sector");
+    Check(NearlyEqual(ability.startDegrees, 0.0), "special ability occupies the right 120-degree sector");
     Check(NearlyEqual(health.sweepDegrees, 120.0), "health spans 120 degrees");
     Check(NearlyEqual(armor.sweepDegrees, 120.0), "armor spans 120 degrees");
     Check(NearlyEqual(ability.sweepDegrees, 120.0), "ability spans 120 degrees");
@@ -157,15 +157,15 @@ int main()
     const ArcRange halfHealth = GetSegmentFillArc(RingSegment::Health, 50.0, 100.0);
     const ArcRange halfArmor = GetSegmentFillArc(RingSegment::Armor, 50.0, 100.0);
     const ArcRange halfAbility = GetSegmentFillArc(RingSegment::SpecialAbility, 50.0, 100.0);
-    Check(NearlyEqual(halfHealth.startDegrees, 0.0) &&
+    Check(NearlyEqual(halfHealth.startDegrees, 240.0) &&
           NearlyEqual(halfHealth.sweepDegrees, 60.0),
-        "half health fills 60 degrees within the right sector");
+        "half health fills 60 degrees within the left sector");
     Check(NearlyEqual(halfArmor.startDegrees, 120.0) &&
           NearlyEqual(halfArmor.sweepDegrees, 60.0),
         "half armor fills 60 degrees within the bottom sector");
-    Check(NearlyEqual(halfAbility.startDegrees, 240.0) &&
+    Check(NearlyEqual(halfAbility.startDegrees, 0.0) &&
           NearlyEqual(halfAbility.sweepDegrees, 60.0),
-        "half ability fills 60 degrees within the left sector");
+        "half ability fills 60 degrees within the right sector");
     Check(NearlyEqual(
         GetSegmentFillSweepDegrees(RingSegment::Armor, 100.0, 100.0), 120.0),
         "full armor fills 120 degrees");
@@ -184,13 +184,13 @@ int main()
           NearlyEqual(renderPlan.band.outerRadius, band.outerRadius) &&
           NearlyEqual(renderPlan.band.thickness, band.thickness),
         "render plan carries the complete ring band geometry");
-    Check(NearlyEqual(renderPlan.meterFills[0].startDegrees, 0.0) &&
+    Check(NearlyEqual(renderPlan.meterFills[0].startDegrees, 240.0) &&
           NearlyEqual(renderPlan.meterFills[0].sweepDegrees, 60.0) &&
           NearlyEqual(renderPlan.meterFills[1].startDegrees, 120.0) &&
           NearlyEqual(renderPlan.meterFills[1].sweepDegrees, 30.0) &&
-          NearlyEqual(renderPlan.meterFills[2].startDegrees, 240.0) &&
+          NearlyEqual(renderPlan.meterFills[2].startDegrees, 0.0) &&
           NearlyEqual(renderPlan.meterFills[2].sweepDegrees, 120.0),
-        "render plan preserves right-health, bottom-armor, left-ability order");
+        "render plan preserves left-health, bottom-armor, right-ability order");
     Check(NearlyEqual(renderPlan.separators[0].angleDegrees, 0.0) &&
           NearlyEqual(renderPlan.separators[1].angleDegrees, 120.0) &&
           NearlyEqual(renderPlan.separators[2].angleDegrees, 240.0) &&
@@ -219,29 +219,29 @@ int main()
     Check(BuildRingDirectionalFillTriangleVertices(
         band, RingSegment::Health, 0.5, false, 0.0, 0.0, 48, directional),
         "half health directional fill is generated");
-    double healthMaximumY = std::numeric_limits<double>::lowest();
+    double healthMinimumY = std::numeric_limits<double>::max();
     for (const RingVertex& vertex : directional)
-        healthMaximumY = std::max(healthMaximumY, vertex.y);
-    Check(NearlyEqual(healthMaximumY, -0.25),
-        "right health sector fills the upper portion down to its top-to-bottom cut");
+        healthMinimumY = std::min(healthMinimumY, vertex.y);
+    Check(NearlyEqual(healthMinimumY, -0.25),
+        "left health sector retains the lower portion as the fill depletes top-to-bottom");
 
     Check(BuildRingDirectionalFillTriangleVertices(
         band, RingSegment::SpecialAbility, 0.5, false, 0.0, 0.0, 48, directional),
         "half ability directional fill is generated");
-    double abilityMaximumY = std::numeric_limits<double>::lowest();
+    double abilityMinimumY = std::numeric_limits<double>::max();
     for (const RingVertex& vertex : directional)
-        abilityMaximumY = std::max(abilityMaximumY, vertex.y);
-    Check(NearlyEqual(abilityMaximumY, -0.25),
-        "left ability sector also fills from top to bottom");
+        abilityMinimumY = std::min(abilityMinimumY, vertex.y);
+    Check(NearlyEqual(abilityMinimumY, -0.25),
+        "right ability sector retains the lower portion as the fill depletes top-to-bottom");
 
     Check(BuildRingDirectionalFillTriangleVertices(
         band, RingSegment::Armor, 0.5, false, 0.0, 0.0, 48, directional),
         "half armor directional fill is generated");
-    double armorMinimumX = std::numeric_limits<double>::max();
+    double armorMaximumX = std::numeric_limits<double>::lowest();
     for (const RingVertex& vertex : directional)
-        armorMinimumX = std::min(armorMinimumX, vertex.x);
-    Check(NearlyEqual(armorMinimumX, 0.0),
-        "bottom armor fills the right portion before advancing left");
+        armorMaximumX = std::max(armorMaximumX, vertex.x);
+    Check(NearlyEqual(armorMaximumX, 0.0),
+        "bottom armor retains the left portion as the fill depletes right-to-left");
 
     Check(BuildRingDirectionalFillTriangleVertices(
         band, RingSegment::Health, 1.0, false, 0.0, 0.0, 48, directional) &&
