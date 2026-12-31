@@ -353,3 +353,8 @@ Continue treating the original Scaleform as the preferred presentation path for 
 ### Special-ability reader diagnostics
 
 The runtime log now records `ability_reader_status` separately from the selected layout and the Boolean read result. This distinguishes failure to obtain the executable section, missing or ambiguous player-ped/layout signatures, conflicting layout families, invalid relative-call targets or pointer offsets, and live player/meter pointer or value failures. A `ready` status means one read returned a structurally valid meter sample; it does not prove that the visual replacement or original HUD suppression is correct. The resolver remains read-only and fail-closed. It does not substitute zero as a valid sample, select a layout by game version, or enable the gameplay overlay.
+
+
+### Guarding build-sensitive accessor calls
+
+A unique signature and an executable target are necessary checks, not proof that calling a build-sensitive internal function is safe. The player-ped and dual-slot special-ability accessors are now invoked behind narrow Windows structured-exception boundaries. An access violation or other structured exception is reported as `player_ped_accessor_fault` or `ability_accessor_fault`; it does not terminate the reader's script loop or turn an invalid sample into zero-as-valid. This is defensive fault containment, not a substitute for matching and validating each supported executable build.

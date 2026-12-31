@@ -69,6 +69,59 @@ namespace gt4sr::runtime
                 protection == PAGE_EXECUTE_WRITECOPY;
         }
 
+        // The signatures are build-sensitive. A unique byte match and an
+        // executable target are necessary but cannot prove that a call is safe.
+        // Keep access violations at this external boundary from terminating
+        // the host game; report the fault and leave the meter unavailable.
+        bool TryGetPlayerPedAddress(
+            std::uintptr_t(__fastcall* function)(int),
+            int playerIndex,
+            std::uintptr_t& address) noexcept
+        {
+            address = 0;
+            if (function == nullptr)
+            {
+                return false;
+            }
+
+            std::uintptr_t result = 0;
+            __try
+            {
+                result = function(playerIndex);
+            }
+            __except (EXCEPTION_EXECUTE_HANDLER)
+            {
+                return false;
+            }
+            address = result;
+            return true;
+        }
+
+        bool TryGetAbilityAddress(
+            std::uintptr_t(__fastcall* function)(std::uintptr_t, int),
+            std::uintptr_t pedAddress,
+            int slot,
+            std::uintptr_t& address) noexcept
+        {
+            address = 0;
+            if (function == nullptr)
+            {
+                return false;
+            }
+
+            std::uintptr_t result = 0;
+            __try
+            {
+                result = function(pedAddress, slot);
+            }
+            __except (EXCEPTION_EXECUTE_HANDLER)
+            {
+                return false;
+            }
+            address = result;
+            return true;
+        }
+
         bool ReadMemory(
             std::uintptr_t address,
             void* destination,
@@ -211,6 +264,8 @@ namespace gt4sr::runtime
         case SpecialAbilityReaderStatus::AbilityTargetInvalid: return "ability_target_invalid";
         case SpecialAbilityReaderStatus::SingleSlotOffsetInvalid: return "single_slot_offset_invalid";
         case SpecialAbilityReaderStatus::PlayerPedUnavailable: return "player_ped_unavailable";
+        case SpecialAbilityReaderStatus::PlayerPedAccessorFault: return "player_ped_accessor_fault";
+        case SpecialAbilityReaderStatus::AbilityAccessorFault: return "ability_accessor_fault";
         case SpecialAbilityReaderStatus::MeterPointerUnavailable: return "meter_pointer_unavailable";
         case SpecialAbilityReaderStatus::MeterMemoryReadFailed: return "meter_memory_read_failed";
         case SpecialAbilityReaderStatus::MeterValuesInvalid: return "meter_values_invalid";
@@ -357,7 +412,12 @@ namespace gt4sr::runtime
             return false;
         }
 
-        const std::uintptr_t pedAddress = getPlayerPedAddress_(playerIndex);
+        std::uintptr_t pedAddress = 0;
+        if (!TryGetPlayerPedAddress(getPlayerPedAddress_, playerIndex, pedAddress))
+        {
+            status_ = SpecialAbilityReaderStatus::PlayerPedAccessorFault;
+            return false;
+        }
         if (pedAddress == 0)
         {
             status_ = SpecialAbilityReaderStatus::PlayerPedUnavailable;
@@ -367,7 +427,12 @@ namespace gt4sr::runtime
         std::uintptr_t meterAddress = 0;
         if (accessMode_ == SpecialAbilityAccessMode::DualSlotFunction)
         {
-            meterAddress = getPrimarySpecialAbilityAddress_(pedAddress, 0);
+            if (!TryGetAbilityAddress(
+                getPrimarySpecialAbilityAddress_, pedAddress, 0, meterAddress))
+            {
+                status_ = SpecialAbilityReaderStatus::AbilityAccessorFault;
+                return false;
+            }
         }
         else if (accessMode_ == SpecialAbilityAccessMode::SingleSlotOffset)
         {

@@ -33,6 +33,10 @@ int main()
         "invalid player-ped target has a stable diagnostic label");
     check(std::string(SpecialAbilityReaderStatusName(SpecialAbilityReaderStatus::MeterValuesInvalid)) == "meter_values_invalid",
         "invalid live meter values have a stable diagnostic label");
+    check(std::string(SpecialAbilityReaderStatusName(SpecialAbilityReaderStatus::PlayerPedAccessorFault)) == "player_ped_accessor_fault",
+        "player-ped accessor faults have a stable diagnostic label");
+    check(std::string(SpecialAbilityReaderStatusName(SpecialAbilityReaderStatus::AbilityAccessorFault)) == "ability_accessor_fault",
+        "ability accessor faults have a stable diagnostic label");
 
     check(SelectSpecialAbilityAccessMode(1, 0) ==
         SpecialAbilityAccessMode::DualSlotFunction,

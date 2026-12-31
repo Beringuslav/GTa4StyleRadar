@@ -52,3 +52,6 @@ The ring renderer has a runtime alpha-mask path, and WARP tests exercise the sha
 
 
 The special-ability reader status is diagnostic only. `ready` means a read-only structure sample passed pointer and numeric validation; all other statuses identify the first failed resolution/read stage. It is not evidence that the ring renderer is enabled or that the original horizontal meter artwork is hidden. The gameplay overlay remains fail-closed until the map clipping, meter rendering and source values are independently validated.
+
+
+The reader also contains structured exceptions from the two internal accessor calls. The new `player_ped_accessor_fault` and `ability_accessor_fault` statuses distinguish a fault during function execution from a null return, unreadable meter memory, or invalid numeric values. These guards do not make an unsupported executable profile supported; the visual overlay remains disabled until the source and renderer paths are independently validated.

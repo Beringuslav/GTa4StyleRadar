@@ -26,6 +26,8 @@ namespace gt4sr::runtime
         AbilityTargetInvalid,
         SingleSlotOffsetInvalid,
         PlayerPedUnavailable,
+        PlayerPedAccessorFault,
+        AbilityAccessorFault,
         MeterPointerUnavailable,
         MeterMemoryReadFailed,
         MeterValuesInvalid,
