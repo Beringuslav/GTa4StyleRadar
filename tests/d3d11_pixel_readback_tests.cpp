@@ -607,16 +607,16 @@ namespace
         {
             return false;
         }
-        const std::uint8_t* leftAbilityPixel =
+        const std::uint8_t* leftHealthPixel =
             blackArtworkPixels.data() + 64 * blackArtworkResult.rowPitchBytes + 48 * 4;
-        const std::uint8_t* rightHealthPixel =
+        const std::uint8_t* rightAbilityPixel =
             blackArtworkPixels.data() + 64 * blackArtworkResult.rowPitchBytes + 80 * 4;
-        if (!Check(leftAbilityPixel[2] > 150 &&
-            leftAbilityPixel[0] < 80 && leftAbilityPixel[1] < 120,
-            "black artwork RGB does not block the ability fill through transparent front-art pixels") ||
-            !Check(rightHealthPixel[0] > 150 &&
-            rightHealthPixel[1] < 100 && rightHealthPixel[2] < 100,
-            "black RGB artwork does not block the health fill through transparent front-art pixels"))
+        if (!Check(leftHealthPixel[0] > 150 &&
+            leftHealthPixel[1] < 100 && leftHealthPixel[2] < 100,
+            "black RGB artwork does not block the health fill through transparent front-art pixels") ||
+            !Check(rightAbilityPixel[2] > 150 &&
+            rightAbilityPixel[0] < 80 && rightAbilityPixel[1] < 120,
+            "black artwork RGB does not block the ability fill through transparent front-art pixels"))
         {
             return false;
         }

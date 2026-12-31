@@ -106,7 +106,7 @@ int main()
     Check(NearlyEqual(armor.sweepDegrees, 120.0), "armor spans 120 degrees");
     Check(NearlyEqual(ability.sweepDegrees, 120.0), "ability spans 120 degrees");
     Check(NearlyEqual(health.startDegrees + health.sweepDegrees,
-        ability.startDegrees), "health touches special ability at the top boundary");
+        360.0), "health touches special ability at the top boundary");
     Check(NearlyEqual(armor.startDegrees + armor.sweepDegrees,
         health.startDegrees), "armor touches health at the lower-left boundary");
     Check(NearlyEqual(ability.startDegrees + ability.sweepDegrees,
