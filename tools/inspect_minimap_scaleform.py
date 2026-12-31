@@ -424,9 +424,11 @@ def _extract_display_list_attachments(
             arguments = _split_call_arguments(body[opening + 1 : closing])
             if not arguments:
                 continue
+            # AS2 permits an assignment and its attachMovie call to span
+            # multiple physical lines; only statement/block delimiters bound
+            # the left-hand side, not a newline.
             statement_start = max(
                 code.rfind(";", 0, match.start()),
-                code.rfind("\n", 0, match.start()),
                 code.rfind("{", 0, match.start()),
                 code.rfind("}", 0, match.start()),
             ) + 1
