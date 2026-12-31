@@ -39,7 +39,7 @@ The repository includes a read-only inspector for ActionScript exported from the
 python tools/inspect_minimap_scaleform.py path\\to\\MINIMAP.as
 ```
 
-The report lists actual method signatures, original meter visibility controls and direct clip assignments, and operations in `healthType == 3` (including `GOLF` attachment, status-container removal and visibility). It also checks normal/expanded status layouts, satnav and air-meter features. It does not inspect the `GOLF` symbol artwork, edit the GFX, or prove runtime compatibility. Never use a public extracted sample in place of the installed game's own file.
+The report lists actual method signatures, original meter visibility controls, setup visibility assignments, and explicit `attachMovie()` targets (including the target object, symbol, instance name and depth). It reports the direct `CONTENT.setMask(TIMELINE.mapMask)` assignment separately and does not infer that other clips are descendants of `CONTENT`. It also reports operations in `healthType == 3` (including `GOLF` attachment, status-container removal and visibility), normal/expanded status layouts, satnav and air-meter features. It does not inspect the `GOLF` symbol artwork, edit the GFX, or prove runtime compatibility. Never use a public extracted sample in place of the installed game's own file.
 
 ## Optional manual radar-mask preparation
 
