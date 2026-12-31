@@ -304,6 +304,8 @@ class MinimapScaleformInspectorTests(unittest.TestCase):
         source = SAMPLE.replace(
             '        SATNAV = healthContainer.attachMovie("satnav", "satnav", 2);',
             """        SATNAV = healthContainer.attachMovie("satnav", "satnav", 2);
+        var multiline =
+            this.TIMELINE.attachMovie("multiline", "multilineClip", 8);
         var depth = healthContainer.attachMovie("depth_bar", "depthBar");
         var nested = healthContainer.attachMovie("nested", makeName("a,b"), calculateDepth(1, 2));
         // attachMovie("commented", "fake", 99)
@@ -329,6 +331,10 @@ class MinimapScaleformInspectorTests(unittest.TestCase):
         self.assertEqual(
             by_symbol["nested"]["instance_expression"],
             'makeName("a,b")',
+        )
+        self.assertEqual(
+            by_symbol["multiline"]["assignment_target"],
+            "multiline",
         )
         self.assertNotIn("commented", by_symbol)
         self.assertNotIn("string", by_symbol)
