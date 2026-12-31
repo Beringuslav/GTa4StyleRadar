@@ -63,21 +63,19 @@ namespace gt4sr::radar
                 const float whiteLevel = dot(texel.rgb,
                     float3(0.2126f, 0.7152f, 0.0722f));
                 const float whiteField = smoothstep(0.72f, 0.96f, whiteLevel);
-                // Transparent pixels stay transparent even when their RGB happens
-                // to be white. Nonzero alpha only establishes the artwork silhouette;
-                // the low source alpha of the white field is normalized separately.
-                const float silhouette = step(0.0039f, texel.a);
-                const float opaqueWhiteField = whiteField * silhouette;
                 if (input.sampleTextureColor > 0.5f)
                 {
-                    // Preserve the artwork's authored alpha exactly, scaled only
-                    // by the configured tint opacity. The white-field mask is normalized
-                    // separately below for meter fills; it must not make the disc opaque.
+                    // Preserve the artwork's authored RGB and alpha, scaled only
+                    // by the configured tint. The same source alpha is also used
+                    // by the sprite-based meter pass below.
                     return float4(texel.rgb * input.color.rgb,
                         texel.a * input.color.a);
                 }
-                // Meter fills are clipped to the white interior field.
-                const float maskAlpha = opaqueWhiteField;
+                // Match the source-sprite compositing path: white RGB selects the
+                // meter field, while the texture's authored alpha remains effective.
+                // Do not normalize low-alpha white pixels into opaque solid fills;
+                // doing so produces the harsh marker-pen appearance seen in-game.
+                const float maskAlpha = whiteField * texel.a;
                 return float4(input.color.rgb, input.color.a * maskAlpha);
             }
         )";

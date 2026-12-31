@@ -608,8 +608,8 @@ namespace
             return false;
         }
 
-        // A translucent black-disc alpha must still act as a solid silhouette
-        // for the colored meters; otherwise the artwork opacity washes them out.
+        // Meter fills retain the source sprite's authored alpha instead of
+        // promoting a translucent white field into an opaque marker-like fill.
         gt4sr::assets::Rgba8Image translucentMask{};
         translucentMask.width = 1;
         translucentMask.height = 1;
@@ -624,7 +624,7 @@ namespace
         context->ClearRenderTargetView(target.Get(), clearColor);
         if (!Check(translucentMaskRenderer.Render(
             target.Get(), plan, style, settings),
-            "translucent artwork alpha is normalized for meter fills"))
+            "meter fills preserve the source artwork alpha"))
         {
             return false;
         }
@@ -647,16 +647,17 @@ namespace
         }
         const std::uint8_t* opaqueMeterPixel =
             translucentPixels.data() + 64 * translucentResult.rowPitchBytes + 80 * 4;
-        if (!Check(opaqueMeterPixel[0] > 200 && opaqueMeterPixel[1] < 80 &&
-            opaqueMeterPixel[2] < 80 && opaqueMeterPixel[3] > 240,
-            "translucent disc artwork does not fade the health fill"))
+        if (!Check(opaqueMeterPixel[0] >= 32 && opaqueMeterPixel[0] <= 38 &&
+            opaqueMeterPixel[1] < 5 && opaqueMeterPixel[2] < 5 &&
+            opaqueMeterPixel[3] >= 32 && opaqueMeterPixel[3] <= 38,
+            "meter fill alpha follows the authored 35/255 white-field alpha"))
         {
             return false;
         }
 
-        // The real radardisc white field uses alpha 35/255. The disc pass must
-        // preserve that authored alpha and multiply it by the 180/255 tint opacity.
-        // The meter-fill pass separately normalizes the white field to a solid mask.
+        // The real radardisc white field uses alpha 35/255. Both the disc and
+        // meter-fill passes preserve that authored alpha; only the disc alpha
+        // receives the additional 180/255 tint-opacity multiplier.
         RingRenderPlan emptyDiscPlan{};
         if (!Check(BuildRingRenderPlan(
             band,
@@ -679,7 +680,7 @@ namespace
         D3D11PixelReadback preservedAlphaReadback;
         if (!Check(preservedAlphaReadback.Queue(
             device, context, texture.Get(), fullTarget, 101),
-            "normalized-white-field disc target is queued for pixel verification"))
+            "authored-alpha disc target is queued for pixel verification"))
         {
             return false;
         }
@@ -688,7 +689,7 @@ namespace
         if (!Check(WaitForReadback(preservedAlphaReadback, context,
             preservedAlphaPixels.data(), targetWidth * 4,
             preservedAlphaPixels.size(), preservedAlphaResult),
-            "normalized-white-field disc target is read back from WARP"))
+            "authored-alpha disc target is read back from WARP"))
         {
             return false;
         }
