@@ -26,4 +26,8 @@ namespace gt4sr::assets
         std::wstring& result);
     bool BuildRadarringbackPath(std::wstring_view modulePath, std::wstring& result);
     bool ResolveRadarringbackPath(HMODULE asiModule, std::wstring& result);
+
+    // Path-based resolvers allow isolated tests without touching packaged assets.
+    bool ResolveRadardiscPathFromModulePath(std::wstring_view modulePath, std::wstring& result);
+    bool ResolveRadarringbackPathFromModulePath(std::wstring_view modulePath, std::wstring& result);
 }
