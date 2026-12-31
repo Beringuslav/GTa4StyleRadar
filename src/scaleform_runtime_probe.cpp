@@ -119,7 +119,7 @@ void RunRadarStateSampler() {
   bool minimapMovieHandleFromNamedLookup=false,minimapNamedLookupFound=false;
   bool minimapNamedLookupMatchesCachedHandle=false;
   int minimapNamedLookupHandle=0;
- ULONGLONG lastMinimapMovieProbe=0,lastMinimapMovieDiagnostic=0;
+ ULONGLONG lastMinimapMovieProbe=0,lastMinimapMovieDiagnostic=0,lastRadarContextDiagnostic=0;
  int visibilityMovieHandle=0;
  bool visibilityContextKnown=false,lastAppliedUnderwater=false;
  int abilityVisibilityReturnHandle=0;
@@ -150,6 +150,26 @@ void RunRadarStateSampler() {
    paletteLogged=true;
   }
   const bool gameplayContext=IsGameplayRadarContext();
+  if(now-lastRadarContextDiagnostic>=1000) {
+   const auto pauseState=g_api.Invoke(kPause,{});
+   const auto pauseMenuState=g_api.Invoke(kPauseMenuState,{});
+   const auto radarHidden=g_api.Invoke(kRadarHidden,{});
+   const auto minimapRendering=g_api.Invoke(kMinimapRendering,{});
+   const auto playerId=g_api.Invoke(kPlayerId,{});
+   const auto playerPed=g_api.Invoke(kGetPlayerPed,{playerId});
+   char contextLine[384]{};
+   std::snprintf(contextLine,sizeof(contextLine),
+    "[GTa4StyleRadar] startup_radar_context pause=%llu pause_menu_state=%llu radar_hidden=%llu minimap_rendering=%llu gameplay_context=%u player_ped_available=%u movie_request_attempted=%u movie_request_accepted=%u movie_handle=%d movie_loaded=%u\\r\\n",
+    static_cast<unsigned long long>(pauseState),
+    static_cast<unsigned long long>(pauseMenuState),
+    static_cast<unsigned long long>(radarHidden),
+    static_cast<unsigned long long>(minimapRendering),
+    gameplayContext?1U:0U,playerPed!=0?1U:0U,
+    minimapMovieRequestAttempted?1U:0U,minimapMovieRequestAccepted?1U:0U,
+    g_minimapScaleformHandle,minimapMovieLoaded?1U:0U);
+   AppendRuntimeLog(g_owner,contextLine);
+   lastRadarContextDiagnostic=now;
+  }
   if(gameplayContext&&now-lastMinimapMovieProbe>=250) {
    minimapMovieLoaded=RequestOrCheckMinimapScaleformLoaded(
     minimapMovieRequestAttempted,minimapMovieRequestAccepted,minimapMovieWasLoaded,
