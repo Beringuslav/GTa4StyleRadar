@@ -55,7 +55,7 @@ All three sectors must use the installed artwork's intended fill region and pres
 - Reproduce the original dark trough/empty-track colors separately for each meter. Do not guess missing colors.
 - Preserve original game mechanisms wherever possible, including the original HUD/Scaleform meter rendering and update paths. Do not merely sample values and send them to a wholly unrelated renderer if the original renderer can be adapted to the radial presentation.
 - Custom rendering is a justified fallback only when the original mechanism cannot technically provide the required radial layout. Any such exception must be supported by research and explained.
-- The final interface must fully replace the original horizontal health, armor, ability, and oxygen bars. They must not remain visible as the final UI. However, never hide them until the radial replacements, data paths, and runtime integration have been validated; keep the current fail-closed safety gate until then.
+- The final interface must fully replace the original horizontal health, armor, ability, and oxygen bars. Hide these original horizontal bars before the radial replacements are tested in-game; their suppression must not wait for radial-meter validation. They consume HUD space and obstruct/reduce visibility of the circular minimap, which is a direct functional conflict with the project's core objective. Suppress only these original status bars; preserve the minimap, map content, blips, GPS, and unrelated HUD elements. A successful build or WARP test is not proof that the radial replacements look correct in-game.
 
 ## Visual quality acceptance
 
