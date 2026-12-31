@@ -25,8 +25,6 @@ add_library(GTa4StyleRadar SHARED
     src/scaleform_native_calls.cpp
     src/radar_asset_paths.cpp
     src/radar_texture_asset.cpp
-    src/meter_pixel_sampler.cpp
-    src/d3d11_pixel_readback.cpp
     src/d3d11_context_state_guard.cpp
     src/d3d11_ring_renderer.cpp
     src/radar_overlay_runtime.cpp

@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <iostream>
+#include <string>
 #include <limits>
 
 int main()
@@ -17,6 +18,13 @@ int main()
             ++failures;
         }
     };
+
+    check(std::string(SpecialAbilityAccessModeName(SpecialAbilityAccessMode::Unsupported)) == "unsupported",
+        "unsupported layout has a stable diagnostic label");
+    check(std::string(SpecialAbilityAccessModeName(SpecialAbilityAccessMode::SingleSlotOffset)) == "single_slot",
+        "single-slot layout has a stable diagnostic label");
+    check(std::string(SpecialAbilityAccessModeName(SpecialAbilityAccessMode::DualSlotFunction)) == "dual_slot",
+        "dual-slot layout has a stable diagnostic label");
 
     check(SelectSpecialAbilityAccessMode(1, 0) ==
         SpecialAbilityAccessMode::DualSlotFunction,

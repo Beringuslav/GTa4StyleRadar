@@ -17,6 +17,7 @@ namespace gt4sr::runtime
     SpecialAbilityAccessMode SelectSpecialAbilityAccessMode(
         std::size_t dualSlotMatchCount,
         std::size_t singleSlotMatchCount) noexcept;
+    const char* SpecialAbilityAccessModeName(SpecialAbilityAccessMode mode) noexcept;
 
     struct SpecialAbilityMeter
     {
@@ -33,6 +34,7 @@ namespace gt4sr::runtime
     {
     public:
         bool Read(int playerIndex, SpecialAbilityMeter& meter) noexcept;
+        SpecialAbilityAccessMode GetAccessMode() const noexcept { return accessMode_; }
 
         static bool Normalize(
             float remaining,

@@ -185,6 +185,16 @@ namespace gt4sr::runtime
         return SpecialAbilityAccessMode::Unsupported;
     }
 
+    const char* SpecialAbilityAccessModeName(SpecialAbilityAccessMode mode) noexcept
+    {
+        switch (mode)
+        {
+        case SpecialAbilityAccessMode::SingleSlotOffset: return "single_slot";
+        case SpecialAbilityAccessMode::DualSlotFunction: return "dual_slot";
+        default: return "unsupported";
+        }
+    }
+
     bool SpecialAbilityMeterReader::Normalize(
         float remaining,
         float maximum,

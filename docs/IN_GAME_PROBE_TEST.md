@@ -51,7 +51,7 @@ Send the resulting `GTa4StyleRadar.log` and one clear gameplay screenshot showin
 - `color_source=GET_HUD_COLOUR`;
 - `special_ability_source=native_primary_special_ability_structure_reader_on_land`;
 - `underwater_air_source=GET_PLAYER_UNDERWATER_TIME_REMAINING_over_dive_start_baseline`;
-- periodic `meter_snapshot` lines showing normalized health, armor, third-segment source/value, ability-reader validity, underwater state, and player-ped availability.
+- periodic `meter_snapshot` lines showing health, armor, third-segment source/value, selected ability-reader layout (`single_slot`, `dual_slot`, or `unsupported`), reader validity, underwater state, and player-ped availability.
 
 The health input still uses the player-ped health normalization `(health - 100) / (maxHealth - 100)`; armor uses the live player armor/max-armor ratio. These still require visual comparison with the original horizontal meters.
 

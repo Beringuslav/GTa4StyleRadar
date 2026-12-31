@@ -165,9 +165,9 @@ void RunRadarStateSampler() {
   }
   visible=ShouldPublishGameplayOverlay(paletteReady,gameplayContext,playerPedAvailable);
   // Reassert the original selective visibility controls during gameplay.
-  // Underwater, hide air first (it runs Rockstar's rescale/handoff logic), then
-  // hide ability if that handoff restored it. On surfacing, hide air once and
-  // let the original ability clip return for read-only sampling.
+  // Underwater, hide air first (it runs the original rescale/handoff logic),
+  // then hide ability if that handoff restored it. On land, reassert ability
+  // visibility separately after the initial or surfacing handoff.
    if(gameplayContext) {
     if(IsMinimapScaleformLoaded(now)) {
      if(visibilityMovieHandle!=g_minimapScaleformHandle) {
@@ -215,17 +215,17 @@ void RunRadarStateSampler() {
     }
    }
 PublishRadarOverlayState(visible,h,a,third,healthColor,blue,thirdColor,separator,underwaterContext,red);
-  if(now-lastMeterDiagnostic>=5000) {
-   const double sampledAbility=third;
-   const bool hasSample=abilityReaderValid;
-   char meterLine[384]{};
-   std::snprintf(meterLine,sizeof(meterLine),
-    "[GTa4StyleRadar] meter_snapshot visible=%u health=%.4f armor=%.4f third=%.4f third_source=%s ability_sample_valid=%u ability_sample=%.4f underwater=%u player_ped_available=%u\r\n",
-    visible?1U:0U,h,a,third,underwaterContext?"per_dive_remaining_breath":"native_special_ability_struct",
-    hasSample?1U:0U,sampledAbility,underwaterContext?1U:0U,playerPedAvailable?1U:0U);
-   AppendRuntimeLog(g_owner,meterLine);
-   lastMeterDiagnostic=now;
-  }
+   if(now-lastMeterDiagnostic>=5000) {
+    const double abilityReaderValue=abilityReaderValid?third:0.0;
+    char meterLine[512]{};
+    std::snprintf(meterLine,sizeof(meterLine),
+     "[GTa4StyleRadar] meter_snapshot visible=%u health=%.4f armor=%.4f third=%.4f third_source=%s ability_reader_mode=%s ability_reader_valid=%u ability_reader_value=%.4f underwater=%u player_ped_available=%u\r\n",
+     visible?1U:0U,h,a,third,underwaterContext?"per_dive_remaining_breath":"native_special_ability_struct",
+     SpecialAbilityAccessModeName(abilityMeterReader.GetAccessMode()),abilityReaderValid?1U:0U,
+     abilityReaderValue,underwaterContext?1U:0U,playerPedAvailable?1U:0U);
+    AppendRuntimeLog(g_owner,meterLine);
+    lastMeterDiagnostic=now;
+   }
   if(visible&&!logged) {
    AppendRuntimeLog(g_owner,"[GTa4StyleRadar] gameplay_ring_overlay=directional_three_segment_visual_test_candidate segment_layout=health_right_armor_bottom_ability_left health_fill=top_to_bottom armor_fill=right_to_left ability_and_oxygen_fill=top_to_bottom color_source=GET_HUD_COLOUR health_source=GET_ENTITY_HEALTH armor_source=GET_PED_ARMOUR special_ability_source=native_primary_special_ability_structure_reader_on_land underwater_air_source=GET_PLAYER_UNDERWATER_TIME_REMAINING_over_dive_start_baseline original_meter_visibility=health_armour_hidden_and_ability_air_hidden_on_all_gameplay_contexts pause_gate=IS_PAUSE_MENU_ACTIVE+GET_PAUSE_MENU_STATE+fresh_script_snapshot\r\n");
    logged=true;
