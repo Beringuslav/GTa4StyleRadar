@@ -160,10 +160,14 @@ int main()
                         "diagnostics does not claim that a Present callback ran");
                     Check(contents.find("runtime_overlay=callback_unavailable") != std::string::npos,
                         "diagnostics reports that the runtime overlay callback is unavailable");
-                    Check(contents.find("radardisc_asset=missing_or_unreadable") != std::string::npos,
-                        "diagnostics reports a missing radar disc asset");
-                    Check(contents.find("radardisc_texture=disabled_missing_or_invalid") != std::string::npos,
-                        "missing or invalid artwork disables the ring overlay");
+                    Check(contents.find("radardisc_asset=found") != std::string::npos,
+                        "diagnostics finds the packaged front radar artwork");
+                    Check(contents.find("radardisc_texture=loaded") != std::string::npos,
+                        "diagnostics loads the packaged front radar artwork");
+                    Check(contents.find("radarringback_asset=found") != std::string::npos,
+                        "diagnostics finds the packaged backing radar artwork");
+                    Check(contents.find("radarringback_texture=loaded") != std::string::npos,
+                        "diagnostics loads the packaged backing radar artwork");
                 }
 
                 CloseHandle(file);
