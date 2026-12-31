@@ -55,7 +55,7 @@ The intended integration is runtime-only:
 - Do not use the golf layout as a shortcut; it removes normal bars and may disturb satnav.
 - **Current safety state:** `kGameplayOverlayEnabled=false`. The Present callback may register and be invoked, but the overlay does not draw and no Scaleform movie request or visibility method is submitted. The original radar and all original horizontal meters remain visible and untouched.
 
-The visibility method names and intended effects are supported by the user's supplied original/modified `MINIMAP.as` fragments. Cross-build community references corroborate the requested `minimap` handle pattern, but do not establish target-build behavior. The ASI submits only methods and argument types present in the user's supplied target source; successful native dispatch is not visual confirmation.
+The visibility method names and their ActionScript-side behavior are supported by the user's supplied original/modified `MINIMAP.as` source. Those AS2 declarations do not establish native bridge argument types, engine-side call sites, or the identity of an externally requested Scaleform handle. Cross-build community references corroborate the requested `minimap` handle pattern, but do not establish target-build behavior. No visibility methods are submitted in the current build because the gameplay gate is false. If a future validated integration submits them, successful native dispatch alone will not prove visual suppression.
 
 ### Live meter methods in the minimap movie
 
