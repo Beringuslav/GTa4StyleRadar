@@ -43,6 +43,7 @@ Open the archive at the selected location and replace its existing `minimap.gfx`
 
 - `radarmasksm.png` — reference image for the small gameplay radar mask (`radarmasksm` entry in `graphics.ytd`).
 - `radarmasklg.png` — reference image for the expanded gameplay radar mask (`radarmasklg` entry in `graphics.ytd`).
+
 in mods folder
 ```text
 \mods\update\update.rpf\x64\textures
