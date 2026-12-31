@@ -25,6 +25,14 @@ int main()
         "single-slot layout has a stable diagnostic label");
     check(std::string(SpecialAbilityAccessModeName(SpecialAbilityAccessMode::DualSlotFunction)) == "dual_slot",
         "dual-slot layout has a stable diagnostic label");
+    check(std::string(SpecialAbilityReaderStatusName(SpecialAbilityReaderStatus::NotAttempted)) == "not_attempted",
+        "not-attempted reader state has a stable diagnostic label");
+    check(std::string(SpecialAbilityReaderStatusName(SpecialAbilityReaderStatus::LayoutSignatureMissing)) == "layout_signature_missing",
+        "missing layout signature has a stable diagnostic label");
+    check(std::string(SpecialAbilityReaderStatusName(SpecialAbilityReaderStatus::PlayerPedTargetInvalid)) == "player_ped_target_invalid",
+        "invalid player-ped target has a stable diagnostic label");
+    check(std::string(SpecialAbilityReaderStatusName(SpecialAbilityReaderStatus::MeterValuesInvalid)) == "meter_values_invalid",
+        "invalid live meter values have a stable diagnostic label");
 
     check(SelectSpecialAbilityAccessMode(1, 0) ==
         SpecialAbilityAccessMode::DualSlotFunction,

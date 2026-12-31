@@ -348,3 +348,8 @@ The user's ActionScript exports and public method catalogs remain useful for und
 
 Continue treating the original Scaleform as the preferred presentation path for health, armor, special-ability and air. The current runtime does not call original meter methods and does not read the normalized underwater-air value; the third segment remains empty. Before any runtime Scaleform interaction is added, establish the exact target-build movie identity and prove that the intended method affects only the desired gameplay-HUD elements while preserving satnav, air behavior, aircraft indicators, movie restarts and the pause-menu map. Do not repeat the earlier HIDE/SHOW diagnostic; it is not part of the current workflow.
 
+
+
+### Special-ability reader diagnostics
+
+The runtime log now records `ability_reader_status` separately from the selected layout and the Boolean read result. This distinguishes failure to obtain the executable section, missing or ambiguous player-ped/layout signatures, conflicting layout families, invalid relative-call targets or pointer offsets, and live player/meter pointer or value failures. A `ready` status means one read returned a structurally valid meter sample; it does not prove that the visual replacement or original HUD suppression is correct. The resolver remains read-only and fail-closed. It does not substitute zero as a valid sample, select a layout by game version, or enable the gameplay overlay.

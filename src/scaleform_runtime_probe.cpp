@@ -260,9 +260,10 @@ PublishRadarOverlayState(visible,h,a,third,healthColor,blue,thirdColor,separator
     const double abilityReaderValue=abilityReaderValid?third:0.0;
     char meterLine[512]{};
     std::snprintf(meterLine,sizeof(meterLine),
-     "[GTa4StyleRadar] meter_snapshot visible=%u health=%.4f armor=%.4f third=%.4f third_source=%s ability_reader_mode=%s ability_reader_valid=%u ability_reader_value=%.4f underwater=%u player_ped_available=%u\r\n",
+     "[GTa4StyleRadar] meter_snapshot visible=%u health=%.4f armor=%.4f third=%.4f third_source=%s ability_reader_mode=%s ability_reader_status=%s ability_reader_valid=%u ability_reader_value=%.4f underwater=%u player_ped_available=%u\r\n",
      visible?1U:0U,h,a,third,underwaterContext?"per_dive_remaining_breath":"native_special_ability_struct",
-     SpecialAbilityAccessModeName(abilityMeterReader.GetAccessMode()),abilityReaderValid?1U:0U,
+     SpecialAbilityAccessModeName(abilityMeterReader.GetAccessMode()),
+     SpecialAbilityReaderStatusName(abilityMeterReader.GetStatus()),abilityReaderValid?1U:0U,
      abilityReaderValue,underwaterContext?1U:0U,playerPedAvailable?1U:0U);
     AppendRuntimeLog(g_owner,meterLine);
     lastMeterDiagnostic=now;

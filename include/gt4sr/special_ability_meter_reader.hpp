@@ -12,6 +12,28 @@ namespace gt4sr::runtime
         DualSlotFunction
     };
 
+    enum class SpecialAbilityReaderStatus
+    {
+        NotAttempted,
+        MainTextUnavailable,
+        PlayerPedSignatureMissing,
+        PlayerPedSignatureAmbiguous,
+        LayoutSignatureScanInvalid,
+        LayoutSignatureMissing,
+        LayoutSignatureAmbiguous,
+        LayoutSignaturesConflicting,
+        PlayerPedTargetInvalid,
+        AbilityTargetInvalid,
+        SingleSlotOffsetInvalid,
+        PlayerPedUnavailable,
+        MeterPointerUnavailable,
+        MeterMemoryReadFailed,
+        MeterValuesInvalid,
+        Ready
+    };
+
+    const char* SpecialAbilityReaderStatusName(SpecialAbilityReaderStatus status) noexcept;
+
     // Selects a layout only when exactly one independently scanned signature
     // family is present. Missing or ambiguous matches fail closed.
     SpecialAbilityAccessMode SelectSpecialAbilityAccessMode(
@@ -35,6 +57,7 @@ namespace gt4sr::runtime
     public:
         bool Read(int playerIndex, SpecialAbilityMeter& meter) noexcept;
         SpecialAbilityAccessMode GetAccessMode() const noexcept { return accessMode_; }
+        SpecialAbilityReaderStatus GetStatus() const noexcept { return status_; }
 
         static bool Normalize(
             float remaining,
@@ -53,5 +76,6 @@ namespace gt4sr::runtime
         SpecialAbilityAccessMode accessMode_ = SpecialAbilityAccessMode::Unsupported;
         std::uintptr_t singleSlotPointerOffset_ = 0;
         bool resolutionAttempted_ = false;
+        SpecialAbilityReaderStatus status_ = SpecialAbilityReaderStatus::NotAttempted;
     };
 }

@@ -195,6 +195,30 @@ namespace gt4sr::runtime
         }
     }
 
+    const char* SpecialAbilityReaderStatusName(SpecialAbilityReaderStatus status) noexcept
+    {
+        switch (status)
+        {
+        case SpecialAbilityReaderStatus::NotAttempted: return "not_attempted";
+        case SpecialAbilityReaderStatus::MainTextUnavailable: return "main_text_unavailable";
+        case SpecialAbilityReaderStatus::PlayerPedSignatureMissing: return "player_ped_signature_missing";
+        case SpecialAbilityReaderStatus::PlayerPedSignatureAmbiguous: return "player_ped_signature_ambiguous";
+        case SpecialAbilityReaderStatus::LayoutSignatureScanInvalid: return "layout_signature_scan_invalid";
+        case SpecialAbilityReaderStatus::LayoutSignatureMissing: return "layout_signature_missing";
+        case SpecialAbilityReaderStatus::LayoutSignatureAmbiguous: return "layout_signature_ambiguous";
+        case SpecialAbilityReaderStatus::LayoutSignaturesConflicting: return "layout_signatures_conflicting";
+        case SpecialAbilityReaderStatus::PlayerPedTargetInvalid: return "player_ped_target_invalid";
+        case SpecialAbilityReaderStatus::AbilityTargetInvalid: return "ability_target_invalid";
+        case SpecialAbilityReaderStatus::SingleSlotOffsetInvalid: return "single_slot_offset_invalid";
+        case SpecialAbilityReaderStatus::PlayerPedUnavailable: return "player_ped_unavailable";
+        case SpecialAbilityReaderStatus::MeterPointerUnavailable: return "meter_pointer_unavailable";
+        case SpecialAbilityReaderStatus::MeterMemoryReadFailed: return "meter_memory_read_failed";
+        case SpecialAbilityReaderStatus::MeterValuesInvalid: return "meter_values_invalid";
+        case SpecialAbilityReaderStatus::Ready: return "ready";
+        }
+        return "unknown";
+    }
+
     bool SpecialAbilityMeterReader::Normalize(
         float remaining,
         float maximum,
@@ -228,6 +252,7 @@ namespace gt4sr::runtime
         PeSectionView text{};
         if (!ReadMainModuleSection(".text", text))
         {
+            status_ = SpecialAbilityReaderStatus::MainTextUnavailable;
             return false;
         }
 
@@ -237,8 +262,35 @@ namespace gt4sr::runtime
             FindUnique(text, kDualSlotAbilityBytes, kDualSlotAbilityMask);
         const PatternScanResult singleSlotPattern =
             FindUnique(text, kSingleSlotAbilityBytes, kSingleSlotAbilityMask);
-        if (!pedPattern.IsUnique() || !dualSlotPattern.valid || !singleSlotPattern.valid)
+
+        if (!pedPattern.valid || !dualSlotPattern.valid || !singleSlotPattern.valid)
         {
+            status_ = SpecialAbilityReaderStatus::LayoutSignatureScanInvalid;
+            return false;
+        }
+        if (pedPattern.matchCount == 0)
+        {
+            status_ = SpecialAbilityReaderStatus::PlayerPedSignatureMissing;
+            return false;
+        }
+        if (pedPattern.matchCount != 1)
+        {
+            status_ = SpecialAbilityReaderStatus::PlayerPedSignatureAmbiguous;
+            return false;
+        }
+        if (dualSlotPattern.matchCount == 0 && singleSlotPattern.matchCount == 0)
+        {
+            status_ = SpecialAbilityReaderStatus::LayoutSignatureMissing;
+            return false;
+        }
+        if (dualSlotPattern.matchCount > 1 || singleSlotPattern.matchCount > 1)
+        {
+            status_ = SpecialAbilityReaderStatus::LayoutSignatureAmbiguous;
+            return false;
+        }
+        if (dualSlotPattern.matchCount != 0 && singleSlotPattern.matchCount != 0)
+        {
+            status_ = SpecialAbilityReaderStatus::LayoutSignaturesConflicting;
             return false;
         }
 
@@ -247,6 +299,7 @@ namespace gt4sr::runtime
             singleSlotPattern.matchCount);
         if (accessMode_ == SpecialAbilityAccessMode::Unsupported)
         {
+            status_ = SpecialAbilityReaderStatus::LayoutSignatureMissing;
             return false;
         }
 
@@ -255,6 +308,7 @@ namespace gt4sr::runtime
             text, pedPattern.firstOffset, kPlayerPedCallDisplacementOffset, pedFunction))
         {
             accessMode_ = SpecialAbilityAccessMode::Unsupported;
+            status_ = SpecialAbilityReaderStatus::PlayerPedTargetInvalid;
             return false;
         }
 
@@ -266,6 +320,7 @@ namespace gt4sr::runtime
                 abilityFunction))
             {
                 accessMode_ = SpecialAbilityAccessMode::Unsupported;
+                status_ = SpecialAbilityReaderStatus::AbilityTargetInvalid;
                 return false;
             }
 
@@ -277,11 +332,13 @@ namespace gt4sr::runtime
             text, singleSlotPattern.firstOffset, singleSlotPointerOffset_))
         {
             accessMode_ = SpecialAbilityAccessMode::Unsupported;
+            status_ = SpecialAbilityReaderStatus::SingleSlotOffsetInvalid;
             return false;
         }
 
         static_assert(sizeof(getPlayerPedAddress_) == sizeof(pedFunction));
         getPlayerPedAddress_ = reinterpret_cast<GetPlayerPedAddressFn>(pedFunction);
+        status_ = SpecialAbilityReaderStatus::Ready;
         return true;
     }
 
@@ -290,7 +347,12 @@ namespace gt4sr::runtime
         SpecialAbilityMeter& meter) noexcept
     {
         meter = {};
-        if (playerIndex < 0 || !ResolveFunctions())
+        if (playerIndex < 0)
+        {
+            status_ = SpecialAbilityReaderStatus::PlayerPedUnavailable;
+            return false;
+        }
+        if (!ResolveFunctions())
         {
             return false;
         }
@@ -298,6 +360,7 @@ namespace gt4sr::runtime
         const std::uintptr_t pedAddress = getPlayerPedAddress_(playerIndex);
         if (pedAddress == 0)
         {
+            status_ = SpecialAbilityReaderStatus::PlayerPedUnavailable;
             return false;
         }
 
@@ -311,6 +374,7 @@ namespace gt4sr::runtime
             if (pedAddress >
                 std::numeric_limits<std::uintptr_t>::max() - singleSlotPointerOffset_)
             {
+                status_ = SpecialAbilityReaderStatus::MeterPointerUnavailable;
                 return false;
             }
 
@@ -319,6 +383,7 @@ namespace gt4sr::runtime
                 &meterAddress,
                 sizeof(meterAddress)))
             {
+                status_ = SpecialAbilityReaderStatus::MeterMemoryReadFailed;
                 return false;
             }
         }
@@ -327,6 +392,7 @@ namespace gt4sr::runtime
             meterAddress % alignof(float) != 0 ||
             meterAddress > std::numeric_limits<std::uintptr_t>::max() - kMaximumMeterOffset)
         {
+            status_ = SpecialAbilityReaderStatus::MeterPointerUnavailable;
             return false;
         }
 
@@ -335,18 +401,21 @@ namespace gt4sr::runtime
         if (!ReadFloat(meterAddress + kRemainingMeterOffset, remaining) ||
             !ReadFloat(meterAddress + kMaximumMeterOffset, maximum))
         {
+            status_ = SpecialAbilityReaderStatus::MeterMemoryReadFailed;
             return false;
         }
 
         double normalized = 0.0;
         if (!Normalize(remaining, maximum, normalized))
         {
+            status_ = SpecialAbilityReaderStatus::MeterValuesInvalid;
             return false;
         }
 
         meter.remaining = remaining;
         meter.maximum = maximum;
         meter.normalized = normalized;
+        status_ = SpecialAbilityReaderStatus::Ready;
         return true;
     }
 }
