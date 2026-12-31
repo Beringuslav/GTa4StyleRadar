@@ -201,6 +201,51 @@ Class: `com.rockstargames.gtav.minimap.WantedRadiusBlip`, extends `MovieClip`.
 - None of these classes provides the map's world-to-screen projection, the blip's screen-space transform, parent-chain membership, or proof that the relevant clip is covered by `TIMELINE.mapMask`.
 - These findings supplement the existing symbol inventory; they do not justify replacing the game's blip update/rendering system with manually recreated icons.
 
+## Modified GFX JPEXS export — Part 5 (2026-12-31)
+
+The user supplied these ActionScript classes from the same modified gameplay `minimap.gfx` export discussed in the preceding parts. This record captures technical findings only; it deliberately does not repeat the user's local export-directory paths or copy raw `.as` files into the repository.
+
+### `ROUND_DECIMAL_PLACES.as`
+
+Class: `com.rockstargames.gtav.utils.ROUND_DECIMAL_PLACES`.
+
+- Static method `roundDecimals(numIn, decimalPlaces)` defaults `decimalPlaces` to 2 when omitted.
+- Converts the input to a string, finds the final decimal point, and if one exists returns `parseFloat` of the substring ending after the requested number of fractional digits.
+- Despite its method name, this is truncation of the decimal string, not mathematical rounding. For example, a decimal representation such as `12.349` with two places is reduced to `12.34`, not rounded to `12.35`.
+- If no decimal point is present, it returns `parseFloat` of the original string.
+- Because the implementation operates on `Number.toString()` output and searches for a literal period, it is not a general-purpose decimal quantizer. Scientific notation and unusual numeric inputs are not explicitly handled.
+- No supplied call site establishes which minimap values use this helper; do not assume it participates in meter normalization or radar geometry.
+
+### `GameInterface.as`
+
+Class: `com.rockstargames.ui.game.GameInterface`.
+
+- Defines interface type constants: `GENERIC_TYPE=0`, `SCRIPT_TYPE=1`, `HUD_TYPE=2`, `MINIMAP_TYPE=3`, `WEB_TYPE=4`, `CUTSCENE_TYPE=5`, `PAUSE_TYPE=6`, `STORE=7`, `GAMESTREAM=8`, `SF_BASE_CLASS_VIDEO_EDITOR=9`, `SF_BASE_CLASS_MOUSE=10`, and `SF_BASE_CLASS_TEXT_INPUT=11`.
+- Static `call()` forwards its complete argument list through `flash.external.ExternalInterface.call.apply(null, arguments)`.
+- This establishes a generic ActionScript-to-external-interface forwarding wrapper and the numeric interface-type identifiers.
+- It does not expose the external/native function names, caller sites, parameter types, parameter ordering, or the native implementation behind any minimap meter method. In particular, the presence of `MINIMAP_TYPE=3` does not prove that a given `ExternalInterface.call` targets a particular active minimap instance.
+
+### TweenStar easing classes
+
+The supplied package includes these classes:
+
+- `Back`: `easeIn`, `easeOut`, and `easeInOut`, with optional overshoot parameter `s` defaulting to `1.70158`.
+- `Circ`: circular easing variants based on square-root curves.
+- `Cubic`: cubic easing variants.
+- `Linear`: `easeNone`, `easeIn`, `easeOut`, and `easeInOut`; all use linear interpolation.
+- `Quad`: quadratic easing variants.
+- `Quart`: quartic easing variants.
+- `Sine`: sinusoidal easing variants.
+
+These are generic interpolation functions taking the usual elapsed-time, start-value, change, and duration arguments (with the Back variants also accepting the optional overshoot parameter). Their presence confirms that the package contains a reusable easing library. It does not establish that a specific minimap, health, armour, ability, or air animation calls any particular easing function; that requires tracing actual tween construction and call sites.
+
+### Part 5 interpretation boundaries
+
+- The decimal helper's name is misleading: its implementation truncates a textual decimal representation rather than rounding.
+- `GameInterface` confirms a generic external-call forwarding point, not the native ABI contract. Do not infer native parameter types or order from ActionScript signatures or argument counts alone.
+- The easing classes are available utility functions, not evidence of which easing curve is used by a particular HUD animation.
+- These files do not resolve map/blip/GPS mask ancestry, engine-side meter state sources, or native call sites.
+
 ## Part 2 — minimap package
 
 JPEXS path:
