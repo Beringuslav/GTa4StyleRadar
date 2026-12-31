@@ -678,7 +678,7 @@ namespace
             return false;
         }
         const std::uint8_t* opaqueMeterPixel =
-            translucentPixels.data() + 64 * translucentResult.rowPitchBytes + 80 * 4;
+            translucentPixels.data() + 64 * translucentResult.rowPitchBytes + 48 * 4;
         if (!Check(opaqueMeterPixel[0] >= 215 && opaqueMeterPixel[0] <= 225 &&
             opaqueMeterPixel[1] >= 35 && opaqueMeterPixel[1] <= 45 &&
             opaqueMeterPixel[2] >= 25 && opaqueMeterPixel[2] <= 35 &&
@@ -732,13 +732,13 @@ namespace
             return threeSectorPixels.data() +
                 y * threeSectorResult.rowPitchBytes + x * 4;
         };
-        const std::uint8_t* lowAlphaHealth = threeSectorPixelAt(80, 64);
+        const std::uint8_t* lowAlphaHealth = threeSectorPixelAt(48, 64);
         const std::uint8_t* lowAlphaArmor = threeSectorPixelAt(64, 80);
-        const std::uint8_t* lowAlphaAbility = threeSectorPixelAt(48, 64);
+        const std::uint8_t* lowAlphaAbility = threeSectorPixelAt(80, 64);
         if (!Check(lowAlphaHealth[0] >= 215 && lowAlphaHealth[0] <= 225 &&
             lowAlphaHealth[1] >= 35 && lowAlphaHealth[1] <= 45 &&
             lowAlphaHealth[2] >= 25 && lowAlphaHealth[2] <= 35,
-            "health-right fill opacity is independent of artwork alpha") ||
+            "health-left fill opacity is independent of artwork alpha") ||
             !Check(lowAlphaArmor[1] >= 175 && lowAlphaArmor[1] <= 185 &&
             lowAlphaArmor[0] >= 15 && lowAlphaArmor[0] <= 25 &&
             lowAlphaArmor[2] >= 55 && lowAlphaArmor[2] <= 65,
@@ -746,7 +746,7 @@ namespace
             !Check(lowAlphaAbility[2] >= 215 && lowAlphaAbility[2] <= 225 &&
             lowAlphaAbility[0] >= 25 && lowAlphaAbility[0] <= 35 &&
             lowAlphaAbility[1] >= 75 && lowAlphaAbility[1] <= 85,
-            "ability-left fill opacity is independent of artwork alpha"))
+            "ability-right fill opacity is independent of artwork alpha"))
         {
             return false;
         }
@@ -943,7 +943,7 @@ namespace
         {
             return geometryPixels.data() + y * geometryResult.rowPitchBytes + x * 4;
         };
-        const std::uint8_t* geometryHealthPixel = geometryPixelAt(75, 53);
+        const std::uint8_t* geometryHealthPixel = geometryPixelAt(53, 53);
         const std::uint8_t* geometryArmorPixel = geometryPixelAt(75, 75);
 
         if (!Check(geometryHealthPixel[0] > 150 && geometryHealthPixel[3] > 240,
@@ -987,7 +987,7 @@ namespace
         {
             return staticPixels.data() + y * staticResult.rowPitchBytes + x * 4;
         };
-        const std::uint8_t* staticGeometryHealthPixel = staticGeometryPixelAt(75, 53);
+        const std::uint8_t* staticGeometryHealthPixel = staticGeometryPixelAt(53, 53);
         const std::uint8_t* staticGeometryArmorPixel = staticGeometryPixelAt(75, 75);
 
         return Check(staticGeometryHealthPixel[0] > 150 &&
