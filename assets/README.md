@@ -24,3 +24,14 @@ X:\GTA 5\update\update.rpf\x64\textures\graphics.ytd
 Use the path that matches your installation; these are alternatives, not two files that must both be edited. Open the relevant `graphics.ytd` with a compatible archive/texture editor, make a backup first, and replace or update the existing `radarmasksm` and `radarmasklg` textures using the corresponding mask images. Keep the texture names unchanged, then save the archive.
 
 The paths above are examples only. This repository provides the reference images; it does not include or modify the game's `graphics.ytd` archive. Do not redistribute the complete game archive.
+
+
+# radardisc folder assets
+
+Create a “radardisc” folder in the GTA 5 Legacy root folder
+- `radardisc.png` — radarring (`place in radardisc folder` in `GTA 5 Legacy root folder`).
+- `radarringback.png` — radarring back (`place in radardisc folder` in `GTA 5 Legacy root folder`).
+
+  ```text
+X:\GTA 5\radardisc
+```
