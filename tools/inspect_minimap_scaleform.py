@@ -404,7 +404,7 @@ def _split_call_arguments(argument_source: str) -> list[str]:
 
 
 def _string_literal_value(expression: str) -> str | None:
-    match = re.fullmatch(r"""\\s*(['"])(.*?)\\1\\s*""", expression, re.DOTALL)
+    match = re.fullmatch(r"""\s*(['"])(.*?)\1\s*""", expression, re.DOTALL)
     return match.group(2) if match else None
 
 
