@@ -84,11 +84,17 @@ void OnPresent(void* opaque) noexcept{
  // User-provided gameplay minimap_mask: align L/B, pos .020/.032, size .111/.159.
  constexpr double x=.020,y=.032,w=.111,h=.159;
  const double cx=(x+w*.5)*vp.Width,cy=(1.0-y-h*.5)*vp.Height;
- const double mapRadius=std::min(w*vp.Width,h*vp.Height)*.5;
  const double innerRadius=innerRadiusRatio.load(std::memory_order_acquire);
  const double outerRadius=outerRadiusRatio.load(std::memory_order_acquire);
- if(!std::isfinite(innerRadius)||!std::isfinite(outerRadius))return;
- const double radius=mapRadius;
+ if(!std::isfinite(innerRadius)||!std::isfinite(outerRadius)||
+    outerRadius<=0.0||outerRadius>1.0)return;
+ // The supplied minimap_mask bounds are not square after projection into
+ // viewport pixels. Use the larger projected diameter for the circular
+ // radar's scale, then compensate for the artwork's measured outer alpha
+ // contour so that contour reaches the radar edge. This scales the backing,
+ // front artwork, meter band and separators together.
+ const double maskRadius=std::max(w*vp.Width,h*vp.Height)*.5;
+ const double radius=maskRadius/outerRadius;
  if(!std::isfinite(mapRadius)||!std::isfinite(radius)||radius<12.0)return;
  radar::RingBandGeometry band{};
  const bool geometryValid=radar::BuildRingBandGeometryFromRatios(innerRadius,outerRadius,band);
