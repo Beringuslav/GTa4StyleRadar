@@ -56,7 +56,9 @@ The CRT section changes the radar position and size and also changes the radar-b
 
 ### Interpretation and limits
 
-These are GTA IV normalized HUD configuration values. They are useful for understanding layout conventions and relative sizing, but they must **not** be copied as literal GTA V coordinates or assumed to use the same coordinate origin, safe-area calculation, aspect-ratio correction, or render transform.
+These are GTA IV HUD configuration values. The file header explicitly warns that positions must remain inside safe areas and that the correct HD/CRT profile must be selected. The coordinate system's exact runtime transform is not specified in this text file, so the values must **not** be copied as literal GTA V coordinates or assumed to share GTA V's origin, safe-area calculation, aspect-ratio correction, or render transform.
+
+A useful geometric clue appears when the horizontal size is evaluated on a 4:3 logical-width basis: `0.161 × 4/3 = 0.2147`, close to the HD vertical size `0.211`; the CRT values similarly give `0.150 × 4/3 = 0.200`, close to `0.197`. This is consistent with (but does not by itself prove) a 4:3-normalized horizontal coordinate basis that keeps the radar item approximately square on a 16:9 display. Treat this as an evidence-based interpretation, not a documented engine guarantee.
 
 The alpha value of 150 belongs to the GTA IV radar HUD item in this data file. It is not proof of the alpha used by `radarringback.png`, and it is not a target opacity for the GTa4StyleRadar artwork.
 
@@ -148,7 +150,7 @@ For GTA V, blip rendering remains owned by the game. This value is reference mat
 
 ## 5.1 Applying the GTA IV HD radar scale to GTA V
 
-For the PC-oriented reference, use the [HD] HUD_RADAR entry from the supplied GTA IV Complete Edition archive. Its normalized height is **0.211**. GTa4StyleRadar uses that value as the target outer diameter relative to the active render viewport height:
+For the PC-oriented reference, use the [HD] HUD_RADAR entry from the supplied GTA IV Complete Edition archive. The configured item size is `0.161 × 0.211`. The near-square relationship after applying a 4:3 logical-width basis (`0.161 × 4/3 ≈ 0.2147`, versus `0.211` vertically) supports using `0.211` as a practical estimate of the item's circular outer diameter relative to viewport height. The matching CRT comparison (`0.150 × 4/3 = 0.200`, versus `0.197`) supports the same interpretation, although the exact engine transform is not documented in the file. GTa4StyleRadar currently uses the HD vertical value as that scale reference:
 
 - Artwork diameter in pixels = viewport height × 0.211.
 - The measured outer alpha contour of radardisc.png is compensated so that the visible outer contour reaches that target diameter.
