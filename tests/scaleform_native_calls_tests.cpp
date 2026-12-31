@@ -104,6 +104,7 @@ int main()
         "a missing movie handle is eligible for request after cooldown");
 
     constexpr int handle = 37;
+    constexpr std::uint64_t movieLoadedHash = 0x85F01B8D5B90570EULL;
     g_calls.clear();
     Check(calls.IsMovieLoaded(handle),
         "movie loaded-state check invokes the handle-based Scaleform native");
@@ -113,7 +114,6 @@ int main()
     g_calls.clear();
     Check(!calls.IsMovieLoaded(0) && g_calls.empty(),
         "invalid movie handle is rejected without a native call");
-    constexpr std::uint64_t movieLoadedHash = 0x85F01B8D5B90570EULL;
     constexpr std::uint64_t beginHash = 0xF6E48914C7A8694EULL;
     constexpr std::uint64_t addBoolHash = 0xC58424BA936EB458ULL;
     constexpr std::uint64_t addFloatHash = 0xD69736AAE04DB51AULL;
