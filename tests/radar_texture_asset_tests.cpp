@@ -143,6 +143,7 @@ int main()
     {
         return 1;
     }
+    const double expectedMeasuredFieldRadius = measuredFieldRadius;
 
     gt4sr::assets::Rgba8Image missingCenterField = centralWhiteField;
     const std::size_t centerOffset = (5u * 11u + 5u) * 4u;
@@ -178,7 +179,7 @@ int main()
         "a measurable white field resolves without fallback") ||
         !Check(!usedCanonicalFallback,
             "successful runtime measurement does not use the fallback") ||
-        !Check(resolvedFieldRadius == measuredFieldRadius,
+        !Check(resolvedFieldRadius == expectedMeasuredFieldRadius,
             "resolved radius matches the runtime measurement"))
     {
         return 1;
