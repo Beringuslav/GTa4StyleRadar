@@ -91,6 +91,18 @@ The source gives a concrete masking lead: the timeline's `mapMask` is applied to
 
 This is a research hypothesis, not a proven root cause. Confirm which display objects are inside `CONTENT`, which are outside it, and how the actual target GFX defines and composites `mapMask` before changing runtime behavior or packaging a modified `minimap.gfx`.
 
+## Recorded original-versus-modified source comparison
+
+The user supplied both complete source versions in the same project discussion. The comparison recorded at that time found these confirmed behavioral differences:
+
+- In `SETUP_HEALTH_ARMOUR`, the original source makes `HEALTH_ARMOUR_ABILITY._visible = true`; the modified source changes this to `false`.
+- In `SHOW_HEALTH_ARMOUR()`, the original source restores `HEALTH_ARMOUR_BAR_MC._visible = true`; the modified source instead sets it to `false`. A caller expecting the original "show" behavior therefore continues to hide the health/armour clip.
+- The modified source removes the `SONAR` declaration and `SHOW_SONAR_SWEEP` method. Do not treat sonar behavior as preserved by that modified file.
+
+Other differences recorded in the comparison were local-variable renumbering/renaming across health, armour, ability, blip-label/death-blip, wanted-level, size, visibility, satnav, yoke, territory/property and colour methods, plus syntactic increment rewrites such as `_loc = _loc + 1` to `_loc += 1`. These were assessed as naming or syntax changes in the reviewed passages, not confirmed behavioral changes. The satnav, distance formatting, depth, GPS and blip logic was not identified as behaviorally changed in that comparison.
+
+Both versions retain `CONTENT.setMask(TIMELINE.mapMask)`; `MOVE_MAPMASKSQUARE(isVisible)` remains empty. No changed map-mask assignment or confirmed map/blip/GPS clipping change was identified. This does not prove that every unreviewed line is equivalent: a fresh exhaustive source diff is still required before treating the modified file as behaviorally identical outside the explicit changes above.
+
 ## Implementation guardrails
 
 1. Preserve the original Scaleform map and blip pipeline; adapt its mechanisms rather than replacing the minimap.
