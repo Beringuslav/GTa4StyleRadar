@@ -18,15 +18,16 @@ class com.rockstargames.gtav.minimap.MINIMAP extends MovieClip
     function SETUP_HEALTH_ARMOUR(healthType)
     {
         if (healthType == 1) {
-            HEALTH_ARMOUR_ABILITY = attachMovie("HEALTH_ARMOUR_ABILITY_SMALL");
+            HEALTH_ARMOUR_ABILITY = healthContainer.attachMovie("HEALTH_ARMOUR_ABILITY_SMALL", "HEALTH_ARMOUR_ABILITY", 1);
         }
         if (healthType == 2) {
-            HEALTH_ARMOUR_ABILITY = attachMovie("HEALTH_ARMOUR_ABILITY_BIG");
+            HEALTH_ARMOUR_ABILITY = healthContainer.attachMovie("HEALTH_ARMOUR_ABILITY_BIG", "HEALTH_ARMOUR_ABILITY", 1);
         }
         if (healthType == 3) {
             HEALTH_ARMOUR_ABILITY = attachMovie("GOLF");
         }
-        SATNAV = healthContainer.attachMovie("satnav");
+        HEALTH_ARMOUR_ABILITY._visible = true;
+        SATNAV = healthContainer.attachMovie("satnav", "satnav", 2);
         // A brace in a comment must not end the function: }
         var marker = "a brace inside a string: }";
     }
@@ -87,6 +88,8 @@ class com.rockstargames.gtav.minimap.MINIMAP extends MovieClip
 
     function INITIALISE()
     {
+        this.CONTENT = this.TIMELINE.attachMovie("CONTENT", "CONTENT", 1);
+        this.BOUNDING_BOX = this.TIMELINE.attachMovie("BOUNDING_BOX", "BOUNDING_BOX", 2);
         CONTENT.setMask(TIMELINE.mapMask);
     }
 
@@ -97,17 +100,24 @@ class com.rockstargames.gtav.minimap.MINIMAP extends MovieClip
 
     function SET_BLIP_LABEL(mc, str, labelScale)
     {
+        mc.attachMovie("blipLabel", "textLabel", 3);
         mc.textLabel = str;
     }
 
     function SET_BLIP_DEATH(mc, isDead)
     {
+        mc.attachMovie("blip_mp_death", "blip_mp_death", 4);
         mc.death = isDead;
     }
 
     function SET_RADIUS_BLIP_COLOUR(mc, r, g, b, a)
     {
         mc.alpha = a;
+    }
+
+    function SHOW_SONAR_SWEEP()
+    {
+        SONAR._visible = true;
     }
 
 }
@@ -254,6 +264,43 @@ class MinimapScaleformInspectorTests(unittest.TestCase):
         )
         self.assertTrue(report["mask_contract"]["set_mask_stores_argument"])
         self.assertFalse(report["mask_contract"]["move_map_mask_square_present"])
+
+    def test_reports_explicit_display_list_attachment_targets(self):
+        report = analyze_source(SAMPLE)
+        attachments = report["display_list_attachments"]
+        expected = {
+            ("INITIALISE", "this.TIMELINE", "CONTENT", "CONTENT", "1"),
+            ("INITIALISE", "this.TIMELINE", "BOUNDING_BOX", "BOUNDING_BOX", "2"),
+            ("SETUP_HEALTH_ARMOUR", "healthContainer", "HEALTH_ARMOUR_ABILITY_SMALL", "HEALTH_ARMOUR_ABILITY", "1"),
+            ("SETUP_HEALTH_ARMOUR", "healthContainer", "satnav", "satnav", "2"),
+            ("SET_BLIP_LABEL", "mc", "blipLabel", "textLabel", "3"),
+            ("SET_BLIP_DEATH", "mc", "blip_mp_death", "blip_mp_death", "4"),
+        }
+        actual = {
+            (item["method"], item["target"], item["symbol"], item["instance"], item["depth"])
+            for item in attachments
+        }
+        self.assertTrue(expected.issubset(actual))
+        self.assertEqual(
+            report["setup_visibility_assignments"],
+            [{"clip": "HEALTH_ARMOUR_ABILITY", "expression": "true"}],
+        )
+        self.assertTrue(report["features"]["sonar_sweep_method_present"])
+
+    def test_modified_source_reports_hidden_status_container_and_missing_sonar(self):
+        modified = SAMPLE.replace(
+            "HEALTH_ARMOUR_ABILITY._visible = true;",
+            "HEALTH_ARMOUR_ABILITY._visible = false;",
+        ).replace(
+            "    function SHOW_SONAR_SWEEP()\n    {\n        SONAR._visible = true;\n    }\n",
+            "",
+        )
+        report = analyze_source(modified)
+        self.assertEqual(
+            report["setup_visibility_assignments"],
+            [{"clip": "HEALTH_ARMOUR_ABILITY", "expression": "false"}],
+        )
+        self.assertFalse(report["features"]["sonar_sweep_method_present"])
 
     def test_missing_method_is_reported(self):
         source = SAMPLE.replace(
