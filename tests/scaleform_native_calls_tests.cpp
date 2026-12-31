@@ -250,7 +250,18 @@ int main()
         "returning Boolean call uses END_SCALEFORM_MOVIE_METHOD_RETURN_VALUE");
     Check(g_calls[1].hash == addBoolHash && g_calls[1].arguments[0] == 0,
         "returning Boolean call preserves the false parameter");
+    g_returnHandle = 0;
     g_calls.clear();
+    int missingAsyncResultHandle = 99;
+    Check(calls.CallBoolReturning(
+        handle, abilityMethod, false, missingAsyncResultHandle),
+        "method dispatch remains accepted when no asynchronous result handle is returned");
+    Check(missingAsyncResultHandle == 0 && g_calls.size() == 3 &&
+        g_calls[2].hash == endReturnHash,
+        "zero asynchronous result handle is reported separately from successful dispatch");
+    g_returnHandle = 13;
+    g_calls.clear();
+
     Check(calls.IsReturnValueReady(methodReturnHandle),
         "Scaleform return-value readiness is queried with its handle");
     Check(g_calls.size() == 1 && g_calls[0].hash == returnReadyHash &&

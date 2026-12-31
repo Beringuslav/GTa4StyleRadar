@@ -75,8 +75,9 @@ namespace gt4sr::runtime
             int scaleformHandle,
             const char* methodName,
             bool value) const noexcept;
-        // Queues a Boolean method and obtains the asynchronous Scaleform
-        // return-value handle. The method result must be polled separately.
+        // Queues a Boolean method and attempts to obtain its asynchronous
+        // result handle. True means dispatch was accepted; a zero result handle
+        // only means that no asynchronous result is available to poll.
         bool CallBoolReturning(
             int scaleformHandle,
             const char* methodName,

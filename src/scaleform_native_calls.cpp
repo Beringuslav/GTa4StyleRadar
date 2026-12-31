@@ -212,7 +212,9 @@ namespace gt4sr::runtime
 
         returnValueHandle = static_cast<int>(
             api_.Invoke(kEndScaleformMovieMethodReturnValue, {}));
-        return returnValueHandle > 0;
+        // A zero result handle does not undo an accepted method dispatch.
+        // The caller tracks dispatch acceptance separately from result readiness.
+        return true;
     }
 
     bool ScaleformNativeCalls::IsReturnValueReady(

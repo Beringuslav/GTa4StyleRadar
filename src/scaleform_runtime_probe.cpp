@@ -45,7 +45,8 @@ bool RequestOrCheckMinimapScaleformLoaded(bool& requestAttempted,
  bool& requestAccepted,bool& previouslyLoaded) noexcept {
  ScaleformNativeCalls calls(g_api);
  if(g_minimapScaleformHandle>0) {
-  if(calls.IsMovieLoaded(g_minimapScaleformHandle)) {
+  const bool loaded=calls.IsMovieLoaded(g_minimapScaleformHandle);
+  if(loaded) {
    previouslyLoaded=true;
    return true;
   }
@@ -54,12 +55,12 @@ bool RequestOrCheckMinimapScaleformLoaded(bool& requestAttempted,
   if(previouslyLoaded) {
    g_minimapScaleformHandle=0;
    previouslyLoaded=false;
+  } else {
+   return false;
   }
  }
- if(g_minimapScaleformHandle<=0) {
-  requestAttempted=true;
-  requestAccepted=calls.TryRequestMovieHandle("minimap",g_minimapScaleformHandle);
- }
+ requestAttempted=true;
+ requestAccepted=calls.TryRequestMovieHandle("minimap",g_minimapScaleformHandle);
  const bool loaded=calls.IsMovieLoaded(g_minimapScaleformHandle);
  if(loaded)previouslyLoaded=true;
  return loaded;
