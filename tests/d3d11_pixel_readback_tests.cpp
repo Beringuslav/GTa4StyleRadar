@@ -649,10 +649,11 @@ namespace
         }
         const std::uint8_t* opaqueMeterPixel =
             translucentPixels.data() + 64 * translucentResult.rowPitchBytes + 80 * 4;
-        if (!Check(opaqueMeterPixel[0] >= 32 && opaqueMeterPixel[0] <= 38 &&
-            opaqueMeterPixel[1] < 5 && opaqueMeterPixel[2] < 5 &&
+        if (!Check(opaqueMeterPixel[0] >= 28 && opaqueMeterPixel[0] <= 32 &&
+            opaqueMeterPixel[1] >= 4 && opaqueMeterPixel[1] <= 7 &&
+            opaqueMeterPixel[2] >= 3 && opaqueMeterPixel[2] <= 6 &&
             opaqueMeterPixel[3] >= 32 && opaqueMeterPixel[3] <= 38,
-            "meter fill alpha follows the authored 35/255 white-field alpha"))
+            "meter fill preserves the authored 35/255 alpha and source colour tint"))
         {
             return false;
         }
