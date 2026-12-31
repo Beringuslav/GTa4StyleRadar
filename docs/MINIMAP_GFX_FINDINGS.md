@@ -2,6 +2,13 @@
 
 ## Scope and evidence status
 
+### Explicit provenance correction — current JPEXS batches
+
+The user explicitly confirmed on 2026-12-31 that **all source files supplied in the current JPEXS batches are extracted from the modified `minimap.gfx`**, not the original movie. This applies to Part 1 and Part 2 recorded below and to subsequent parts in this same sequence unless the user explicitly identifies a different origin. Do not mix these findings with original-GFX evidence or describe their origin as unknown.
+
+The user retains the exported source files locally. The repository stores this technical inventory and analysis only; do not copy the exported `.as` files themselves into the repository. Record each source's exact JPEXS path and preserve the distinction between source inventory, observed behavior, and deductions.
+
+
 This document combines the user's JPEXS symbol-inventory findings, the complete modified `MINIMAP.as` class text supplied in the project conversation (preserved in [MINIMAP_AS_MODIFIED_SOURCE_NOTES.md](MINIMAP_AS_MODIFIED_SOURCE_NOTES.md)), and public cross-build ActionScript research. The supplied ActionScript text is a source-level reference; it has not yet been tied to a verified `.gfx` byte hash and extraction record. The modified gameplay movie remains a candidate manual integration asset pending direct binary comparison with the original.
 
 The symbol and child-group names below are user-reported JPEXS findings. The supplied modified `MINIMAP.as` text provides the method bodies and visibility distinctions recorded in the source notes, but its correspondence to a particular binary movie is not independently verified. Exact timeline transforms, bounds, and binary provenance still require direct JPEXS/GFX inspection. Public decompiles are comparative evidence only. None of this establishes native-side call sites, runtime hook addresses, or renderer behavior not present in the inspected source.
@@ -61,6 +68,94 @@ No external native call sites or native parameter type/order evidence for these 
 - The class does not establish the mask's geometry, how the timeline creates it, or whether map imagery, blips, labels, and GPS all pass through the same clipping path.
 
 **Implication:** retain the game's own Scaleform mask mechanism. Do not replace it with a black overlay or assume this one assignment proves that all radar elements are clipped identically.
+
+## Modified GFX JPEXS export — Parts 1 and 2 (2026-12-31)
+
+All entries in this section were supplied by the user from the **modified** gameplay `minimap.gfx`.
+
+### Part 1 — constants package
+
+JPEXS path:
+`jpexs\minimap.gfx wyłaczone elementy minimapy radaru\scripts\__Packages\com\rockstargames\gtav\constants`
+
+#### `Blips.as`
+
+Class: `com.rockstargames.gtav.constants.Blips`.
+
+- `getListOfBlips()` constructs and returns an ordered Array of radar symbol-name strings.
+- The supplied list spans the standard radar symbol families: vertical-level indicators, police/wanted markers, area/radius markers, waypoint/centre/north, numbered and red-numbered markers, player/friend/crew markers, mission and activity markers, shops/services, weapons and pickups, gang/faction and player-state markers, race/adversary/arena/casino/business icons, aircraft/vehicle/boat markers, and later content-specific markers.
+- The list deliberately contains repeated `radar_empty` placeholders and at least one repeated `radar_mp_crew` entry. Preserve array order and duplicates: this is an indexed lookup inventory, not a set to deduplicate.
+- Names in this list are identifiers, not proof that every corresponding symbol is present on a particular frame, visible in the current mode, or routed through a specific clipping mask.
+- The method contains no world-coordinate conversion, blip placement, map rotation, perimeter clipping, or native update logic. It is a symbol-name lookup source only.
+
+#### `SatNavIconsLUT.as`
+
+Class: `com.rockstargames.gtav.constants.SatNavIconsLUT`.
+
+- Defines a lazily created singleton lookup table with prefix `sn`.
+- Maps integer values 0–11 to named states:
+  - 0 `BLANK`
+  - 1 `FORWARD`
+  - 2 `BACK`
+  - 3 `LEFT`
+  - 4 `RIGHT`
+  - 5 `SLIPROAD_LEFT`
+  - 6 `SLIPROAD_RIGHT`
+  - 7 `DIAGONAL_LEFT`
+  - 8 `DIAGONAL_RIGHT`
+  - 9 `MERGE_LEFT`
+  - 10 `MERGE_RIGHT`
+  - 11 `U_TURN`
+- The actual hash keys are `sn0` through `sn11`; `lookUp(i)` returns the matching two-element array or an undefined lookup result when absent.
+- This is a presentation-state lookup. It does not calculate navigation directions, route geometry, distance, or map placement.
+
+### Part 2 — minimap package
+
+JPEXS path:
+`jpexs\minimap.gfx wyłaczone elementy minimapy radaru\scripts\__Packages\com\rockstargames\gtav\minimap`
+
+#### `AltimeterColour.as`
+
+Class: `com.rockstargames.gtav.minimap.AltimeterColour`, extends `MovieClip`.
+
+- Constructor obtains the HUD purple colour (`HUD_COLOUR_PURPLE`) and colourises `colour_panel` with alpha 35.
+- `Recolor(colour)` repeats the operation using the requested HUD colour identifier, still with alpha 35.
+- This is an aircraft-altimeter panel colour helper; it is not the health/armour/ability/air meter controller.
+
+#### `AP_ICON.as`
+
+Class: `com.rockstargames.gtav.minimap.AP_ICON`, extends `ColourMeBlip`.
+
+- Constructor calls `addColour(HUD_COLOUR_WHITE, HUD_COLOUR_PINK)`.
+- The two colours apply to the inherited inner and outer icon layers through `ColourMeBlip`.
+
+#### `ColourMeBlip.as`
+
+Class: `com.rockstargames.gtav.minimap.ColourMeBlip`, extends `MovieClip`.
+
+- Exposes `innerMC` and `outerMC`.
+- `addColour(innerColour, outerColour)` resolves each HUD colour using `HudColour` / `Colour.setHudColour`, then calls `Colour.Colourise` separately on the inner and outer child clips.
+- This establishes a reusable two-layer colourisation mechanism for blip artwork. It does not establish icon coordinates, map projection, clipping, or native blip updates.
+
+#### `GREEN_AND_FRIENDLY.as`
+
+Class: `com.rockstargames.gtav.minimap.GREEN_AND_FRIENDLY`, extends `ColourMeBlip`.
+
+- Calls `addColour(18, 118)`: inner HUD colour ID 18, outer HUD colour ID 118.
+
+#### `GREEN_AND_NET_PLAYER1.as`
+
+Class: `com.rockstargames.gtav.minimap.GREEN_AND_NET_PLAYER1`, extends `ColourMeBlip`.
+
+- Calls `addColour(18, 28)`: inner HUD colour ID 18, outer HUD colour ID 28.
+
+### Part 1–2 interpretation boundaries
+
+- These classes document symbol identifiers, satnav state names, and HUD-colour application to blip child layers.
+- They do not expose the active timeline parent chain, the runtime mask ancestry, map/blip renderer ownership, native method callers, or screen-space transforms.
+- The `Blips.as` array is useful as a compatibility inventory: a future implementation must not replace the original blip system with a hand-maintained subset of icons.
+- The satnav LUT confirms the twelve named turn states that the Scaleform side can display, but does not tell us how the game selects or positions them.
+- No raw exported source files were added to the repository; only these findings and their JPEXS provenance are recorded.
 
 ## Other classes supplied from the same package
 
