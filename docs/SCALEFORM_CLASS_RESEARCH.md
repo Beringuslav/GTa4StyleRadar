@@ -226,3 +226,11 @@ References:
 - https://lsmp.gg/docs/natives/graphics/is-scaleform-movie-method-return-value-ready
 - https://lsmp.gg/docs/natives/graphics/get-scaleform-movie-method-return-value-bool
 - https://github.com/scripthookvdotnet/scripthookvdotnet/blob/main/source/scripting_v3/GTA/Scaleform.cs
+
+## `RequestMovie` handle-sharing evidence and identity boundary
+
+ScriptHookVDotNet's public `Scaleform.RequestMovie` documentation states that only one instance of a given movie can be active at a time. It also documents `REQUEST_SCALEFORM_MOVIE_INSTANCE` as an alias of `REQUEST_SCALEFORM_MOVIE` that uses the same handler and behaves the same way. This is evidence against assuming that every request for `"minimap"` necessarily creates a second independent movie instance.
+
+This does **not** prove that a handle obtained by the standalone ASI is the exact movie instance currently drawn by the gameplay HUD. The wrapper's `FromHandle` validation also uses ScriptHookVDotNet-specific native validation and script-resource management; those checks are not an ASI identity mechanism. The runtime must continue to log `active_game_movie_identity=unverified` until the target Legacy build provides direct evidence tying the returned handle to the live gameplay HUD movie and a controlled visual change confirms the effect.
+
+Reference: [ScriptHookVDotNet `Scaleform.cs`](https://github.com/scripthookvdotnet/scripthookvdotnet/blob/main/source/scripting_v3/GTA/Scaleform.cs) (`RequestMovie` and `FromHandle`).
