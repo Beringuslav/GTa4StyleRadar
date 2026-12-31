@@ -145,7 +145,7 @@ For every candidate integration point, keep a record containing:
 Evidence progression:
 1. Document public API contracts without claiming hidden renderer access.
 2. Form a hypothesis from original-game behavior.
-3. Inspect the exact owned Legacy build when available.
+3. Inspect an owned supported executable profile when available.
 4. Validate the candidate through controlled, reversible experiments.
 5. Test small and expanded gameplay radar separately.
 6. Explicitly test pause-map isolation and other contextual states.
@@ -168,7 +168,7 @@ Compilation, a matching byte pattern, or a successful ASI load is not runtime pr
 | HUD colour setting changed | Ring uses the corresponding live game colours |
 | Low health | Health segment follows the original low-health colour transition |
 | Special ability charging/depleting | Segment follows the actual live meter value |
-| Unrecognized or unsupported executable profile | Runtime hooks remain disabled |
+| Unrecognized or unsupported map-renderer profile | Map/blip/GPS hooks remain disabled; the ability reader independently fails closed unless its own signatures resolve uniquely |
 | Missing ring texture | Clear diagnostic; no crash |
 
 ## 8. Current repository status
@@ -180,8 +180,7 @@ This runtime remains experimental and has not been validated in game. The health
 No claim is made that the current ASI:
 - clips map imagery, blips, off-screen indicators, player arrow, area/radius markers, or GPS in game;
 - has a supported-profile-verified map/blip/GPS render hook or a common circular clip;
-- has in-game-confirmed suppression of all original status artwork (health/armour, ability and air visibility methods are submitted, but their visual effect is unverified);
-- has visually verified health/armour/ability/air suppression or proven complete suppression of the original Scaleform meters;
+- has visually confirmed or production-verified suppression of original status artwork; all three visibility paths are submitted, but their actual visual effect remains unverified;
 - reads a documented native special-ability scalar or native oxygen seconds; land ability uses an experimental read-only internal structure resolver and underwater oxygen uses a per-dive remaining-time proxy;
 - supports the expanded gameplay radar or a whole-radar top/bottom position transform;
 - has in-game-proven pause-map isolation, even though the pause map is explicitly out of scope and the runtime checks the pause-menu state.
