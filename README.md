@@ -17,7 +17,7 @@ The intended meters use live game values and the original HUD palette. On land, 
 
 ## Status
 
-The x64 ASI records the main executable's PE identity, available runtime capabilities, and external `radardisc/radardisc.png` asset in `GTa4StyleRadar.log`. Version numbers are diagnostic metadata, not an allowlist: the runtime attempts to resolve the required Script Hook V exports and register its script thread when the module and APIs are available. Script registration and Present-callback registration are deferred outside `DllMain`. Missing modules, exports, or runtime capabilities are reported rather than rejected solely by version number.
+The x64 ASI records the main executable's PE identity, available runtime capabilities, and the two ASI-relative artwork assets (`radardisc/radardisc.png` and `radardisc/radarringback.png`) in `GTa4StyleRadar.log`. Version numbers are diagnostic metadata, not an allowlist: the runtime attempts to resolve the required Script Hook V exports and register its script thread when the module and APIs are available. Script registration and Present-callback registration are deferred outside `DllMain`. Missing modules, exports, or runtime capabilities are reported rather than rejected solely by version number.
 
 The Script Hook V script thread currently runs as a diagnostic sampler: it reads health, armour, underwater context, HUD palette colours and (on land) the primary special-ability meter through a guarded, signature-selected read-only structure reader. Underwater remaining time is normalized against the first valid sample of that dive; this is only a diagnostic estimate, not a verified target-HUD percentage. The Present callback can be registered and invoked, but the compile-time `kGameplayOverlayEnabled=false` safety gate prevents the ring from drawing. The same gate prevents any request for the game's `minimap` Scaleform movie and prevents all Scaleform visibility-method calls. Original map content and all original horizontal health, armour, ability and air meters therefore remain visible and untouched. The dormant D3D11 renderer and its three meter sectors are not yet a working in-game replacement. No map, blip, label or GPS clipping is implemented.
 
@@ -76,11 +76,11 @@ The ring alpha-mask texture is expected beside the ASI:
 GTA V/
 ├── GTa4StyleRadar.asi
 └── radardisc/
-    └── radardisc.png
+    ├── radardisc.png
     └── radarringback.png
 ```
 
-The PNG is an external runtime asset required for the masked ring to render. When present and valid, it is decoded as an RGBA8 alpha-mask image without a fixed dimension allowlist and sampled by the ring pixel shader. Its alpha limits the visibility of the ASI-owned ring geometry in both wave-enabled and static-fill modes. If the file is missing or invalid, the ASI loads safely but disables the ring instead of drawing unmasked fills or divider geometry. The PNG does not replace or modify the user-identified `radarmasksm` / `radarmasklg` mask references in `graphics.ytd`, and it does not clip the original game's map, blips or GPS. The correct standalone GTA V Legacy mechanism that applies the map masks to the live gameplay radar must still be verified. Do not use a black overlay to hide rectangular radar remnants. The final PNG bytes, if supplied, still need visual validation in game.
+`radardisc.png` is the front ring artwork and the source stencil for the three meter sectors. `radarringback.png` is the separate semi-transparent backing layer drawn beneath it. Both files are loaded relative to the ASI module path from the `radardisc` subfolder and retain their authored RGBA values. The front texture's alpha and white RGB ring control the meter/trough stencil; the backing image is artwork only. The build now copies both files beside the ASI and includes them in the CI artifact. If the front asset is missing or invalid, the ring renderer fails closed. These artwork files do not replace the user-identified `radarmasksm` / `radarmasklg` entries in `graphics.ytd`, and do not themselves clip the original game's map, blips or GPS. The live gameplay mask integration remains unverified; do not use a black overlay to hide rectangular radar remnants.
 
 ## Development artifact (not game-test-ready)
 

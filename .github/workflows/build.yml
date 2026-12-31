@@ -41,4 +41,5 @@ jobs:
           path: |
             build/Release/GTa4StyleRadar.asi
             build/Release/GTa4StyleRadar.ini
+            build/Release/radardisc/
           if-no-files-found: error

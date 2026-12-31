@@ -200,7 +200,15 @@ add_custom_command(TARGET GTa4StyleRadar POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
         "${CMAKE_CURRENT_SOURCE_DIR}/GTa4StyleRadar.ini.example"
         "$<TARGET_FILE_DIR:GTa4StyleRadar>/GTa4StyleRadar.ini"
-    COMMENT "Copying default GTa4StyleRadar.ini beside the ASI"
+    COMMAND ${CMAKE_COMMAND} -E make_directory
+        "$<TARGET_FILE_DIR:GTa4StyleRadar>/radardisc"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_CURRENT_SOURCE_DIR}/assets/radardisc.png"
+        "$<TARGET_FILE_DIR:GTa4StyleRadar>/radardisc/radardisc.png"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_CURRENT_SOURCE_DIR}/assets/radarringback.png"
+        "$<TARGET_FILE_DIR:GTa4StyleRadar>/radardisc/radarringback.png"
+    COMMENT "Packaging default INI and both radar artwork layers beside the ASI"
     VERBATIM
 )
 

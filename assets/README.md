@@ -1,37 +1,27 @@
-# Graphics YTD assets
+# Radar artwork and gameplay-mask assets
 
-This directory contains reference images for the two radar-mask textures used by the circular-radar setup:
+This directory contains two different groups of source images. Do not mix their installation paths.
 
-- `radarmasksm.png` — small radar mask (`radarmasksm` in `graphics.ytd`).
-- `radarmasklg.png` — expanded radar mask (`radarmasklg` in `graphics.ytd`).
+## Disc artwork layers
 
-## Where to edit `graphics.ytd`
+- `radardisc.png` — front ring artwork and source stencil for the three meter sectors.
+- `radarringback.png` — separate semi-transparent backing artwork, drawn beneath the front ring.
 
-Edit the `graphics.ytd` file used by your GTA V installation. The location depends on how you manage game modifications. These are example paths; replace `X:\GTA 5` with your actual game folder.
+Both files are loaded by the ASI from the game-root `radardisc/` folder. The CMake Release build copies them into that folder beside `GTa4StyleRadar.asi`, and the CI artifact includes the same directory. Keep the two PNGs separate and preserve their original RGBA channels.
 
-**If you use a `mods` folder:**
-
-```text
-X:\GTA 5\mods\update\update.rpf\x64\textures\graphics.ytd
-```
-
-**If you edit the original game archives directly (without a `mods` folder):**
+Expected installed layout:
 
 ```text
-X:\GTA 5\update\update.rpf\x64\textures\graphics.ytd
+GTA V/
+├── GTa4StyleRadar.asi
+└── radardisc/
+    ├── radardisc.png
+    └── radarringback.png
 ```
 
-Use the path that matches your installation; these are alternatives, not two files that must both be edited. Open the relevant `graphics.ytd` with a compatible archive/texture editor, make a backup first, and replace or update the existing `radarmasksm` and `radarmasklg` textures using the corresponding mask images. Keep the texture names unchanged, then save the archive.
+## Graphics YTD gameplay masks
 
-The paths above are examples only. This repository provides the reference images; it does not include or modify the game's `graphics.ytd` archive. Do not redistribute the complete game archive.
+- `radarmasksm.png` — reference image for the small gameplay radar mask (`radarmasksm` entry in `graphics.ytd`).
+- `radarmasklg.png` — reference image for the expanded gameplay radar mask (`radarmasklg` entry in `graphics.ytd`).
 
-
-# radardisc folder assets
-
-Create a “radardisc” folder in the GTA 5 Legacy root folder
-- `radardisc.png` — radarring (`place in radardisc folder` in `GTA 5 Legacy root folder`).
-- `radarringback.png` — radarring back (`place in radardisc folder` in `GTA 5 Legacy root folder`).
-
-  ```text
-X:\GTA 5\radardisc
-```
+These are separate from the disc artwork layers. They are source images for manually replacing only the matching entries in the user's `graphics.ytd`, if target-build research confirms that this is required. Do not replace the whole dictionary or modify pause-map entries. See the README's "Optional manual radar-mask preparation" section for the example archive paths and precautions.
