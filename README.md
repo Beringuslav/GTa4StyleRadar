@@ -8,8 +8,10 @@ The circular perimeter is intended to contain three equally sized 120-degree liv
 
 - Health — use the current colour of the original in-game health indicator, including its low-health warning colour.
 - Armor — use the original in-game armor indicator colour.
-- Special ability — occupies the left sector on the surface.
-- Air/oxygen — replaces special ability in that same left sector underwater; it never becomes a fourth segment.
+- Health — occupies the left sector.
+- Armor — occupies the bottom sector.
+- Special ability — occupies the right sector on the surface.
+- Air/oxygen — replaces special ability in that same right sector underwater; it never becomes a fourth segment.
 
 The intended meters use live game values and the original HUD palette. On land, the diagnostic sampler reads special ability through an experimental, read-only resolver for the game's internal meter structure. It selects between the single-slot pointer layout and the dual-slot accessor layout using unique executable signatures; missing or ambiguous matches fail closed. No game-version number is used as a compatibility gate. Underwater, the sampler estimates oxygen by normalizing `GET_PLAYER_UNDERWATER_TIME_REMAINING` against the first valid remaining-time sample of the current dive. This is not a verified maximum breath capacity or exact target-HUD percentage. The intended warning colour follows the original threshold (red below 33%, light blue at or above 33%), but the current fail-closed build does not render that warning or any meter. The signature-selected ability reader, dive-baseline ratio and Present renderer are not yet verified in game. The radar must retain the game's original map, blips, markers, GPS routes, rotation, zoom, perspective, interior floor plans, and vehicle/flight/swimming behavior.
 
@@ -25,11 +27,31 @@ The repository also contains pure C++ ring and circular-clipping geometry, PE id
 
 **Not implemented or not verified yet:** clipping original map imagery, blips, labels, off-screen indicators, area/radius markers and GPS; handling the expanded gameplay radar; moving the complete gameplay radar; visually validating the original meter artwork and replacement; validating the ability structure reader across supported builds; and proving active game-owned Scaleform movie identity. The runtime currently hides none of the original meter artwork. The special-ability value comes from the guarded read-only structure resolver; underwater oxygen uses a per-dive remaining-time estimate that still needs comparison with the target Scaleform value. No `Position` setting is exposed; whole-radar top/bottom positioning is deliberately deferred until the end. Pause-map isolation remains unverified in game.
 
-The ASI must not patch or replace Scaleform movies at runtime. The user supplied original and modified `MINIMAP.as` ActionScript source for research; those text sources are not a modified `minimap.gfx` binary. No target-matched modified `minimap.gfx` binary is confirmed available in this repository. Do not describe a source export as a ready-to-install movie or package an unverified GFX. Do not modify or replace `minimap_main_map.gfx` or pause-menu map assets. The user-approved manual preparation of only `radarmasksm` and `radarmasklg` in `graphics.ytd` does not itself implement runtime clipping.
+The ASI must not patch or replace Scaleform movies at runtime. The repository includes a manually installable modified gameplay `minimap.gfx` at [`assets/minimap.gfx`](assets/minimap.gfx); it is installed by manually replacing the existing file inside `scaleform_minimap.rpf`, not loaded or replaced by the ASI. Follow [the modified minimap Scaleform installation instructions](assets/README.md#modified-minimap-scaleform-file). Do not modify or replace `minimap_main_map.gfx` or pause-menu map assets. The user-approved manual preparation of only `radarmasksm` and `radarmasklg` in `graphics.ytd` does not itself implement runtime clipping.
+
+## Install the modified gameplay minimap Scaleform
+
+The repository provides the modified gameplay Scaleform file at [`assets/minimap.gfx`](assets/minimap.gfx). It must be installed manually; the ASI does not patch or replace Scaleform movies at runtime.
+
+With OpenIV and Edit Mode enabled, open `scaleform_minimap.rpf` and replace the existing `minimap.gfx` **inside** the archive. Use the path matching your installation:
+
+**Using a `mods` folder:**
+
+```text
+mods/update/update.rpf/x64/patch/data/cdimages/scaleform_minimap.rpf
+```
+
+**Using `game-root` files directly:**
+
+```text
+game-root/update/update.rpf/x64/patch/data/cdimages/scaleform_minimap.rpf
+```
+
+Do not place `minimap.gfx` beside the archive or create an extra folder inside it. Back up the original archive or file before replacing it. These are alternative locations; use only the one matching your installation. See [assets/README.md](assets/README.md) for the asset details.
 
 ## Inspect a target minimap Scaleform
 
-The repository includes a read-only inspector for ActionScript exported from the target game's `minimap.gfx`. The user supplied original and modified `MINIMAP.as` ActionScript text for research. These are source exports, not a target-matched modified `minimap.gfx` binary. The ASI does not patch movies at runtime, and no modified movie is currently ready for installation.
+The repository includes a read-only inspector for ActionScript exported from the target game's `minimap.gfx`. Those ActionScript exports are research inputs, separate from the manually installable modified gameplay movie at [`assets/minimap.gfx`](assets/minimap.gfx). The inspector does not edit or generate that GFX and does not prove runtime compatibility.
 
 1. Export `minimap.gfx` from the exact GTA V Legacy build with OpenIV or CodeWalker.
 2. Open that file in JPEXS Free Flash Decompiler and export the ActionScript for `com.rockstargames.gtav.minimap.MINIMAP`.
