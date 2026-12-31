@@ -439,9 +439,10 @@ int main()
                 Check(NearlyEqual(layout.radius * 2.0 * outerAlpha,
                     viewport.height * kGta4HdRadarHeightRatio),
                     "radar artwork diameter follows GTA IV HD normalized height");
-                Check(NearlyEqual(layout.centerX / viewport.width, 0.0755) &&
+                Check(NearlyEqual(layout.centerX / viewport.width,
+                          0.0755 + kRadarArtworkHorizontalOffsetRatio) &&
                       NearlyEqual(layout.centerY / viewport.height, 0.8885),
-                    "radar artwork remains centered on GTA V native minimap bounds");
+                    "radar artwork applies the tested rightward alignment correction");
             }
         }
         RadarArtworkLayout standard{}, ultrawide{};
