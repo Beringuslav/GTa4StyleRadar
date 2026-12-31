@@ -334,7 +334,7 @@ The public ScriptHookVDotNet wrapper documents that only one instance of a given
 
 The original-meter suppression path is independent of radial renderer readiness. It must not be gated on the radial ring's visible state, alpha geometry, palette or meter samples. Diagnostics must never report `original_meter_visibility=suppressed` merely because a request was made or a method dispatch was accepted; until visible effect is confirmed, use `original_meter_visibility=not_verified`.
 
-Actions #472–#474 passed their complete Windows x64 workflows, including unit tests, Scaleform inspector tests, artwork package validation and upload. CI verifies the code and package, not the visible result in GTA V Legacy.
+Actions #472–#475 passed their complete Windows x64 workflows, including unit tests, Scaleform inspector tests, artwork package validation and upload. CI verifies the code and package, not the visible result in GTA V Legacy.
 
 References:
 - ScriptHookVDotNet Scaleform request and one-active-instance contract: https://github.com/scripthookvdotnet/scripthookvdotnet/blob/main/source/scripting_v3/GTA/Scaleform.cs

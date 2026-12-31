@@ -471,7 +471,7 @@ namespace
 
         const std::uint8_t* discArtworkPixel = pixelAt(93, 64);
         // The texture supplies the perimeter. Sample the 12-o'clock divider
-        // stroke inside the white meter field, not an outer contour.
+        // stroke inside the authored ring artwork, not an outer contour.
         const std::uint8_t* topDivider = pixelAt(64, 47);
 
         std::size_t healthPixels = 0;
@@ -565,15 +565,15 @@ namespace
         }
         blackArtwork.pixels[(0u * 4u + 3u) * 4u + 3u] = 0;
         if (!Check(blackArtwork.HasUsableAlphaMask(),
-            "artwork mask satisfies the runtime asset contract"))
+            "authored alpha silhouette satisfies the runtime asset contract"))
         {
             return false;
         }
 
         RingRenderPlan blackArtworkPlan{};
-        const std::array<double, 3> maskedValues{ 100.0, 0.0, 100.0 };
+        const std::array<double, 3> geometryValues{ 100.0, 0.0, 100.0 };
         if (!Check(BuildRingRenderPlan(
-            band, maskedValues, meterMaxima, 0.05, blackArtworkPlan),
+            band, geometryValues, meterMaxima, 0.05, blackArtworkPlan),
             "black artwork test plan is prepared"))
         {
             return false;
@@ -616,7 +616,7 @@ namespace
             blackArtworkPixels.data() + 64 * blackArtworkResult.rowPitchBytes + 80 * 4;
         if (!Check(leftAbilityPixel[2] > 150 &&
             leftAbilityPixel[0] < 80 && leftAbilityPixel[1] < 120,
-            "artwork RGB field admits the left ability fill") ||
+            "black artwork RGB does not block the geometry-driven left ability fill") ||
             !Check(rightHealthPixel[0] > 150 &&
             rightHealthPixel[1] < 100 && rightHealthPixel[2] < 100,
             "opaque black RGB artwork does not block the right health fill"))
@@ -782,7 +782,7 @@ namespace
             preservedAlphaPixel[1] >= 24 && preservedAlphaPixel[1] <= 26 &&
             preservedAlphaPixel[2] >= 24 && preservedAlphaPixel[2] <= 26 &&
             preservedAlphaPixel[3] >= 24 && preservedAlphaPixel[3] <= 26,
-            "front artwork preserves the white meter-field RGB and authored alpha"))
+            "front artwork preserves its authored RGB and alpha"))
         {
             return false;
         }
@@ -798,7 +798,7 @@ namespace
         context->ClearRenderTargetView(target.Get(), clearColor);
         if (!Check(translucentMaskRenderer.Render(
             target.Get(), emptyDiscPlan, translucentTroughStyle, settings),
-            "translucent dark-green trough uses the same source artwork mask"))
+            "geometry-driven dark-green trough keeps its colour and opacity independently of front artwork alpha"))
         {
             return false;
         }
@@ -830,7 +830,7 @@ namespace
             return false;
         }
 
-        // Geometry-only fallback must not draw the opaque white 1x1 mask
+        // Geometry-only fallback must not draw the fallback 1x1 artwork texture
         // as a visible disc. The ring remains available without disc artwork.
         D3D11RingRenderStyle geometryOnlyStyle = style;
         geometryOnlyStyle.discTint.a = 0;
@@ -865,7 +865,7 @@ namespace
             return false;
         }
 
-        // The top-right quadrant of this mask is fully transparent. Artwork
+        // The top-right quadrant of this artwork texture is fully transparent. Its
         // alpha must not clip geometry-driven meter fills; the separate opaque
         // bottom-left quadrant provides a second independent fill sample.
         gt4sr::assets::Rgba8Image quadrantMask{};
@@ -880,61 +880,61 @@ namespace
             }
         }
 
-        RingRenderPlan maskedPlan{};
+        RingRenderPlan geometryPlan{};
         if (!Check(BuildRingRenderPlan(
             band,
             std::array<double, 3>{ 100.0, 50.0, 100.0 },
             meterMaxima,
             0.05,
-            maskedPlan),
-            "mask-specific plan includes a full right-hand ability segment"))
+            geometryPlan),
+            "geometry-specific plan includes a full right-hand ability segment"))
         {
             return false;
         }
 
-        D3D11RingRenderer maskedRenderer;
-        if (!Check(maskedRenderer.Initialize(device, context, quadrantMask),
-            "D3D11 ring renderer initializes the transparent quadrant mask") )
+        D3D11RingRenderer geometryRenderer;
+        if (!Check(geometryRenderer.Initialize(device, context, quadrantMask),
+            "D3D11 ring renderer initializes the transparent-quadrant artwork texture") )
         {
             return false;
         }
 
         context->ClearRenderTargetView(target.Get(), clearColor);
-        if (!Check(maskedRenderer.Render(target.Get(), maskedPlan, style, settings),
-            "D3D11 ring renderer applies the alpha mask to ring geometry"))
+        if (!Check(geometryRenderer.Render(target.Get(), geometryPlan, style, settings),
+            "D3D11 ring renderer uses sector geometry independently of artwork alpha"))
         {
             return false;
         }
 
         context->Flush();
-        D3D11PixelReadback maskedReadback;
-        if (!Check(maskedReadback.Queue(
+        D3D11PixelReadback geometryReadback;
+        if (!Check(geometryReadback.Queue(
             device, context, texture.Get(), fullTarget, 100),
-            "alpha-masked ring target is queued for pixel verification"))
+            "geometry-driven ring target is queued for pixel verification"))
         {
             return false;
         }
 
-        std::array<std::uint8_t, targetWidth * targetHeight * 4> maskedPixels{};
-        D3D11ReadbackResult maskedResult{};
+        std::array<std::uint8_t, targetWidth * targetHeight * 4> geometryPixels{};
+        D3D11ReadbackResult geometryResult{};
         if (!Check(WaitForReadback(
-            maskedReadback, context, maskedPixels.data(),
-            targetWidth * 4, maskedPixels.size(), maskedResult),
-            "alpha-masked ring target is read back from WARP"))
+            geometryReadback, context, geometryPixels.data(),
+            targetWidth * 4, geometryPixels.size(), geometryResult),
+            "geometry-driven ring target is read back from WARP"))
         {
             return false;
         }
 
-        const auto maskedPixelAt = [&](std::size_t x, std::size_t y) -> const std::uint8_t*
+        const auto geometryPixelAt = [&](std::size_t x, std::size_t y) -> const std::uint8_t*
         {
-            return maskedPixels.data() + y * maskedResult.rowPitchBytes + x * 4;
+            return geometryPixels.data() + y * geometryResult.rowPitchBytes + x * 4;
         };
-        const std::uint8_t* maskedHealthPixel = maskedPixelAt(75, 53);
-        const std::uint8_t* unmaskedArmorPixel = maskedPixelAt(53, 75);
+        const std::uint8_t* geometryHealthPixel = geometryPixelAt(75, 53);
+        const std::uint8_t* geometryArmorPixel = geometryPixelAt(53, 75);
 
-        if (!Check(maskedHealthPixel[0] > 150 && maskedHealthPixel[3] > 240,
+        if (!Check(geometryHealthPixel[0] > 150 && geometryHealthPixel[3] > 240,
             "transparent artwork alpha does not clip the geometry-driven health fill") ||
-            !Check(unmaskedArmorPixel[1] > 150 && unmaskedArmorPixel[3] > 240,
+            !Check(geometryArmorPixel[1] > 150 && geometryArmorPixel[3] > 240,
                 "artwork alpha does not clip the geometry-driven armor fill"))
         {
             return false;
@@ -943,8 +943,8 @@ namespace
         D3D11RingRenderSettings staticSettings = settings;
         staticSettings.enableWaveEffect = false;
         context->ClearRenderTargetView(target.Get(), clearColor);
-        if (!Check(maskedRenderer.Render(
-            target.Get(), maskedPlan, style, staticSettings),
+        if (!Check(geometryRenderer.Render(
+            target.Get(), geometryPlan, style, staticSettings),
             "the same alpha mask is applied with static fill geometry"))
         {
             return false;
@@ -954,7 +954,7 @@ namespace
         D3D11PixelReadback staticReadback;
         if (!Check(staticReadback.Queue(
             device, context, texture.Get(), fullTarget, 101),
-            "static-fill alpha-masked target is queued for pixel verification"))
+            "static-fill geometry-driven target is queued for pixel verification"))
         {
             return false;
         }
@@ -964,23 +964,23 @@ namespace
         if (!Check(WaitForReadback(
             staticReadback, context, staticPixels.data(),
             targetWidth * 4, staticPixels.size(), staticResult),
-            "static-fill alpha-masked target is read back from WARP"))
+            "static-fill geometry-driven target is read back from WARP"))
         {
             return false;
         }
 
-        const auto staticPixelAt = [&](std::size_t x, std::size_t y) -> const std::uint8_t*
+        const auto staticGeometryPixelAt = [&](std::size_t x, std::size_t y) -> const std::uint8_t*
         {
             return staticPixels.data() + y * staticResult.rowPitchBytes + x * 4;
         };
-        const std::uint8_t* staticMaskedHealthPixel = staticPixelAt(75, 53);
-        const std::uint8_t* staticUnmaskedArmorPixel = staticPixelAt(53, 75);
+        const std::uint8_t* staticGeometryHealthPixel = staticGeometryPixelAt(75, 53);
+        const std::uint8_t* staticGeometryArmorPixel = staticGeometryPixelAt(53, 75);
 
-        return Check(staticMaskedHealthPixel[0] > 150 &&
-            staticMaskedHealthPixel[3] > 240,
+        return Check(staticGeometryHealthPixel[0] > 150 &&
+            staticGeometryHealthPixel[3] > 240,
             "transparent artwork alpha does not clip static geometry-driven health fill") &&
-            Check(staticUnmaskedArmorPixel[1] > 150 &&
-                staticUnmaskedArmorPixel[3] > 240,
+            Check(staticGeometryArmorPixel[1] > 150 &&
+                staticGeometryArmorPixel[3] > 240,
                 "artwork alpha does not clip static geometry-driven armor fill");
     }
 

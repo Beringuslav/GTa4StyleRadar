@@ -1,6 +1,6 @@
 # In-game verification gate
 
-Status: **not yet ready for the user's in-game test**. This remains an experimental presentation prototype, not a feature-complete radar release. The latest checkpoint has Actions #471–#474 fully green, including the x64 build, C++ tests, Scaleform inspector, artwork package validation and upload. The runtime requests the ordinary `minimap` Scaleform handle, validates its loaded state, and selectively dispatches original-meter visibility methods during gameplay independently of radial-meter readiness. Actual active-movie identity and visible suppression remain unverified.
+Status: **not yet ready for the user's in-game test**. This remains an experimental presentation prototype, not a feature-complete radar release. The latest checkpoint has Actions #471–#475 fully green, including the x64 build, C++ tests, Scaleform inspector, artwork package validation and upload. The runtime requests the ordinary `minimap` Scaleform handle, validates its loaded state, and selectively dispatches original-meter visibility methods during gameplay independently of radial-meter readiness. Actual active-movie identity and visible suppression remain unverified.
 
 ## Previous diagnostic — historical, do not repeat
 
