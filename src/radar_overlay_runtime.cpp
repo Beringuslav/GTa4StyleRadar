@@ -24,11 +24,7 @@ std::mutex maskImageMutex;
 assets::Rgba8Image maskImage;
 ComPtr<ID3D11Device> rendererDevice;
 bool initAttempted=false;
-// Measured from the user's 256x256 radardisc asset: the connected central
-// white field reaches approximately 0.736 of the texture radius. Keep this
-// normalized ratio independent of the PNG's pixel dimensions.
-constexpr double kMeterFieldRadius = 0.736;
-constexpr double kDiscToMapRadiusScale = 1.0 / kMeterFieldRadius;
+std::atomic<double> meterFieldRadiusRatio{0.0};
 constexpr double kDiscHorizontalScale = 1.12;
 constexpr double kDiscRightOffset = 0.045;
 std::uint32_t Pack(const radar::Rgba8& c) noexcept{return std::uint32_t(c.r)|(std::uint32_t(c.g)<<8)|(std::uint32_t(c.b)<<16)|(std::uint32_t(c.a)<<24);}
@@ -70,9 +66,11 @@ void OnPresent(void* opaque) noexcept{
  constexpr double x=.020,y=.032,w=.111,h=.159;
  const double cx=(x+w*.5)*vp.Width,cy=(1.0-y-h*.5)*vp.Height;
  const double mapRadius=std::min(w*vp.Width,h*vp.Height)*.5;
- const double radius=mapRadius*kDiscToMapRadiusScale;
+ const double fieldRadiusRatio=meterFieldRadiusRatio.load(std::memory_order_acquire);
+ if(!std::isfinite(fieldRadiusRatio)||fieldRadiusRatio<=0.05||fieldRadiusRatio>=1.0)return;
+ const double radius=mapRadius/fieldRadiusRatio;
  if(!std::isfinite(mapRadius)||!std::isfinite(radius)||radius<12.0)return;
- radar::RingBandGeometry band{};if(!radar::BuildRingBandGeometry(kMeterFieldRadius,kMeterFieldRadius,band))return;
+ radar::RingBandGeometry band{};if(!radar::BuildRingBandGeometry(fieldRadiusRatio,fieldRadiusRatio,band))return;
  const double hv=double(healthRatio.load(std::memory_order_relaxed))/10000.0;
  const double av=double(armorRatio.load(std::memory_order_relaxed))/10000.0;
  const bool airContext=underwaterMeterActive.load(std::memory_order_acquire);
@@ -114,6 +112,7 @@ void UnregisterRadarOverlayCallback(const ScriptHookVApi& api) noexcept{
  renderer.Reset();rendererDevice.Reset();initAttempted=false;
  {std::lock_guard<std::mutex> lock(maskImageMutex);maskImage={};}
  discArtworkAvailable.store(false,std::memory_order_release);
+ meterFieldRadiusRatio.store(0.0,std::memory_order_release);
  visible.store(false,std::memory_order_release);
  statePublishedAtMs.store(0,std::memory_order_release);
 }
@@ -129,8 +128,12 @@ void PublishRadarOverlayState(bool show,double h,double a,double third,const rad
 }
 void SetRadarWaveEffectEnabled(bool enabled) noexcept{waveEffectEnabled.store(enabled,std::memory_order_release);}
 void SetRadarOverlayMaskImage(assets::Rgba8Image&& image,bool hasDiscArtwork) noexcept{
+ double measuredRatio=0.0;
+ const bool usableArtwork=hasDiscArtwork&&image.HasUsableDiscMask()&&
+  image.TryMeasureWhiteMeterFieldRadiusRatio(measuredRatio);
  std::lock_guard<std::mutex> lock(maskImageMutex);maskImage=std::move(image);
- discArtworkAvailable.store(hasDiscArtwork,std::memory_order_release);
+ meterFieldRadiusRatio.store(usableArtwork?measuredRatio:0.0,std::memory_order_release);
+ discArtworkAvailable.store(usableArtwork,std::memory_order_release);
 }
 bool IsRadarOverlayCallbackRegistrationRequested() noexcept{return registrationRequested.load(std::memory_order_acquire);}
 bool WasRadarOverlayCallbackInvoked() noexcept{return callbackInvoked.load(std::memory_order_acquire);}

@@ -80,6 +80,10 @@ namespace gt4sr::assets
         {
             return HasUsableAlphaMask() && HasUsableWhiteMeterField();
         }
+
+        // Measures the outer radius of the center-connected white meter field
+        // in the centered square UV crop used by the D3D11 renderer.
+        bool TryMeasureWhiteMeterFieldRadiusRatio(double& ratio) const noexcept;
     };
 
     // Decodes a PNG into straight-alpha RGBA8 pixels using Windows Imaging

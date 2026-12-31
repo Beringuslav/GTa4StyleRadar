@@ -11,6 +11,8 @@
 #include <wincodec.h>
 #include <wrl/client.h>
 
+#include <algorithm>
+#include <cmath>
 #include <limits>
 #include <utility>
 
@@ -44,6 +46,103 @@ namespace gt4sr::assets
         private:
             HRESULT result_;
         };
+    }
+
+    bool Rgba8Image::TryMeasureWhiteMeterFieldRadiusRatio(
+        double& ratio) const noexcept
+    {
+        ratio = 0.0;
+        if (!IsValid())
+        {
+            return false;
+        }
+
+        const std::uint32_t side = std::min(width, height);
+        if (side < 4)
+        {
+            return false;
+        }
+
+        const std::uint32_t cropLeft = (width - side) / 2;
+        const std::uint32_t cropTop = (height - side) / 2;
+        const double center = (static_cast<double>(side) - 1.0) * 0.5;
+        const double radiusLimit = static_cast<double>(side) * 0.5;
+
+        const auto isWhiteFieldPixel = [&](long x, long y) noexcept
+        {
+            if (x < 0 || y < 0 ||
+                x >= static_cast<long>(side) ||
+                y >= static_cast<long>(side))
+            {
+                return false;
+            }
+
+            const std::size_t offset =
+                ((static_cast<std::size_t>(cropTop) + static_cast<std::size_t>(y)) *
+                    width +
+                 static_cast<std::size_t>(cropLeft) + static_cast<std::size_t>(x)) * 4;
+            if (pixels[offset + 3] == 0)
+            {
+                return false;
+            }
+
+            const double whiteLevel =
+                (0.2126 * pixels[offset] +
+                 0.7152 * pixels[offset + 1] +
+                 0.0722 * pixels[offset + 2]) / 255.0;
+            return whiteLevel > 0.72;
+        };
+
+        if (!isWhiteFieldPixel(
+            static_cast<long>(std::lround(center)),
+            static_cast<long>(std::lround(center))))
+        {
+            return false;
+        }
+
+        constexpr unsigned int kRayCount = 720;
+        constexpr double kRadialStepPixels = 0.5;
+        constexpr double kPi = 3.14159265358979323846;
+        double furthestConnectedRadius = 0.0;
+
+        for (unsigned int ray = 0; ray < kRayCount; ++ray)
+        {
+            const double angle =
+                (2.0 * kPi * static_cast<double>(ray)) /
+                static_cast<double>(kRayCount);
+            const double directionX = std::cos(angle);
+            const double directionY = std::sin(angle);
+            double connectedRadius = 0.0;
+
+            for (double distance = kRadialStepPixels;
+                 distance <= radiusLimit;
+                 distance += kRadialStepPixels)
+            {
+                const long x = static_cast<long>(
+                    std::lround(center + directionX * distance));
+                const long y = static_cast<long>(
+                    std::lround(center + directionY * distance));
+                if (!isWhiteFieldPixel(x, y))
+                {
+                    break;
+                }
+                connectedRadius = distance;
+            }
+
+            furthestConnectedRadius =
+                std::max(furthestConnectedRadius, connectedRadius);
+        }
+
+        const double measuredRatio = furthestConnectedRadius / radiusLimit;
+        if (!std::isfinite(measuredRatio) ||
+            measuredRatio <= 0.05 ||
+            measuredRatio >= 1.0)
+        {
+            return false;
+        }
+
+        ratio = measuredRatio;
+        return true;
     }
 
     bool LoadPngRgba8(

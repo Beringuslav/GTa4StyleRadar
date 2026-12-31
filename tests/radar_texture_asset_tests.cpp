@@ -109,6 +109,50 @@ int main()
         return 1;
     }
 
+    gt4sr::assets::Rgba8Image centralWhiteField;
+    centralWhiteField.width = 11;
+    centralWhiteField.height = 11;
+    centralWhiteField.pixels.resize(11u * 11u * 4u);
+    for (std::size_t offset = 0; offset < centralWhiteField.pixels.size(); offset += 4)
+    {
+        centralWhiteField.pixels[offset + 0] = 0;
+        centralWhiteField.pixels[offset + 1] = 0;
+        centralWhiteField.pixels[offset + 2] = 0;
+        centralWhiteField.pixels[offset + 3] = 255;
+    }
+    for (std::size_t y = 2; y <= 8; ++y)
+    {
+        for (std::size_t x = 2; x <= 8; ++x)
+        {
+            const std::size_t offset = (y * 11 + x) * 4;
+            centralWhiteField.pixels[offset + 0] = 255;
+            centralWhiteField.pixels[offset + 1] = 255;
+            centralWhiteField.pixels[offset + 2] = 255;
+            centralWhiteField.pixels[offset + 3] = 35;
+        }
+    }
+    double measuredFieldRadius = 0.0;
+    if (!Check(centralWhiteField.TryMeasureWhiteMeterFieldRadiusRatio(
+        measuredFieldRadius),
+        "center-connected white meter field radius is measured") ||
+        !Check(measuredFieldRadius > 0.80 && measuredFieldRadius < 0.84,
+            "measured radius follows the connected source field rather than a fixed PNG size"))
+    {
+        return 1;
+    }
+
+    gt4sr::assets::Rgba8Image missingCenterField = centralWhiteField;
+    const std::size_t centerOffset = (5u * 11u + 5u) * 4u;
+    missingCenterField.pixels[centerOffset + 0] = 0;
+    missingCenterField.pixels[centerOffset + 1] = 0;
+    missingCenterField.pixels[centerOffset + 2] = 0;
+    if (!Check(!missingCenterField.TryMeasureWhiteMeterFieldRadiusRatio(
+        measuredFieldRadius),
+        "field measurement rejects an artwork without a white center"))
+    {
+        return 1;
+    }
+
     gt4sr::assets::Rgba8Image invalid;
     if (!Check(!gt4sr::assets::LoadPngRgba8(L"", invalid),
         "empty asset path is rejected") ||
