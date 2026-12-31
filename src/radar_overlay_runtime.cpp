@@ -95,7 +95,7 @@ void OnPresent(void* opaque) noexcept{
  // front artwork, meter band and separators together.
  const double maskRadius=std::max(w*vp.Width,h*vp.Height)*.5;
  const double radius=maskRadius/outerRadius;
- if(!std::isfinite(mapRadius)||!std::isfinite(radius)||radius<12.0)return;
+ if(!std::isfinite(maskRadius)||maskRadius<12.0||!std::isfinite(radius)||radius<12.0)return;
  radar::RingBandGeometry band{};
  const bool geometryValid=radar::BuildRingBandGeometryFromRatios(innerRadius,outerRadius,band);
  ringGeometryValid.store(geometryValid,std::memory_order_release);
