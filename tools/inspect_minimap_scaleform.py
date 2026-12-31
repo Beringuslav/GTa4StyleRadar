@@ -59,9 +59,9 @@ _TRAILING_MULTIPLIER_RE = re.compile(
 
 
 _ATTACH_MOVIE_RE = re.compile(
-    r"(?P<target>(?:this\\s*\\.\\s*)?[A-Za-z_$][\\w$]*)\\s*\\.\\s*attachMovie\\s*"
-    r"\\(\\s*['\\"](?P<symbol>[^'\\"]+)['\\"]\\s*,\\s*['\\"](?P<instance>[^'\\"]+)['\\"]"
-    r"(?:\\s*,\\s*(?P<depth>[^,)]+))?",
+    r"""(?P<target>(?:this\s*\.\s*)?[A-Za-z_$][\w$]*)\s*\.\s*attachMovie\s*"
+    r"""\(\s*["'](?P<symbol>[^"']+)["']\s*,\s*["'](?P<instance>[^"']+)["']"
+    r"""(?:\s*,\s*(?P<depth>[^,)]+))?""",
     re.IGNORECASE,
 )
 
