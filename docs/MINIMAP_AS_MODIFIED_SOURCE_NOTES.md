@@ -1,6 +1,6 @@
 # User-supplied modified `MINIMAP.as` — preserved findings
 
-**Source provenance:** Complete ActionScript 2 class text pasted by the user in the project conversation on 2026-12-30 at 23:39:52 UTC (the latest modified `MINIMAP.as` supplied in that session). Class: `com.rockstargames.gtav.minimap.MINIMAP`. Treat the pasted source as a user-supplied research reference, not as a verified binary extraction from a recorded `minimap.gfx` hash. This note records the actual method bodies and distinctions that must not be lost in later work.
+**Source provenance:** Complete ActionScript 2 class text pasted by the user in the project conversation on 2026-12-31. Class: `com.rockstargames.gtav.minimap.MINIMAP`. Treat the pasted source as a user-supplied research reference, not as a verified binary extraction from a recorded `minimap.gfx` hash. This note records the actual method bodies and distinctions that must not be lost in later work.
 
 This is an analysis record, not a replacement implementation of Rockstar's Scaleform movie. Do not infer native call sites, engine-side argument types, timeline transforms, or behavior outside the supplied class.
 

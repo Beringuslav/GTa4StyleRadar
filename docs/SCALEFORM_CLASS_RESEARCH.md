@@ -31,7 +31,7 @@ The file defines `com.rockstargames.gtav.minimap.MINIMAP`, an ActionScript 2 cla
 
 The user reported that JPEXS/Gemini identified `HEALTH_ARMOUR_ABILITY_SMALL`, `HEALTH_ARMOUR_ABILITY_BIG`, and `GOLF` in the target `minimap.gfx`. The reported symbol hierarchy includes `healthArmourMC`, `abilityMC`, and `airMC`, plus warning/flash clips and nested fill/trough symbols.
 
-A complete target `MINIMAP.as` export containing the `SETUP_HEALTH_ARMOUR` branch and meter-update method bodies was not present in the project materials reviewed. Consequently, the exact `healthType` attach/remove sequence, satnav placement in that method, visibility assignments, numeric transforms, and symbol bounds remain unknown. Do not infer them from public decompiles. The reported `GOLF` child groups also mean it must not be assumed to be a meter-free replacement.
+The user supplied a complete modified `MINIMAP.as` class text, preserved in [MINIMAP_AS_MODIFIED_SOURCE_NOTES.md](MINIMAP_AS_MODIFIED_SOURCE_NOTES.md). Its `SETUP_HEALTH_ARMOUR` branch, satnav placement, visibility method bodies, fill transforms, and air/ability handoff are documented there. This is direct evidence about the supplied ActionScript text, but not proof that the text was exported from the currently installed `minimap.gfx`: the matching binary hash and timeline hierarchy have not yet been tied to the source. Do not substitute public decompiles for the supplied version or infer unreported symbol bounds from ActionScript alone.
 
 ## Value update methods observed
 
@@ -180,7 +180,7 @@ These are ordinary GTA V Scaleform natives. The separate `CALL_MINIMAP_SCALEFORM
 
 The public examples showing `REQUEST_SCALEFORM_MOVIE("minimap")` returning a handle to the already-running gameplay HUD movie are FiveM examples. The target standalone Legacy build must also verify whether this handle addresses the live gameplay HUD movie rather than a separate instance. Do not treat FiveM behavior as proof of standalone behavior.
 
-The current runtime does not call `HIDE_HEALTH_ARMOUR()`, `SHOW_HEALTH_ARMOUR()`, or `SETUP_HEALTH_ARMOUR()`. It submits only `SET_HEALTH_ARMOUR_BAR_VISIBLE(false)` for the health/armour group. It deliberately leaves `SET_ABILITY_BAR_VISIBLE` and `HIDE_AIR_BAR` untouched so the original ability/air value clips remain rendered for read-only sampling. The game's `minimap.gfx` remains read-only; active movie identity and the final selective suppression mechanism remain unverified.
+The current runtime does not call `HIDE_HEALTH_ARMOUR()`, `SHOW_HEALTH_ARMOUR()`, or `SETUP_HEALTH_ARMOUR()`. It submits `SET_HEALTH_ARMOUR_BAR_VISIBLE(false)` for the health/armour container. It also invokes `HIDE_AIR_BAR()` followed by `SET_ABILITY_BAR_VISIBLE(false)` on initial movie load and land/underwater transitions; underwater it repeats that pair, while on land it reasserts the ability visibility setter. This ordering follows the supplied modified source's distinction between the health/armour container and the separate ability/air groups. The runtime does not sample the original rectangular ability bar; it uses the guarded native ability-meter reader on land. The game's `minimap.gfx` remains read-only at runtime, and active movie identity plus actual visual suppression remain unverified.
 
 References:
 - GTA V `REQUEST_SCALEFORM_MOVIE`: https://lsmp.gg/docs/natives/graphics/request-scaleform-movie
