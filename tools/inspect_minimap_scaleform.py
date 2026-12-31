@@ -311,9 +311,9 @@ def _code_mask(source: str) -> str:
         next_char = source[index + 1] if index + 1 < len(source) else ""
 
         if line_comment:
-            if char == "\\n":
+            if char == "\n":
                 line_comment = False
-            elif char != "\\r":
+            elif char != "\r":
                 masked[index] = " "
             index += 1
             continue
@@ -324,17 +324,17 @@ def _code_mask(source: str) -> str:
                 block_comment = False
                 index += 2
             else:
-                if char not in "\\r\\n":
+                if char not in "\r\n":
                     masked[index] = " "
                 index += 1
             continue
 
         if quote is not None:
-            if char not in "\\r\\n":
+            if char not in "\r\n":
                 masked[index] = " "
             if escaped:
                 escaped = False
-            elif char == "\\\\":
+            elif char == "\\":
                 escaped = True
             elif char == quote:
                 quote = None
@@ -428,7 +428,7 @@ def _extract_display_list_attachments(
                 {
                     "method": method_name,
                     "target": (
-                        re.sub(r"\\s+", "", match.group("target"))
+                        re.sub(r"\s+", "", match.group("target"))
                         if match.group("target")
                         else "this"
                     ),
