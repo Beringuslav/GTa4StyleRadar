@@ -330,6 +330,13 @@ namespace gt4sr::runtime
             SetRadarOverlayMaskImage(gt4sr::assets::Rgba8Image{}, false);
         }
 
+        std::wstring radarringbackPath;
+        const bool radarringbackFound=gt4sr::assets::ResolveRadarringbackPath(self,radarringbackPath);
+        gt4sr::assets::Rgba8Image radarringbackImage;
+        const bool radarringbackTextureLoaded=radarringbackFound &&
+            gt4sr::assets::LoadPngRgba8(radarringbackPath,radarringbackImage,false);
+        SetRadarOverlayBackingImage(radarringbackTextureLoaded?std::move(radarringbackImage):gt4sr::assets::Rgba8Image{});
+
         const RadarOverlayAssetStatus radardiscMaskStatus =
             GetRadarOverlayAssetStatus();
         log << "radardisc_alpha_mask="
@@ -351,6 +358,8 @@ namespace gt4sr::runtime
         log << "radardisc_texture="
             << (radardiscTextureLoaded ? "loaded" : "disabled_missing_or_invalid")
             << "\r\n";
+        log << "radarringback_asset=" << (radarringbackFound ? "found" : "optional_missing") << "\r\n";
+        log << "radarringback_texture=" << (radarringbackTextureLoaded ? "loaded" : "not_loaded") << "\r\n";
         if (!radardiscPath.empty())
         {
             const int utf8Length = WideCharToMultiByte(

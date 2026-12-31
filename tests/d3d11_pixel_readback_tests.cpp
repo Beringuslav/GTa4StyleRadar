@@ -734,9 +734,8 @@ namespace
             return false;
         }
 
-        // The authored white meter field is a transparency mask. In the base
-        // artwork pass it becomes black while retaining source alpha and the
-        // independent 180/255 disc opacity.
+        // Preserve the front texture's authored RGB and alpha. The backing
+        // is a separate RGBA layer drawn underneath when available.
         RingRenderPlan emptyDiscPlan{};
         if (!Check(BuildRingRenderPlan(
             band,
@@ -776,11 +775,11 @@ namespace
         // which meet at the center and are intentionally opaque.
         const std::uint8_t* preservedAlphaPixel =
             preservedAlphaPixels.data() + 64 * preservedAlphaResult.rowPitchBytes + 75 * 4;
-        if (!Check(preservedAlphaPixel[0] == 0 &&
-            preservedAlphaPixel[1] == 0 &&
-            preservedAlphaPixel[2] == 0 &&
+        if (!Check(preservedAlphaPixel[0] >= 24 && preservedAlphaPixel[0] <= 26 &&
+            preservedAlphaPixel[1] >= 24 && preservedAlphaPixel[1] <= 26 &&
+            preservedAlphaPixel[2] >= 24 && preservedAlphaPixel[2] <= 26 &&
             preservedAlphaPixel[3] >= 24 && preservedAlphaPixel[3] <= 26,
-            "white meter field is rendered as translucent black with source alpha and disc opacity"))
+            "front artwork preserves the white meter-field RGB and authored alpha"))
         {
             return false;
         }
@@ -818,11 +817,11 @@ namespace
         }
         const std::uint8_t* translucentTroughPixel =
             troughPixels.data() + 64 * troughResult.rowPitchBytes + 75 * 4;
-        if (!Check(translucentTroughPixel[0] >= 1 && translucentTroughPixel[0] <= 3 &&
-            translucentTroughPixel[1] >= 5 && translucentTroughPixel[1] <= 8 &&
-            translucentTroughPixel[2] >= 2 && translucentTroughPixel[2] <= 5 &&
+        if (!Check(translucentTroughPixel[0] >= 22 && translucentTroughPixel[0] <= 25 &&
+            translucentTroughPixel[1] >= 26 && translucentTroughPixel[1] <= 30 &&
+            translucentTroughPixel[2] >= 23 && translucentTroughPixel[2] <= 27 &&
             translucentTroughPixel[3] >= 55 && translucentTroughPixel[3] <= 59,
-            "dark-green trough composites over the translucent-black base while retaining source alpha"))
+            "dark-green trough composites over preserved front artwork using source alpha"))
         {
             return false;
         }

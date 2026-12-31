@@ -54,7 +54,8 @@ namespace gt4sr::radar
         bool Initialize(
             ID3D11Device* device,
             ID3D11DeviceContext* context,
-            const assets::Rgba8Image& alphaMask);
+            const assets::Rgba8Image& alphaMask,
+            const assets::Rgba8Image* backingArtwork = nullptr);
         bool Render(
             ID3D11RenderTargetView* target,
             const RingRenderPlan& plan,
@@ -92,7 +93,7 @@ namespace gt4sr::radar
             const Rgba8& color,
             const D3D11_VIEWPORT& viewport,
             const D3D11RingRenderSettings& settings,
-            bool sampleTextureColor = false);
+            float sampleTextureMode = 0.0f);
 
         Microsoft::WRL::ComPtr<ID3D11Device> device_;
         Microsoft::WRL::ComPtr<ID3D11DeviceContext> context_;
@@ -102,6 +103,8 @@ namespace gt4sr::radar
         Microsoft::WRL::ComPtr<ID3D11Buffer> vertexBuffer_;
         Microsoft::WRL::ComPtr<ID3D11Texture2D> alphaMaskTexture_;
         Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> alphaMaskView_;
+        Microsoft::WRL::ComPtr<ID3D11Texture2D> backingArtworkTexture_;
+        Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> backingArtworkView_;
         Microsoft::WRL::ComPtr<ID3D11SamplerState> alphaMaskSampler_;
         Microsoft::WRL::ComPtr<ID3D11BlendState> blendState_;
         Microsoft::WRL::ComPtr<ID3D11RasterizerState> rasterizerState_;
@@ -113,6 +116,7 @@ namespace gt4sr::radar
         double maskUvScaleV_ = 1.0;
         std::uint32_t alphaMaskWidth_ = 0;
         std::uint32_t alphaMaskHeight_ = 0;
+        bool hasBackingArtwork_ = false;
         bool initialized_ = false;
     };
 }

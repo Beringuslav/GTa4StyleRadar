@@ -97,5 +97,6 @@ namespace gt4sr::assets
     // Component. Bounded RGBA images with both transparent and visible pixels are accepted.
     bool LoadPngRgba8(
         const std::wstring& path,
-        Rgba8Image& image) noexcept;
+        Rgba8Image& image,
+        bool requireUsableAlphaMask = true) noexcept;
 }

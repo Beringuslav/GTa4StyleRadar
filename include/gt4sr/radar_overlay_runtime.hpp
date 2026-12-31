@@ -20,6 +20,7 @@ namespace gt4sr::runtime {
    bool underwaterContext,const radar::Rgba8& airWarningColor) noexcept;
  void SetRadarWaveEffectEnabled(bool enabled) noexcept;
 void SetRadarOverlayMaskImage(assets::Rgba8Image&& image, bool hasDiscArtwork) noexcept;
+void SetRadarOverlayBackingImage(assets::Rgba8Image&& image) noexcept;
  bool IsRadarOverlayCallbackRegistrationRequested() noexcept;
  bool WasRadarOverlayCallbackInvoked() noexcept;
 }

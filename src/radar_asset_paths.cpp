@@ -31,6 +31,37 @@ namespace gt4sr::assets
         return !result.empty();
     }
 
+    bool BuildRadarringbackPath(std::wstring_view modulePath, std::wstring& result)
+    {
+        result.clear();
+        if (modulePath.empty()) return false;
+        const std::filesystem::path file{modulePath};
+        if (!file.has_filename() || !file.has_parent_path()) return false;
+        const auto dir=file.parent_path();
+        if (dir.empty()) return false;
+        result=(dir/L"radardisc"/L"radarringback.png").lexically_normal().wstring();
+        return !result.empty();
+    }
+    bool ResolveRadarringbackPath(HMODULE module, std::wstring& result)
+    {
+        result.clear(); if(!module)return false;
+        std::vector<wchar_t> path(512); constexpr std::size_t limit=32768;
+        while(path.size()<=limit)
+        {
+            const DWORD n=GetModuleFileNameW(module,path.data(),static_cast<DWORD>(path.size()));
+            if(!n)return false;
+            if(n<path.size())
+            {
+                if(!BuildRadarringbackPath(std::wstring_view(path.data(),n),result))return false;
+                const DWORD attr=GetFileAttributesW(result.c_str());
+                return attr!=INVALID_FILE_ATTRIBUTES && (attr&FILE_ATTRIBUTE_DIRECTORY)==0;
+            }
+            if(path.size()==limit)break;
+            path.resize(path.size()*2>limit?limit:path.size()*2);
+        }
+        return false;
+    }
+
     bool ResolveRadardiscPath(
         HMODULE asiModule,
         std::wstring& result)

@@ -175,7 +175,8 @@ namespace gt4sr::assets
 
     bool LoadPngRgba8(
         const std::wstring& path,
-        Rgba8Image& image) noexcept
+        Rgba8Image& image,
+        bool requireUsableAlphaMask) noexcept
     {
         image = {};
         if (path.empty())
@@ -268,7 +269,8 @@ namespace gt4sr::assets
                 stride,
                 static_cast<UINT>(byteCount),
                 decoded.pixels.data())) ||
-                !decoded.HasUsableAlphaMask())
+                !decoded.IsValid() ||
+                (requireUsableAlphaMask && !decoded.HasUsableAlphaMask()))
             {
                 return false;
             }

@@ -55,6 +55,8 @@ int main()
 {
     using gt4sr::assets::BuildRadardiscPath;
     using gt4sr::assets::ResolveRadardiscPath;
+    using gt4sr::assets::BuildRadarringbackPath;
+    using gt4sr::assets::ResolveRadarringbackPath;
 
     std::wstring path;
     Check(BuildRadardiscPath(
@@ -62,6 +64,9 @@ int main()
         "ASI-relative radar disc path is built");
     Check(path == L"C:\\Games\\GTA V\\radardisc\\radardisc.png",
         "asset path is resolved beside the ASI, not the current directory");
+    std::wstring backingPath;
+    Check(BuildRadarringbackPath(L"C:\\Games\\GTA V\\GTa4StyleRadar.asi",backingPath),"backing path is built");
+    Check(backingPath==L"C:\\Games\\GTA V\\radardisc\\radarringback.png","backing asset uses the same asset folder");
 
     Check(!BuildRadardiscPath(L"", path),
         "empty module path is rejected");
@@ -112,6 +117,13 @@ int main()
                 "resolved path matches expected ASI-relative path");
 
             DeleteFileW(expectedPath.c_str());
+            std::wstring expectedBackingPath; BuildRadarringbackPath(modulePath,expectedBackingPath);
+            HANDLE bf=CreateFileW(expectedBackingPath.c_str(),GENERIC_WRITE,FILE_SHARE_READ,nullptr,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
+            if(bf!=INVALID_HANDLE_VALUE){const char marker='b';DWORD written=0;WriteFile(bf,&marker,1,&written,nullptr);CloseHandle(bf);}
+            std::wstring resolvedBacking;
+            Check(ResolveRadarringbackPath(module,resolvedBacking),"optional backing asset resolves when present");
+            Check(resolvedBacking==expectedBackingPath,"backing asset path is exact");
+            DeleteFileW(expectedBackingPath.c_str());
             RemoveDirectoryW(assetDirectory.c_str());
         }
         else
@@ -124,6 +136,8 @@ int main()
             "missing radar disc asset is reported without crashing");
         Check(missing == expectedPath,
             "missing asset still reports its expected path");
+        std::wstring missingBacking, expectedBacking; Check(!ResolveRadarringbackPath(module,missingBacking),"missing backing is safe");
+        BuildRadarringbackPath(modulePath,expectedBacking); Check(missingBacking==expectedBacking,"missing backing reports expected path");
     }
 
     if (failures != 0)

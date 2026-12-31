@@ -23,6 +23,7 @@ std::atomic<std::uint64_t> statePublishedAtMs{0};
 radar::D3D11RingRenderer renderer;
 std::mutex maskImageMutex;
 assets::Rgba8Image maskImage;
+assets::Rgba8Image backingArtworkImage;
 ComPtr<ID3D11Device> rendererDevice;
 bool initAttempted=false;
 std::atomic<double> meterFieldRadiusRatio{0.0};
@@ -53,7 +54,8 @@ void OnPresent(void* opaque) noexcept{
   std::lock_guard<std::mutex> lock(maskImageMutex);
   if(!maskImage.HasUsableDiscMask())return;
   initAttempted=true;
-  if(!renderer.Initialize(device.Get(),context.Get(),maskImage))return;
+  const assets::Rgba8Image* backing=backingArtworkImage.IsValid()?&backingArtworkImage:nullptr;
+  if(!renderer.Initialize(device.Get(),context.Get(),maskImage,backing))return;
  }
  ComPtr<ID3D11Texture2D> back;
  if(FAILED(chain->GetBuffer(0,__uuidof(ID3D11Texture2D),reinterpret_cast<void**>(back.GetAddressOf())))||!back)return;
@@ -107,7 +109,7 @@ void OnPresent(void* opaque) noexcept{
   radar::Rgba8{13,47,25,255}
  };
  style.separatorColor=Unpack(separatorColor.load());
- style.discTint={255,255,255,discArtworkAvailable.load(std::memory_order_acquire)?std::uint8_t(180):std::uint8_t(0)};
+ style.discTint={255,255,255,255};
  radar::D3D11RingRenderSettings settings{};
  settings.centerX=cx;settings.centerY=cy;
  settings.pixelsPerUnit=radius;settings.discTextureRadius=1.0;
@@ -127,7 +129,7 @@ bool RegisterRadarOverlayCallback(const ScriptHookVApi& api) noexcept{
 void UnregisterRadarOverlayCallback(const ScriptHookVApi& api) noexcept{
  if(registrationRequested.exchange(false,std::memory_order_acq_rel))api.UnregisterPresentCallback(&OnPresent);
  renderer.Reset();rendererDevice.Reset();initAttempted=false;
- {std::lock_guard<std::mutex> lock(maskImageMutex);maskImage={};}
+ {std::lock_guard<std::mutex> lock(maskImageMutex);maskImage={};backingArtworkImage={};}
  discArtworkAvailable.store(false,std::memory_order_release);
  alphaMaskUsable.store(false,std::memory_order_release);
  whiteMeterFieldPresent.store(false,std::memory_order_release);
@@ -148,6 +150,10 @@ void PublishRadarOverlayState(bool show,double h,double a,double third,const rad
  visible.store(show,std::memory_order_release);
 }
 void SetRadarWaveEffectEnabled(bool enabled) noexcept{waveEffectEnabled.store(enabled,std::memory_order_release);}
+void SetRadarOverlayBackingImage(assets::Rgba8Image&& image) noexcept{
+ std::lock_guard<std::mutex> lock(maskImageMutex);
+ backingArtworkImage=image.IsValid()?std::move(image):assets::Rgba8Image{};
+}
 void SetRadarOverlayMaskImage(assets::Rgba8Image&& image,bool hasDiscArtwork) noexcept{
  const bool hasAlphaMask=hasDiscArtwork&&image.HasUsableAlphaMask();
  const bool hasWhiteMeterField=hasDiscArtwork&&image.HasUsableWhiteMeterField();

@@ -22,7 +22,7 @@ namespace gt4sr::radar
                 float2 position : POSITION;
                 float4 color : TEXCOORD0;
                 float2 uv : TEXCOORD1;
-                float sampleTextureColor : TEXCOORD2;
+                float sampleTextureMode : TEXCOORD2;
             };
 
             struct VertexOutput
@@ -39,7 +39,7 @@ namespace gt4sr::radar
                 output.position = float4(input.position, 0.0f, 1.0f);
                 output.color = input.color;
                 output.uv = input.uv;
-                output.sampleTextureColor = input.sampleTextureColor;
+                output.sampleTextureMode = input.sampleTextureMode;
                 return output;
             }
         )";
@@ -54,6 +54,7 @@ namespace gt4sr::radar
             };
 
             Texture2D alphaMaskTexture : register(t0);
+            Texture2D backingArtworkTexture : register(t1);
             SamplerState alphaMaskSampler : register(s0);
 
             float4 PSMain(PixelInput input) : SV_TARGET
@@ -63,18 +64,13 @@ namespace gt4sr::radar
                 const float whiteLevel = dot(texel.rgb,
                     float3(0.2126f, 0.7152f, 0.0722f));
                 const float whiteField = smoothstep(0.72f, 0.96f, whiteLevel);
-                if (input.sampleTextureColor > 0.5f)
+                if (input.sampleTextureMode > 1.5f)
                 {
-                    // Preserve the artwork's authored RGB and alpha outside the
-                    // white meter field. The field itself is a transparency-mask
-                    // region: show it as lightly translucent black rather than
-                    // as white artwork or as a completely empty hole. Its source
-                    // alpha and the independent disc opacity remain effective.
-                    const float3 artworkRgb =
-                        lerp(texel.rgb, float3(0.0f, 0.0f, 0.0f), whiteField);
-                    const float artworkAlpha = texel.a * input.color.a;
-                    return float4(artworkRgb * input.color.rgb, artworkAlpha);
+                    const float4 backing = backingArtworkTexture.Sample(alphaMaskSampler, input.uv);
+                    return float4(backing.rgb * input.color.rgb, backing.a * input.color.a);
                 }
+                if (input.sampleTextureMode > 0.5f)
+                    return float4(texel.rgb * input.color.rgb, texel.a * input.color.a);
                 // Match the source-sprite compositing path: white RGB selects the
                 // meter field, while the texture's authored alpha remains effective.
                 // Do not normalize low-alpha white pixels into opaque solid fills;
@@ -159,11 +155,15 @@ namespace gt4sr::radar
     bool D3D11RingRenderer::Initialize(
         ID3D11Device* device,
         ID3D11DeviceContext* context,
-        const assets::Rgba8Image& alphaMask)
+        const assets::Rgba8Image& alphaMask,
+        const assets::Rgba8Image* backingArtwork)
     {
         Reset();
         if (device == nullptr || context == nullptr ||
             !alphaMask.IsValid() ||
+            (backingArtwork && (!backingArtwork->IsValid() ||
+                static_cast<std::uint64_t>(backingArtwork->width) * alphaMask.height !=
+                static_cast<std::uint64_t>(alphaMask.width) * backingArtwork->height)) ||
             !contextStateGuard_.Initialize(device, context))
         {
             Reset();
@@ -202,6 +202,24 @@ namespace gt4sr::radar
         {
             Reset();
             return false;
+        }
+
+        if (backingArtwork)
+        {
+            D3D11_TEXTURE2D_DESC desc = maskTextureDesc;
+            desc.Width = backingArtwork->width;
+            desc.Height = backingArtwork->height;
+            D3D11_SUBRESOURCE_DATA data{};
+            data.pSysMem = backingArtwork->pixels.data();
+            data.SysMemPitch = backingArtwork->width * 4u;
+            data.SysMemSlicePitch = static_cast<UINT>(backingArtwork->pixels.size());
+            if (FAILED(device_->CreateTexture2D(&desc, &data, backingArtworkTexture_.GetAddressOf())) ||
+                FAILED(device_->CreateShaderResourceView(backingArtworkTexture_.Get(), nullptr, backingArtworkView_.GetAddressOf())))
+            {
+                Reset();
+                return false;
+            }
+            hasBackingArtwork_ = true;
         }
 
         D3D11_SAMPLER_DESC maskSamplerDesc{};
@@ -356,7 +374,7 @@ namespace gt4sr::radar
         const Rgba8& color,
         const D3D11_VIEWPORT& viewport,
         const D3D11RingRenderSettings& settings,
-        bool sampleTextureColor)
+        float sampleTextureMode)
     {
         if (vertices_.size() >= kMaximumVertexCount)
         {
@@ -395,7 +413,7 @@ namespace gt4sr::radar
             static_cast<float>(color.a) / 255.0f,
             static_cast<float>(u),
             static_cast<float>(v),
-            sampleTextureColor ? 1.0f : 0.0f
+            sampleTextureMode
         });
         return true;
     }
@@ -545,13 +563,13 @@ namespace gt4sr::radar
             {  maskUvRadius_,  maskUvRadius_ },
             {  maskUvRadius_, -maskUvRadius_ }
         };
-        for (const RingVertex& point : discQuad)
+        if (hasBackingArtwork_)
         {
-            if (!AppendVertex(point, style.discTint, viewport, settings, true))
-            {
-                return false;
-            }
+            for (const RingVertex& point : discQuad)
+                if (!AppendVertex(point, Rgba8{255,255,255,255}, viewport, settings, 2.0f)) return false;
         }
+        for (const RingVertex& point : discQuad)
+            if (!AppendVertex(point, style.discTint, viewport, settings, 1.0f)) return false;
 
         std::vector<RingVertex> mesh;
 
@@ -651,9 +669,9 @@ namespace gt4sr::radar
         context_->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
         context_->VSSetShader(vertexShader_.Get(), nullptr, 0);
         context_->PSSetShader(pixelShader_.Get(), nullptr, 0);
-        ID3D11ShaderResourceView* maskView = alphaMaskView_.Get();
+        ID3D11ShaderResourceView* maskViews[2]{alphaMaskView_.Get(), hasBackingArtwork_ ? backingArtworkView_.Get() : alphaMaskView_.Get()};
         ID3D11SamplerState* maskSampler = alphaMaskSampler_.Get();
-        context_->PSSetShaderResources(0, 1, &maskView);
+        context_->PSSetShaderResources(0, 2, maskViews);
         context_->PSSetSamplers(0, 1, &maskSampler);
         context_->Draw(static_cast<UINT>(vertices_.size()), 0);
 
@@ -668,6 +686,9 @@ namespace gt4sr::radar
         alphaMaskSampler_.Reset();
         alphaMaskView_.Reset();
         alphaMaskTexture_.Reset();
+        backingArtworkView_.Reset();
+        backingArtworkTexture_.Reset();
+        hasBackingArtwork_ = false;
         depthStencilState_.Reset();
         rasterizerState_.Reset();
         blendState_.Reset();

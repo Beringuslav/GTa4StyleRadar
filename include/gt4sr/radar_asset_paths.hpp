@@ -24,4 +24,6 @@ namespace gt4sr::assets
     bool ResolveRadardiscPath(
         HMODULE asiModule,
         std::wstring& result);
+    bool BuildRadarringbackPath(std::wstring_view modulePath, std::wstring& result);
+    bool ResolveRadarringbackPath(HMODULE asiModule, std::wstring& result);
 }
