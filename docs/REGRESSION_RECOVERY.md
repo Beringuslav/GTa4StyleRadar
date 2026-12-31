@@ -1,3 +1,12 @@
+## Build-version evidence correction
+
+The runtime log fields are distinct and must never be conflated:
+
+- `main_file_version` reports the detected GTA V executable version. The user's supplied log reports `1.0.3725.0`.
+- `scripthookv_file_version` reports the installed Script Hook V version. The same log reports `3889.0.1158.13`.
+
+The Script Hook V version does not establish the GTA V executable version. Do not describe the user's game as GTA V `1.0.3889.0`, infer that build from Script Hook V's version, or use it as a target compatibility baseline without separate executable-version evidence. For the supplied log, the only established GTA V executable version is `1.0.3725.0`.
+
 # Regression recovery: restore the earlier meter path
 
 ## User-reported regression
