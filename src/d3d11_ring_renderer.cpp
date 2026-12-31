@@ -61,7 +61,14 @@ namespace gt4sr::radar
             {
                 float4 texel = alphaMaskTexture.Sample(
                     alphaMaskSampler, input.uv);
-                // Fill and trough vertices are already clipped to the annular
+                if (input.sampleTextureMode > 1.5f)
+                {
+                    const float4 backing = backingArtworkTexture.Sample(alphaMaskSampler, input.uv);
+                    return float4(backing.rgb * input.color.rgb, backing.a * input.color.a);
+                }
+                if (input.sampleTextureMode > 0.5f)
+                    return float4(texel.rgb * input.color.rgb, texel.a * input.color.a);
+                // Fill and trough vertices are already clipped to annular
                 // sector geometry. Artwork RGB and alpha are not meter masks.
                 return input.color;
             }

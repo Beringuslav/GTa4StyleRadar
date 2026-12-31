@@ -2,7 +2,7 @@
 #include <cmath>
 #include <filesystem>
 #include <iostream>
-namespace { bool Check(bool v,const char* m){if(!v)std::cerr<<"FAIL: "<<m<<'\\n';return v;} }
+namespace { bool Check(bool v,const char* m){if(!v)std::cerr<<"FAIL: "<<m<<std::endl;return v;} }
 int main(){
  const std::filesystem::path fixturePath(GT4SR_TEST_PNG_PATH);
  gt4sr::assets::Rgba8Image image;
@@ -21,5 +21,5 @@ int main(){
  if(!Check(blackRgb.TryMeasureAlphaRingBandRatios(inner2,outer2)&&inner2==inner&&outer2==outer,"RGB values do not affect measured geometry")) return 1;
  gt4sr::assets::Rgba8Image invalid;
  if(!Check(!gt4sr::assets::LoadPngRgba8(L"",invalid),"empty asset path is rejected")||!Check(!invalid.IsValid(),"failed load clears output")) return 1;
- std::cout<<"All radar texture asset tests passed.\\n"; return 0;
+ std::cout<<"All radar texture asset tests passed."<<std::endl; return 0;
 }
