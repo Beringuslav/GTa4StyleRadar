@@ -97,6 +97,14 @@ The ActionScript shows these explicit attachment targets:
 
 These calls establish attachment targets, not the complete runtime parent chain. In particular, the supplied class does not show that the blip `mc` objects are children of `CONTENT`, nor that the separately attached `healthContainer` clips are children of the masked `CONTENT`. The source also does not by itself establish the engine-side parent/transform of the GPS route display. Therefore, do not claim that `CONTENT.setMask(mapMask)` clips every blip, label, GPS path, satnav, depth or status element. The actual timeline ancestry and engine-side display-list wiring still need target-matched evidence.
 
+## Other user-supplied Scaleform source material already in the project history
+
+The project conversation also contains source text from the user's JPEXS inspection of `minimap_main_map.gfx`, including `frame_1/DoAction.as` and the `FOG_MC.as` / `TXD_MC.as` registration material. The user also supplied the contents of `minimap_fogOfWar_txd_loader.as`, `MINIMAP_MAIN_MAP.as`, and `minimap_txd_loader.as` for analysis. These are existing conversation research inputs; do not ask the user to paste or upload them again. Their presence does not authorize modifying `minimap_main_map.gfx`, which remains a shared-context/read-only asset.
+
+The user also supplied the `radarmasklg` and `radarmasksm` mask previews through Postimages links. The previews were deliberately colour-inverted to make the mask regions visible: the original mask background is black, not white. The corresponding mask assets are tracked in the repository as `assets/radarmasklg.png` and `assets/radarmasksm.png`. Do not misread the inverted preview background as the original texture colour.
+
+The December 29 JPEXS symbol inventory (Parts B–F and follow-up observations) is already consolidated in `docs/MINIMAP_GFX_FINDINGS.md`. It includes the status-layout symbols and child groups, mask names, blip/map components, satnav states, depth/sonar elements, aircraft instruments, and radar/blip symbol families. This inventory is existing evidence and must be reused rather than recollected.
+
 ## Inspector coverage and interpretation
 
 The read-only `tools/inspect_minimap_scaleform.py` inspector now reports direct display-list mutation calls found in each exported ActionScript method. Supported call names include `setMask`, `addChild`, `addChildAt`, `removeChild`, `removeMovieClip`, `swapDepths` and `createEmptyMovieClip`. Each record preserves the method name, source line within that method body, direct receiver expression (when present), operation name and raw argument expressions.

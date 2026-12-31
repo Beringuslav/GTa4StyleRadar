@@ -8,7 +8,7 @@ The symbol and child-group names below are user-reported JPEXS findings. The sup
 
 ## User-supplied modified `MINIMAP.as` meter-controller findings
 
-The public decompiles examined identify `com.rockstargames.gtav.minimap.MINIMAP` as a Scaleform-side controller for health, armour, ability, and air indicators. Prior project notes also summarized target-meter findings, but a complete target ActionScript export is not preserved in the reviewed materials. Treat target-specific method details in this section as reported leads pending source verification.
+The public decompiles examined identify `com.rockstargames.gtav.minimap.MINIMAP` as a Scaleform-side controller for health, armour, ability, and air indicators. The user has supplied complete original and modified `MINIMAP.as` source texts in the project conversation; the latest modified source is preserved in `MINIMAP_AS_MODIFIED_SOURCE_NOTES.md`. Treat those pasted texts as primary user-supplied source evidence. Their exact correspondence to a particular binary `minimap.gfx` remains unverified because a matching binary hash/build extraction record is not established; that provenance boundary must not be confused with the source texts being absent.
 
 ### Health
 
@@ -92,13 +92,13 @@ The supplied `MINIMAP` package does not yet establish:
 5. The runtime method by which the target GTA V Legacy build applies the mask to the gameplay radar.
 6. Whether the pasted source text exactly matches the supplied modified gameplay GFX binary.
 
-## Next evidence to inspect
+## Existing source material to continue analyzing
 
-The next high-value material is outside the `gtav/minimap` package:
+The user has already supplied source text outside the `gtav/minimap` package. This includes `MINIMAP_MAIN_MAP.as`, `frame_1/DoAction.as`, `FOG_MC.as` / `TXD_MC.as` registration material, `minimap_fogOfWar_txd_loader.as`, and `minimap_txd_loader.as`. Continue analysis from the existing conversation material and repository notes; do not ask the user to resend these sources.
 
-- `com/rockstargames/gtav/MINIMAP_MAIN_MAP.as` or the corresponding class wherever JPEXS lists it.
-- Other scripts or symbol/timeline actions that reference `SET_AIR_BAR`, `SET_ABILITY_BAR`, `SET_PLAYER_HEALTH`, `SET_PLAYER_ARMOUR`, or `mapMask`.
-- The game-side/Scaleform bridge evidence that identifies who supplies these values and when.
+The user also supplied the December 29 JPEXS symbol inventory (Parts B–F and follow-up observations), already consolidated below, and the `radarmasksm` / `radarmasklg` previews, whose tracked repository copies are in `assets/`. Do not request these materials again.
+
+The remaining technical questions are not a request for more user files: identify the engine-side/native update path and argument contracts, resolve runtime ownership/ancestry and clipping of map/blip/GPS content, and validate the target-build relationship between source text and binary movie. Continue by extracting every usable fact from the supplied source and inventory before treating any evidence as unavailable.
 
 Do not spend time collecting more one-off blip colour classes unless a later finding specifically requires them.
 
@@ -113,7 +113,7 @@ Do not spend time collecting more one-off blip colour classes unless a later fin
 
 ## Target original-versus-modified ActionScript comparison: evidence unavailable
 
-The project materials reviewed do not contain a complete, verifiable pair of original and modified target `MINIMAP.as` exports. Therefore no target-build difference in `SHOW_HEALTH_ARMOUR`, `HIDE_HEALTH_ARMOUR`, `SET_HEALTH_ARMOUR_BAR_VISIBLE`, `SET_ABILITY_BAR_VISIBLE`, `HIDE_AIR_BAR`, or `SETUP_HEALTH_ARMOUR` is confirmed here. The runtime's current Scaleform calls are experimental, and their effect on the active Legacy gameplay HUD has not been established.
+The user supplied complete original and modified `MINIMAP.as` source texts, and their source-level differences are recorded in `MINIMAP_AS_MODIFIED_SOURCE_NOTES.md`. The unresolved point is not whether the source texts were supplied: it is whether those pasted texts are tied to a specific target `minimap.gfx` binary hash and exact Legacy build. Do not state that the source pair is missing. Runtime Scaleform calls remain experimental, and their effect on the active Legacy gameplay HUD has not been established.
 
 A public reference decompile contains separate visibility methods; those are comparative examples only. Do not treat their presence or behavior as proof that the user's target build exposes the same methods.
 
