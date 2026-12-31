@@ -16,6 +16,7 @@ namespace gt4sr::runtime {
 namespace {
 using Microsoft::WRL::ComPtr;
 std::atomic<bool> registrationRequested{false},callbackInvoked{false},visible{false},waveEffectEnabled{true},discArtworkAvailable{false};
+std::atomic<bool> alphaMaskUsable{false},whiteMeterFieldPresent{false},meterFieldRadiusMeasured{false},meterFieldRadiusUsedFallback{false};
 std::atomic<std::uint32_t> healthRatio{0},armorRatio{0},thirdSegmentRatio{0},healthColor{0},armorColor{0},abilityColor{0},separatorColor{0},airWarningColor{0};
 std::atomic<bool> underwaterMeterActive{false};
 std::atomic<std::uint64_t> statePublishedAtMs{0};
@@ -112,6 +113,10 @@ void UnregisterRadarOverlayCallback(const ScriptHookVApi& api) noexcept{
  renderer.Reset();rendererDevice.Reset();initAttempted=false;
  {std::lock_guard<std::mutex> lock(maskImageMutex);maskImage={};}
  discArtworkAvailable.store(false,std::memory_order_release);
+ alphaMaskUsable.store(false,std::memory_order_release);
+ whiteMeterFieldPresent.store(false,std::memory_order_release);
+ meterFieldRadiusMeasured.store(false,std::memory_order_release);
+ meterFieldRadiusUsedFallback.store(false,std::memory_order_release);
  meterFieldRadiusRatio.store(0.0,std::memory_order_release);
  visible.store(false,std::memory_order_release);
  statePublishedAtMs.store(0,std::memory_order_release);
@@ -128,17 +133,31 @@ void PublishRadarOverlayState(bool show,double h,double a,double third,const rad
 }
 void SetRadarWaveEffectEnabled(bool enabled) noexcept{waveEffectEnabled.store(enabled,std::memory_order_release);}
 void SetRadarOverlayMaskImage(assets::Rgba8Image&& image,bool hasDiscArtwork) noexcept{
- double measuredRatio=0.0;
- const bool usableArtwork=hasDiscArtwork&&image.HasUsableDiscMask()&&
-  image.TryMeasureWhiteMeterFieldRadiusRatio(measuredRatio);
+ const bool hasAlphaMask=hasDiscArtwork&&image.HasUsableAlphaMask();
+ const bool hasWhiteMeterField=hasDiscArtwork&&image.HasUsableWhiteMeterField();
+ double resolvedRatio=0.0;
+ bool usedFallback=false;
+ const bool usableArtwork=hasDiscArtwork&&
+  image.TryResolveWhiteMeterFieldRadiusRatio(resolvedRatio,usedFallback);
+ const bool radiusMeasured=usableArtwork&&!usedFallback;
  std::lock_guard<std::mutex> lock(maskImageMutex);maskImage=std::move(image);
- meterFieldRadiusRatio.store(usableArtwork?measuredRatio:0.0,std::memory_order_release);
+ meterFieldRadiusRatio.store(usableArtwork?resolvedRatio:0.0,std::memory_order_release);
  discArtworkAvailable.store(usableArtwork,std::memory_order_release);
+ alphaMaskUsable.store(hasAlphaMask,std::memory_order_release);
+ whiteMeterFieldPresent.store(hasWhiteMeterField,std::memory_order_release);
+ meterFieldRadiusMeasured.store(radiusMeasured,std::memory_order_release);
+ meterFieldRadiusUsedFallback.store(usableArtwork&&usedFallback,std::memory_order_release);
 }
 bool IsRadarOverlayCallbackRegistrationRequested() noexcept{return registrationRequested.load(std::memory_order_acquire);}
 bool WasRadarOverlayCallbackInvoked() noexcept{return callbackInvoked.load(std::memory_order_acquire);}
 RadarOverlayAssetStatus GetRadarOverlayAssetStatus() noexcept{
- return {discArtworkAvailable.load(std::memory_order_acquire),
-  meterFieldRadiusRatio.load(std::memory_order_acquire)};
+ return {
+  discArtworkAvailable.load(std::memory_order_acquire),
+  alphaMaskUsable.load(std::memory_order_acquire),
+  whiteMeterFieldPresent.load(std::memory_order_acquire),
+  meterFieldRadiusMeasured.load(std::memory_order_acquire),
+  meterFieldRadiusUsedFallback.load(std::memory_order_acquire),
+  meterFieldRadiusRatio.load(std::memory_order_acquire)
+ };
 }
 }

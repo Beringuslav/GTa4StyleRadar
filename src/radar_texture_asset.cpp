@@ -145,6 +145,34 @@ namespace gt4sr::assets
         return true;
     }
 
+    bool Rgba8Image::TryResolveWhiteMeterFieldRadiusRatio(
+        double& ratio,
+        bool& usedCanonicalFallback) const noexcept
+    {
+        ratio = 0.0;
+        usedCanonicalFallback = false;
+
+        // This is the pre-measurement acceptance rule used by the earlier
+        // working renderer. A missing alpha silhouette or visible white field
+        // is still a hard failure; only radius estimation receives a fallback.
+        if (!HasUsableDiscMask())
+        {
+            return false;
+        }
+
+        if (TryMeasureWhiteMeterFieldRadiusRatio(ratio))
+        {
+            return true;
+        }
+
+        // The 0.736 ratio was previously measured from the canonical
+        // radardisc.png artwork and is independent of the GTA V executable.
+        constexpr double kCanonicalRadardiscMeterFieldRadiusRatio = 0.736;
+        ratio = kCanonicalRadardiscMeterFieldRadiusRatio;
+        usedCanonicalFallback = true;
+        return true;
+    }
+
     bool LoadPngRgba8(
         const std::wstring& path,
         Rgba8Image& image) noexcept

@@ -84,6 +84,13 @@ namespace gt4sr::assets
         // Measures the outer radius of the center-connected white meter field
         // in the centered square UV crop used by the D3D11 renderer.
         bool TryMeasureWhiteMeterFieldRadiusRatio(double& ratio) const noexcept;
+
+        // Retains the earlier accepted alpha/white-field asset contract. If the
+        // runtime estimator cannot measure that valid artwork, use the
+        // previously established normalized ratio for the canonical radardisc.
+        bool TryResolveWhiteMeterFieldRadiusRatio(
+            double& ratio,
+            bool& usedCanonicalFallback) const noexcept;
     };
 
     // Decodes a PNG into straight-alpha RGBA8 pixels using Windows Imaging

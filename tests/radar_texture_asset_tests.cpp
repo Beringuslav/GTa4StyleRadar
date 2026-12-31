@@ -120,6 +120,9 @@ int main()
         centralWhiteField.pixels[offset + 2] = 0;
         centralWhiteField.pixels[offset + 3] = 255;
     }
+    // Preserve a transparent edge pixel so this synthetic image exercises the
+    // same alpha-silhouette contract as the installed disc artwork.
+    centralWhiteField.pixels[3] = 0;
     for (std::size_t y = 2; y <= 8; ++y)
     {
         for (std::size_t x = 2; x <= 8; ++x)
@@ -149,6 +152,45 @@ int main()
     if (!Check(!missingCenterField.TryMeasureWhiteMeterFieldRadiusRatio(
         measuredFieldRadius),
         "field measurement rejects an artwork without a white center"))
+    {
+        return 1;
+    }
+
+    bool usedCanonicalFallback = false;
+    double resolvedFieldRadius = 0.0;
+    if (!Check(missingCenterField.HasUsableDiscMask(),
+        "the image still passes the earlier alpha and visible-white-field contract") ||
+        !Check(missingCenterField.TryResolveWhiteMeterFieldRadiusRatio(
+            resolvedFieldRadius, usedCanonicalFallback),
+            "a valid earlier-contract asset remains usable when radius estimation fails") ||
+        !Check(usedCanonicalFallback,
+            "the legacy radius is explicitly identified as a fallback") ||
+        !Check(resolvedFieldRadius == 0.736,
+            "the canonical artwork fallback restores the previously used radius"))
+    {
+        return 1;
+    }
+
+    usedCanonicalFallback = false;
+    resolvedFieldRadius = 0.0;
+    if (!Check(centralWhiteField.TryResolveWhiteMeterFieldRadiusRatio(
+        resolvedFieldRadius, usedCanonicalFallback),
+        "a measurable white field resolves without fallback") ||
+        !Check(!usedCanonicalFallback,
+            "successful runtime measurement does not use the fallback") ||
+        !Check(resolvedFieldRadius == measuredFieldRadius,
+            "resolved radius matches the runtime measurement"))
+    {
+        return 1;
+    }
+
+    usedCanonicalFallback = false;
+    resolvedFieldRadius = 0.0;
+    if (!Check(!alphaOnly.TryResolveWhiteMeterFieldRadiusRatio(
+        resolvedFieldRadius, usedCanonicalFallback),
+        "an alpha-only silhouette without a visible white field remains rejected") ||
+        !Check(resolvedFieldRadius == 0.0 && !usedCanonicalFallback,
+            "rejected artwork does not receive a fallback radius"))
     {
         return 1;
     }
