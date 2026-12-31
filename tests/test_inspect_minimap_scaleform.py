@@ -265,6 +265,34 @@ class MinimapScaleformInspectorTests(unittest.TestCase):
         self.assertTrue(report["mask_contract"]["set_mask_stores_argument"])
         self.assertFalse(report["mask_contract"]["move_map_mask_square_present"])
 
+    def test_reports_display_list_mutation_receivers_and_arguments(self):
+        report = analyze_source(SAMPLE)
+        operations = report["display_list_operations"]
+        mask_calls = [
+            item for item in operations
+            if item["method"] == "INITIALISE" and item["operation"] == "setMask"
+        ]
+        self.assertEqual(
+            mask_calls,
+            [{
+                "method": "INITIALISE",
+                "line": 4,
+                "receiver": "CONTENT",
+                "operation": "setMask",
+                "arguments": ["TIMELINE.mapMask"],
+                "argument_count": 1,
+            }],
+        )
+
+        golf_operations = analyze_source(GOLF_TYPE3_SAMPLE)["display_list_operations"]
+        remove_calls = [
+            item for item in golf_operations
+            if item["operation"] == "removeMovieClip"
+        ]
+        self.assertEqual(len(remove_calls), 1)
+        self.assertEqual(remove_calls[0]["receiver"], "HEALTH_ARMOUR_ABILITY")
+        self.assertEqual(remove_calls[0]["arguments"], [])
+
     def test_reports_explicit_display_list_attachment_targets(self):
         report = analyze_source(SAMPLE)
         attachments = report["display_list_attachments"]

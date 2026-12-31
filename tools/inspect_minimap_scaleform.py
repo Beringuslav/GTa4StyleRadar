@@ -63,6 +63,11 @@ _ATTACH_MOVIE_CALL_RE = re.compile(
     re.IGNORECASE,
 )
 
+_DISPLAY_LIST_OPERATION_RE = re.compile(
+    r"""(?:(?P<receiver>(?:this\\s*\\.\\s*)?[A-Za-z_$][\\w$]*(?:\\s*\\.\\s*[A-Za-z_$][\\w$]*)*)\\s*\\.\\s*)?(?P<operation>setMask|addChildAt|addChild|removeChild|removeMovieClip|swapDepths|createEmptyMovieClip)\\s*\\(""",
+    re.IGNORECASE,
+)
+
 _CLASS_RE = re.compile(
     r"\bclass\s+(?P<name>[A-Za-z0-9_$.]+)\s+extends\s+MovieClip"
 )
@@ -467,6 +472,37 @@ def _extract_display_list_attachments(
     return attachments
 
 
+def _extract_display_list_operations(
+    methods: dict[str, dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Report direct display-list mutation calls without inferring ancestry."""
+    operations: list[dict[str, Any]] = []
+    for method_name, method in methods.items():
+        body = method.get("body", "")
+        code = _code_mask(body)
+        for match in _DISPLAY_LIST_OPERATION_RE.finditer(code):
+            opening = match.end() - 1
+            closing = _matching_parenthesis(body, opening)
+            if closing is None:
+                continue
+            arguments = _split_call_arguments(body[opening + 1 : closing])
+            operations.append(
+                {
+                    "method": method_name,
+                    "line": body.count("\\n", 0, match.start()) + 1,
+                    "receiver": (
+                        re.sub(r"\\s+", "", match.group("receiver"))
+                        if match.group("receiver")
+                        else None
+                    ),
+                    "operation": match.group("operation"),
+                    "arguments": arguments,
+                    "argument_count": len(arguments),
+                }
+            )
+    return operations
+
+
 def analyze_source(source: str, source_path: str = "<memory>") -> dict[str, Any]:
     """Return a build-specific report without assuming fixed signatures."""
     methods = extract_methods(source)
@@ -476,6 +512,7 @@ def analyze_source(source: str, source_path: str = "<memory>") -> dict[str, Any]
     type_three_layout = _extract_health_type_three_layout(setup_body)
     mask_contract = _extract_mask_contract(initialise_body, methods)
     display_list_attachments = _extract_display_list_attachments(methods)
+    display_list_operations = _extract_display_list_operations(methods)
     setup_visibility_assignments = _extract_visibility_assignments(setup_body)
 
     features = {
@@ -562,6 +599,7 @@ def analyze_source(source: str, source_path: str = "<memory>") -> dict[str, Any]
         "mask_contract": mask_contract,
         "setup_visibility_assignments": setup_visibility_assignments,
         "display_list_attachments": display_list_attachments,
+        "display_list_operations": display_list_operations,
         "features": features,
         "blip_presentation_methods": blip_methods,
         "blip_position_method_candidates": blip_position_candidates,
@@ -574,6 +612,7 @@ def analyze_source(source: str, source_path: str = "<memory>") -> dict[str, Any]
             "A successful report does not prove runtime compatibility or correct visual behavior.",
             "The type-3 report inspects ActionScript operations only; it does not inspect the GOLF symbol timeline artwork, bounds, or rendered appearance.",
             "Display-list attachment results report explicit attachMovie call targets only; they do not infer runtime parent chains or prove which clips are descendants of CONTENT or share its mask.",
+            "Display-list mutation results report direct call receivers and raw arguments only; they do not infer inherited masks, timeline ancestry, or engine-side display-list operations.",
 
         ],
     }
