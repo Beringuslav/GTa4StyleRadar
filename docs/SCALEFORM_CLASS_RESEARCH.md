@@ -180,7 +180,7 @@ These are ordinary GTA V Scaleform natives. The separate `CALL_MINIMAP_SCALEFORM
 
 The public examples showing `REQUEST_SCALEFORM_MOVIE("minimap")` returning a handle to the already-running gameplay HUD movie are FiveM examples. The target standalone Legacy build must also verify whether this handle addresses the live gameplay HUD movie rather than a separate instance. Do not treat FiveM behavior as proof of standalone behavior.
 
-The current runtime does not call `HIDE_HEALTH_ARMOUR()`, `SHOW_HEALTH_ARMOUR()`, or `SETUP_HEALTH_ARMOUR()`. It submits only `SET_HEALTH_ARMOUR_BAR_VISIBLE(false)` for the health/armour group. It deliberately leaves `SET_ABILITY_BAR_VISIBLE` and `HIDE_AIR_BAR` untouched so the original ability/air value clips remain rendered for read-only sampling. The game's `minimap.gfx` remains read-only; active movie identity and the final selective suppression mechanism remain unverified.
+The current runtime does not call `HIDE_HEALTH_ARMOUR()`, `SHOW_HEALTH_ARMOUR()`, or `SETUP_HEALTH_ARMOUR()`. It submits `SET_HEALTH_ARMOUR_BAR_VISIBLE(false)` for the health/armour group. On initial movie load and land/underwater transitions it calls `HIDE_AIR_BAR()` followed by `SET_ABILITY_BAR_VISIBLE(false)`; underwater it repeats that pair, while on land it reasserts the ability visibility setter. The runtime captures the Boolean return handle from `SET_ABILITY_BAR_VISIBLE(false)` on initial load/transition, polls `IS_SCALEFORM_MOVIE_METHOD_RETURN_VALUE_READY`, and reads the result with `GET_SCALEFORM_MOVIE_METHOD_RETURN_VALUE_BOOL`. A returned Boolean records the ActionScript method's own result, not proof that the handle belongs to the active game-owned HUD movie or that the artwork was visibly suppressed. The game's `minimap.gfx` remains read-only; active movie identity and visual effect remain unverified.
 
 References:
 - GTA V `REQUEST_SCALEFORM_MOVIE`: https://lsmp.gg/docs/natives/graphics/request-scaleform-movie
@@ -207,3 +207,22 @@ References:
 - https://lsmp.gg/docs/natives/graphics/scaleform-movie-method-add-param-int
 - https://lsmp.gg/docs/natives/graphics/scaleform-movie-method-add-param-float
 - https://lsmp.gg/docs/natives/graphics
+
+## Asynchronous Scaleform method return values
+
+The user-supplied modified `MINIMAP.as` declares `SET_ABILITY_BAR_VISIBLE(isVisible)` with a Boolean success result. The runtime now captures that result instead of treating a successful `BEGIN_SCALEFORM_MOVIE_METHOD` as proof that the ActionScript method completed:
+
+1. Queue the Boolean argument with `SCALEFORM_MOVIE_METHOD_ADD_PARAM_BOOL`.
+2. Finish with `END_SCALEFORM_MOVIE_METHOD_RETURN_VALUE` (`0xC50AA39A577AF886`) to obtain the asynchronous return handle.
+3. Poll `IS_SCALEFORM_MOVIE_METHOD_RETURN_VALUE_READY` (`0x768FF8961BA904D6`).
+4. Once ready, read the Boolean using `GET_SCALEFORM_MOVIE_METHOD_RETURN_VALUE_BOOL` (`0xD80A80346A45D761`).
+
+The probe logs `ability_visibility_method_return=ready` with the returned value, or `ability_visibility_method_return=timeout` if the result does not become ready within two seconds. A returned `true` or `false` is the ActionScript method's own result. It does not identify which movie instance is being called and does not prove a visible change on screen. The log therefore continues to mark `active_game_movie_identity=unverified`.
+
+ScriptHookVDotNet's `Scaleform.CallFunctionReturn` uses `END_SCALEFORM_MOVIE_METHOD_RETURN_VALUE`, and its `RequestMovie` wrapper documents a one-instance-per-movie limitation. This is useful comparative evidence for the native sequence, but it is not proof that a standalone GTA V Legacy handle is the active gameplay HUD movie. Do not remove the identity/visual verification boundary on that basis.
+
+References:
+- https://lsmp.gg/docs/natives/graphics/end-scaleform-movie-method-return-value
+- https://lsmp.gg/docs/natives/graphics/is-scaleform-movie-method-return-value-ready
+- https://lsmp.gg/docs/natives/graphics/get-scaleform-movie-method-return-value-bool
+- https://github.com/scripthookvdotnet/scripthookvdotnet/blob/main/source/scripting_v3/GTA/Scaleform.cs
