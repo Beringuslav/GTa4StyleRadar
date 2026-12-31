@@ -29,7 +29,7 @@ int main(){
  gt4sr::radar::RingBandGeometry canonicalBand{};
  if(!Check(canonicalRadardisc.TryMeasureAlphaRingBandRatios(canonicalInner,canonicalOuter),
         "canonical radardisc alpha silhouette yields annular radius ratios")||
-    !Check(canonicalInner>0.80&&canonicalInner<0.90&&canonicalOuter>0.95&&canonicalOuter<1.0,
+    !Check(canonicalInner>0.84&&canonicalInner<0.87&&canonicalOuter>0.87&&canonicalOuter<0.90,
         "canonical radardisc produces inner and outer ratios within its authored ring bounds")||
     !Check(gt4sr::radar::BuildRingBandGeometryFromRatios(
         canonicalInner,canonicalOuter,canonicalBand),

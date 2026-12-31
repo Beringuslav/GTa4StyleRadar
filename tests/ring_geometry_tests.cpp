@@ -37,11 +37,11 @@ int main()
         "ring thickness is the radial distance between outer and inner radii");
 
     RingBandGeometry alphaDerivedBand{};
-    Check(BuildRingBandGeometryFromRatios(0.857, 0.986, alphaDerivedBand),
+    Check(BuildRingBandGeometryFromRatios(0.85546875, 0.8828125, alphaDerivedBand),
         "alpha-derived inner/outer radius ratios create a valid ring band");
-    Check(NearlyEqual(alphaDerivedBand.innerRadius, 0.857) &&
-          NearlyEqual(alphaDerivedBand.outerRadius, 0.986) &&
-          NearlyEqual(alphaDerivedBand.thickness, 0.129),
+    Check(NearlyEqual(alphaDerivedBand.innerRadius, 0.85546875) &&
+          NearlyEqual(alphaDerivedBand.outerRadius, 0.8828125) &&
+          NearlyEqual(alphaDerivedBand.thickness, 0.02734375),
         "alpha-derived ratios convert to outer radius plus radial thickness");
     Check(!BuildRingBandGeometryFromRatios(0.986, 0.857, alphaDerivedBand),
         "reversed alpha-derived radius ratios are rejected");
