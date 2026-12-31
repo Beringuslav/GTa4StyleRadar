@@ -8,7 +8,6 @@
 #endif
 #include <Windows.h>
 
-#include <fstream>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -31,113 +30,114 @@ namespace
         std::vector<wchar_t> buffer(512);
         while (buffer.size() <= 32768)
         {
-            const DWORD length = GetModuleFileNameW(
-                module, buffer.data(), static_cast<DWORD>(buffer.size()));
-            if (length == 0)
-            {
-                return {};
-            }
+            const DWORD length = GetModuleFileNameW(module, buffer.data(),
+                static_cast<DWORD>(buffer.size()));
+            if (length == 0) return {};
             if (static_cast<std::size_t>(length) < buffer.size())
-            {
                 return std::wstring(buffer.data(), length);
-            }
-            if (buffer.size() == 32768)
-            {
-                break;
-            }
+            if (buffer.size() == 32768) break;
             buffer.resize(buffer.size() * 2 > 32768 ? 32768 : buffer.size() * 2);
         }
         return {};
+    }
+
+    bool WriteFixtureFile(const std::wstring& path)
+    {
+        HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr,
+            CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (file == INVALID_HANDLE_VALUE) return false;
+        const char marker = 'x';
+        DWORD written = 0;
+        const bool ok = WriteFile(file, &marker, 1, &written, nullptr) != FALSE && written == 1;
+        CloseHandle(file);
+        return ok;
     }
 }
 
 int main()
 {
-    using gt4sr::assets::BuildRadardiscPath;
-    using gt4sr::assets::ResolveRadardiscPath;
-    using gt4sr::assets::BuildRadarringbackPath;
-    using gt4sr::assets::ResolveRadarringbackPath;
+    using namespace gt4sr::assets;
 
     std::wstring path;
-    Check(BuildRadardiscPath(
-        L"C:\\Games\\GTA V\\GTa4StyleRadar.asi", path),
+    Check(BuildRadardiscPath(L"C:\\Games\\GTA V\\GTa4StyleRadar.asi", path),
         "ASI-relative radar disc path is built");
     Check(path == L"C:\\Games\\GTA V\\radardisc\\radardisc.png",
-        "asset path is resolved beside the ASI, not the current directory");
+        "disc path is beside the ASI");
     std::wstring backingPath;
-    Check(BuildRadarringbackPath(L"C:\\Games\\GTA V\\GTa4StyleRadar.asi",backingPath),"backing path is built");
-    Check(backingPath==L"C:\\Games\\GTA V\\radardisc\\radarringback.png","backing asset uses the same asset folder");
-
-    Check(!BuildRadardiscPath(L"", path),
-        "empty module path is rejected");
-    Check(path.empty(),
-        "failed path construction clears previous output");
-
+    Check(BuildRadarringbackPath(L"C:\\Games\\GTA V\\GTa4StyleRadar.asi", backingPath),
+        "backing path is built");
+    Check(backingPath == L"C:\\Games\\GTA V\\radardisc\\radarringback.png",
+        "backing asset uses the same asset folder");
+    Check(!BuildRadardiscPath(L"", path) && path.empty(),
+        "empty module path is rejected and clears output");
     Check(!BuildRadardiscPath(L"GTa4StyleRadar.asi", path),
         "module path without a directory is rejected");
 
-    HMODULE module = GetModuleHandleW(nullptr);
-    Check(module != nullptr, "test module handle is available");
-    if (module != nullptr)
+    wchar_t tempRoot[MAX_PATH]{};
+    Check(GetTempPathW(MAX_PATH, tempRoot) != 0, "temporary directory is available");
+    wchar_t uniquePath[MAX_PATH]{};
+    bool fixtureReady = false;
+    if (GetTempFileNameW(tempRoot, L"g4r", 0, uniquePath) != 0)
     {
-        const std::wstring modulePath = GetModulePath(module);
-        std::wstring expectedPath;
-        Check(BuildRadardiscPath(modulePath, expectedPath),
-            "test module asset path is constructed");
+        DeleteFileW(uniquePath);
+        fixtureReady = CreateDirectoryW(uniquePath, nullptr) != FALSE;
+    }
 
-        const std::size_t separator = expectedPath.find_last_of(L"\\/");
-        const std::wstring assetDirectory = separator == std::wstring::npos
-            ? std::wstring{}
-            : expectedPath.substr(0, separator);
-
-        if (!assetDirectory.empty())
-        {
-            CreateDirectoryW(assetDirectory.c_str(), nullptr);
-            HANDLE dummy = CreateFileW(
-                expectedPath.c_str(),
-                GENERIC_WRITE,
-                FILE_SHARE_READ,
-                nullptr,
-                CREATE_ALWAYS,
-                FILE_ATTRIBUTE_NORMAL,
-                nullptr);
-
-            if (dummy != INVALID_HANDLE_VALUE)
-            {
-                const char marker = 'x';
-                DWORD written = 0;
-                WriteFile(dummy, &marker, 1, &written, nullptr);
-                CloseHandle(dummy);
-            }
-
-            std::wstring resolved;
-            Check(ResolveRadardiscPath(module, resolved),
-                "existing ASI-relative asset file is found");
-            Check(resolved == expectedPath,
-                "resolved path matches expected ASI-relative path");
-
-            DeleteFileW(expectedPath.c_str());
-            std::wstring expectedBackingPath; BuildRadarringbackPath(modulePath,expectedBackingPath);
-            HANDLE bf=CreateFileW(expectedBackingPath.c_str(),GENERIC_WRITE,FILE_SHARE_READ,nullptr,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
-            if(bf!=INVALID_HANDLE_VALUE){const char marker='b';DWORD written=0;WriteFile(bf,&marker,1,&written,nullptr);CloseHandle(bf);}
-            std::wstring resolvedBacking;
-            Check(ResolveRadarringbackPath(module,resolvedBacking),"optional backing asset resolves when present");
-            Check(resolvedBacking==expectedBackingPath,"backing asset path is exact");
-            DeleteFileW(expectedBackingPath.c_str());
-            RemoveDirectoryW(assetDirectory.c_str());
-        }
-        else
-        {
-            Check(false, "test asset directory can be determined");
-        }
+    if (fixtureReady)
+    {
+        const std::wstring fixtureDirectory = std::wstring(uniquePath) + L"\\fixture";
+        const std::wstring assetDirectory = fixtureDirectory + L"\\radardisc";
+        Check(CreateDirectoryW(fixtureDirectory.c_str(), nullptr) != FALSE,
+            "isolated fixture directory is created");
+        Check(CreateDirectoryW(assetDirectory.c_str(), nullptr) != FALSE,
+            "isolated fixture asset directory is created");
+        const std::wstring fakeModule = fixtureDirectory + L"\\GTa4StyleRadar.asi";
+        std::wstring expectedDisc, expectedBacking;
+        Check(BuildRadardiscPath(fakeModule, expectedDisc), "fixture disc path is built");
+        Check(BuildRadarringbackPath(fakeModule, expectedBacking), "fixture backing path is built");
 
         std::wstring missing;
-        Check(!ResolveRadardiscPath(module, missing),
-            "missing radar disc asset is reported without crashing");
-        Check(missing == expectedPath,
-            "missing asset still reports its expected path");
-        std::wstring missingBacking, expectedBacking; Check(!ResolveRadarringbackPath(module,missingBacking),"missing backing is safe");
-        BuildRadarringbackPath(modulePath,expectedBacking); Check(missingBacking==expectedBacking,"missing backing reports expected path");
+        Check(!ResolveRadardiscPathFromModulePath(fakeModule, missing),
+            "missing fixture disc is reported");
+        Check(missing == expectedDisc, "missing disc retains its expected path");
+        Check(!ResolveRadarringbackPathFromModulePath(fakeModule, missing),
+            "missing fixture backing is reported");
+        Check(missing == expectedBacking, "missing backing retains its expected path");
+
+        Check(WriteFixtureFile(expectedDisc), "dummy disc is written only in temp directory");
+        Check(WriteFixtureFile(expectedBacking), "dummy backing is written only in temp directory");
+        Check(ResolveRadardiscPathFromModulePath(fakeModule, missing),
+            "existing fixture disc resolves");
+        Check(missing == expectedDisc, "fixture disc resolves to exact path");
+        Check(ResolveRadarringbackPathFromModulePath(fakeModule, missing),
+            "existing fixture backing resolves");
+        Check(missing == expectedBacking, "fixture backing resolves to exact path");
+
+        DeleteFileW(expectedDisc.c_str());
+        DeleteFileW(expectedBacking.c_str());
+        RemoveDirectoryW(assetDirectory.c_str());
+        RemoveDirectoryW(fixtureDirectory.c_str());
+        RemoveDirectoryW(uniquePath);
+    }
+    else
+    {
+        Check(false, "isolated temporary fixture directory can be created");
+    }
+
+    const HMODULE testModule = GetModuleHandleW(nullptr);
+    Check(testModule != nullptr, "test module handle is available");
+    if (testModule != nullptr)
+    {
+        const std::wstring modulePath = GetModulePath(testModule);
+        std::wstring expectedDisc, expectedBacking, resolved;
+        Check(BuildRadardiscPath(modulePath, expectedDisc), "real output disc path is built");
+        Check(BuildRadarringbackPath(modulePath, expectedBacking), "real output backing path is built");
+        Check(ResolveRadardiscPath(testModule, resolved),
+            "packaged radar disc exists beside the test executable");
+        Check(resolved == expectedDisc, "packaged disc resolves to expected path");
+        Check(ResolveRadarringbackPath(testModule, resolved),
+            "packaged radar backing exists beside the test executable");
+        Check(resolved == expectedBacking, "packaged backing resolves to expected path");
     }
 
     if (failures != 0)
@@ -145,7 +145,6 @@ int main()
         std::cerr << failures << " radar asset path test(s) failed.\n";
         return 1;
     }
-
     std::cout << "All radar asset path tests passed.\n";
     return 0;
 }

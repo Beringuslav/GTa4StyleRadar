@@ -34,6 +34,29 @@ jobs:
       - name: Run Scaleform inspector tests
         run: python -m unittest discover -s tests -p "test_*.py" -v
 
+      - name: Verify packaged radar artwork
+        shell: pwsh
+        run: |
+          $required = @(
+            "build/Release/radardisc/radardisc.png",
+            "build/Release/radardisc/radarringback.png"
+          )
+          $signature = [byte[]](137, 80, 78, 71, 13, 10, 26, 10)
+          foreach ($path in $required) {
+            if (!(Test-Path -LiteralPath $path -PathType Leaf)) {
+              throw "Required radar artwork is missing: $path"
+            }
+            $bytes = [IO.File]::ReadAllBytes($path)
+            if ($bytes.Length -lt 8) {
+              throw "Radar artwork is too small to be a PNG: $path"
+            }
+            for ($i = 0; $i -lt 8; $i++) {
+              if ($bytes[$i] -ne $signature[$i]) {
+                throw "Invalid PNG signature: $path"
+              }
+            }
+          }
+
       - name: Upload ASI and default INI
         uses: actions/upload-artifact@v4
         with:
