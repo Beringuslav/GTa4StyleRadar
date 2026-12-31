@@ -279,3 +279,20 @@ References:
 - LS:MP `REQUEST_SCALEFORM_MOVIE`: https://lsmp.gg/docs/natives/graphics/request-scaleform-movie
 - Cfx “Using Scaleform”: https://docs.fivem.net/docs/scripting-manual/using-scaleform/
 - Public ScriptHookVDotNet Scaleform wrapper (comparative API reference only): https://github.com/scripthookvdotnet/scripthookvdotnet/blob/main/source/scripting_v3/GTA/Scaleform.cs
+
+
+## Direct HUD-component Scaleform route — research boundary (2026-12-31)
+
+Public NativeDB documentation also exposes a separate route for invoking methods on a scripted HUD-component movie:
+
+- `BEGIN_SCALEFORM_SCRIPT_HUD_MOVIE_METHOD(int hudComponent, const char* methodName)` — `0x98C494FD5BDFBFD5`.
+- `HAS_SCALEFORM_SCRIPT_HUD_MOVIE_LOADED(int hudComponent)` — `0xDF6E5987D2B4D140`.
+
+These functions take a **HUD component ID**, not a Scaleform movie handle. The documented examples identify components 19 (`MP_RANK_BAR`) and 20 (`HUD_DIRECTOR_MODE`), and explicitly state that the component mapping requires further research. The public references inspected do not establish a minimap/radar component ID for this route.
+
+This is a potentially relevant alternative to requesting `REQUEST_SCALEFORM_MOVIE("minimap")`, because it addresses a HUD-component movie rather than a separately requested movie handle. However, the available documentation does not justify guessing an ID or assuming the minimap is exposed through this native. No code change is made from this finding. The runtime must continue to use the correctly typed handle-based native for its requested handle and keep the gameplay overlay fail-closed until a valid game-owned movie identity is established.
+
+References:
+- CitizenFX NativeDB `BEGIN_SCALEFORM_SCRIPT_HUD_MOVIE_METHOD`: https://github.com/citizenfx/natives/blob/master/GRAPHICS/BeginScaleformScriptHudMovieMethod.md
+- Cfx native reference `BEGIN_SCALEFORM_SCRIPT_HUD_MOVIE_METHOD`: https://docs.fivem.net/natives/?_0x056A8A219B8E829F=
+- LS:MP `HAS_SCALEFORM_SCRIPT_HUD_MOVIE_LOADED`: https://lsmp.gg/docs/natives/graphics/has-scaleform-script-hud-movie-loaded
