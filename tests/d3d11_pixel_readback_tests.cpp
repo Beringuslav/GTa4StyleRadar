@@ -624,9 +624,26 @@ namespace
         // Meter fill opacity is controlled by meter state and geometry,
         // never by the alpha channel of either artwork layer.
         gt4sr::assets::Rgba8Image translucentArtwork{};
-        translucentArtwork.width = 1;
-        translucentArtwork.height = 1;
-        translucentArtwork.pixels = { 255, 255, 255, 35 };
+        translucentArtwork.width = 16;
+        translucentArtwork.height = 16;
+        translucentArtwork.pixels.resize(16u * 16u * 4u, 0);
+        // Keep a low-alpha authored outline at the outside of the disc while
+        // leaving the meter field transparent, as in radardisc.png.
+        for (std::size_t y = 0; y < 16; ++y)
+        {
+            for (std::size_t x = 0; x < 16; ++x)
+            {
+                const double dx = static_cast<double>(x) + 0.5 - 8.0;
+                const double dy = static_cast<double>(y) + 0.5 - 8.0;
+                const std::size_t offset = (y * 16 + x) * 4;
+                translucentArtwork.pixels[offset + 0] = 255;
+                translucentArtwork.pixels[offset + 1] = 255;
+                translucentArtwork.pixels[offset + 2] = 255;
+                const double radius = std::sqrt(dx * dx + dy * dy);
+                translucentArtwork.pixels[offset + 3] =
+                    radius >= 7.0 ? 35 : 0;
+            }
+        }
         D3D11RingRenderer translucentArtworkRenderer;
         if (!Check(translucentArtworkRenderer.Initialize(
             device, context, translucentArtwork),
@@ -774,7 +791,7 @@ namespace
         // Sample inside the artwork but away from the three divider strokes,
         // which meet at the center and are intentionally opaque.
         const std::uint8_t* preservedAlphaPixel =
-            preservedAlphaPixels.data() + 64 * preservedAlphaResult.rowPitchBytes + 75 * 4;
+            preservedAlphaPixels.data() + 64 * preservedAlphaResult.rowPitchBytes + 93 * 4;
         if (!Check(preservedAlphaPixel[0] >= 24 && preservedAlphaPixel[0] <= 26 &&
             preservedAlphaPixel[1] >= 24 && preservedAlphaPixel[1] <= 26 &&
             preservedAlphaPixel[2] >= 24 && preservedAlphaPixel[2] <= 26 &&
@@ -862,20 +879,20 @@ namespace
             return false;
         }
 
-        // The top-right quadrant of this artwork texture is fully transparent. Its
-        // alpha must not clip geometry-driven meter fills; the separate opaque
-        // bottom-left quadrant provides a second independent fill sample.
-        gt4sr::assets::Rgba8Image quadrantArtwork{};
-        quadrantArtwork.width = 4;
-        quadrantArtwork.height = 4;
-        quadrantArtwork.pixels.resize(4 * 4 * 4, 255);
-        for (std::size_t y = 0; y < 2; ++y)
+        // The front-art fixture has one opaque corner detail and a
+        // transparent meter field. The geometry-driven fills must remain
+        // visible through that transparent field.
+        gt4sr::assets::Rgba8Image outlineArtwork{};
+        outlineArtwork.width = 4;
+        outlineArtwork.height = 4;
+        outlineArtwork.pixels.resize(4 * 4 * 4, 0);
+        for (std::size_t index = 0; index < outlineArtwork.pixels.size(); index += 4)
         {
-            for (std::size_t x = 2; x < 4; ++x)
-            {
-                quadrantArtwork.pixels[(y * 4 + x) * 4 + 3] = 0;
-            }
+            outlineArtwork.pixels[index + 0] = 255;
+            outlineArtwork.pixels[index + 1] = 255;
+            outlineArtwork.pixels[index + 2] = 255;
         }
+        outlineArtwork.pixels[(0u * 4u + 0u) * 4u + 3u] = 255;
 
         RingRenderPlan geometryPlan{};
         if (!Check(BuildRingRenderPlan(
@@ -884,14 +901,14 @@ namespace
             meterMaxima,
             0.05,
             geometryPlan),
-            "geometry-specific plan includes a full right-hand ability segment"))
+            "geometry-specific plan includes full health and ability with half armor"))
         {
             return false;
         }
 
         D3D11RingRenderer geometryRenderer;
-        if (!Check(geometryRenderer.Initialize(device, context, quadrantArtwork),
-            "D3D11 ring renderer initializes the transparent-quadrant artwork texture") )
+        if (!Check(geometryRenderer.Initialize(device, context, outlineArtwork),
+            "D3D11 ring renderer initializes front artwork with a transparent meter field") )
         {
             return false;
         }
@@ -927,7 +944,7 @@ namespace
             return geometryPixels.data() + y * geometryResult.rowPitchBytes + x * 4;
         };
         const std::uint8_t* geometryHealthPixel = geometryPixelAt(75, 53);
-        const std::uint8_t* geometryArmorPixel = geometryPixelAt(53, 75);
+        const std::uint8_t* geometryArmorPixel = geometryPixelAt(75, 75);
 
         if (!Check(geometryHealthPixel[0] > 150 && geometryHealthPixel[3] > 240,
             "transparent artwork alpha does not clip the geometry-driven health fill") ||
@@ -971,7 +988,7 @@ namespace
             return staticPixels.data() + y * staticResult.rowPitchBytes + x * 4;
         };
         const std::uint8_t* staticGeometryHealthPixel = staticGeometryPixelAt(75, 53);
-        const std::uint8_t* staticGeometryArmorPixel = staticGeometryPixelAt(53, 75);
+        const std::uint8_t* staticGeometryArmorPixel = staticGeometryPixelAt(75, 75);
 
         return Check(staticGeometryHealthPixel[0] > 150 &&
             staticGeometryHealthPixel[3] > 240,
