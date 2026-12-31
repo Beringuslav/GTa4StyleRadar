@@ -30,13 +30,15 @@ namespace gt4sr::runtime
         const ScriptHookVApi& api, int scaleformHandle) noexcept;
 
     // Underwater, HIDE_AIR_BAR performs Rockstar's rescale/handoff logic; then
-    // hide the ability clip it may have restored. Reapply while submerged.
+    // clear the multiplayer-visibility gate and hide the ability clip it may
+    // have restored. Reapply while submerged.
     bool ApplyOriginalMinimapUnderwaterVisibilityOverride(
         const ScriptHookVApi& api, int scaleformHandle,
         int* abilityMethodReturnHandle = nullptr) noexcept;
 
-    // On land, run the original air-hide/rescale handoff, then explicitly hide
-    // ability as in the modified MINIMAP.as contextual meter logic.
+    // On land, run the original air-hide/rescale handoff, clear the separate
+    // multiplayer-visibility gate, then hide ability as in the modified
+    // MINIMAP.as contextual meter logic.
     bool ApplyOriginalMinimapLandVisibilityOverride(
         const ScriptHookVApi& api, int scaleformHandle,
         int* abilityMethodReturnHandle = nullptr) noexcept;

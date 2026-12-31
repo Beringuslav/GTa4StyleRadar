@@ -343,14 +343,15 @@ int main()
     g_beginResult = 1;
     Check(ApplyOriginalMinimapUnderwaterVisibilityOverride(api, handle),
         "underwater visibility hides air and then any ability clip restored by air rescaling");
-    Check(g_calls.size() == 5,
-        "underwater visibility submits HIDE_AIR_BAR then SET_ABILITY_BAR_VISIBLE(false)");
+    Check(g_calls.size() == 8,
+        "underwater visibility hides air, clears the multiplayer gate, then hides ability");
     Check(methodNameAt(0, "HIDE_AIR_BAR") &&
-          methodNameAt(2, "SET_ABILITY_BAR_VISIBLE"),
-        "underwater visibility method order preserves original air rescaling before ability hide");
-    Check(g_calls.size() >= 4 && g_calls[3].hash == addBoolHash &&
-          g_calls[3].arguments.size() == 1 && g_calls[3].arguments[0] == 0,
-        "underwater ability visibility is explicitly set false after air hide");
+          methodNameAt(2, "SET_ABILITY_BAR_VISIBILITY_IN_MULTIPLAYER") &&
+          methodNameAt(5, "SET_ABILITY_BAR_VISIBLE"),
+        "underwater visibility preserves air rescaling before both ability visibility gates");
+    Check(g_calls.size() >= 7 && g_calls[6].hash == addBoolHash &&
+          g_calls[6].arguments.size() == 1 && g_calls[6].arguments[0] == 0,
+        "underwater ability visibility is explicitly set false after clearing the multiplayer gate");
 
     g_calls.clear();
     int underwaterReturnHandle = 0;
@@ -358,16 +359,17 @@ int main()
         api, handle, &underwaterReturnHandle),
         "underwater handoff can capture the ability visibility method result");
     Check(underwaterReturnHandle == static_cast<int>(g_returnHandle) &&
-        g_calls.size() == 5 && g_calls[4].hash == endReturnHash,
+        g_calls.size() == 8 && g_calls[7].hash == endReturnHash,
         "underwater handoff returns the Boolean ability method's asynchronous handle");
 
     g_calls.clear();
     Check(ApplyOriginalMinimapLandVisibilityOverride(api, handle),
         "land transition hides air, runs original rescale, then explicitly hides ability");
-    Check(g_calls.size() == 5 &&
+    Check(g_calls.size() == 8 &&
           methodNameAt(0, "HIDE_AIR_BAR") &&
-          methodNameAt(2, "SET_ABILITY_BAR_VISIBLE"),
-        "land transition submits HIDE_AIR_BAR before SET_ABILITY_BAR_VISIBLE(false)");
+          methodNameAt(2, "SET_ABILITY_BAR_VISIBILITY_IN_MULTIPLAYER") &&
+          methodNameAt(5, "SET_ABILITY_BAR_VISIBLE"),
+        "land transition clears multiplayer visibility before hiding the ability clip");
 
     g_calls.clear();
     int transitionReturnHandle = 0;
@@ -375,15 +377,17 @@ int main()
         api, handle, &transitionReturnHandle),
         "land handoff can capture the ability visibility method result");
     Check(transitionReturnHandle == static_cast<int>(g_returnHandle) &&
-        g_calls.size() == 5 && g_calls[4].hash == endReturnHash,
+        g_calls.size() == 8 && g_calls[7].hash == endReturnHash,
         "land handoff returns the Boolean ability method's asynchronous handle");
 
     g_calls.clear();
     Check(ApplyOriginalMinimapAbilityVisibilityOverride(api, handle),
         "land ability visibility is reasserted independently of the air handoff");
-    Check(g_calls.size() == 3 && methodNameAt(0, "SET_ABILITY_BAR_VISIBLE") &&
-          g_calls[1].hash == addBoolHash && g_calls[1].arguments[0] == 0,
-        "land reassertion submits only SET_ABILITY_BAR_VISIBLE(false)");
+    Check(g_calls.size() == 6 &&
+          methodNameAt(0, "SET_ABILITY_BAR_VISIBILITY_IN_MULTIPLAYER") &&
+          methodNameAt(3, "SET_ABILITY_BAR_VISIBLE") &&
+          g_calls[4].hash == addBoolHash && g_calls[4].arguments[0] == 0,
+        "land reassertion clears multiplayer visibility and submits SET_ABILITY_BAR_VISIBLE(false)");
 
     g_calls.clear();
     g_beginResult = 0;

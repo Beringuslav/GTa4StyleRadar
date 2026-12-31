@@ -45,6 +45,27 @@ namespace gt4sr::runtime
                 return 0;
             }
         }
+
+        bool HideAbilityClip(
+            const ScaleformNativeCalls& calls,
+            int scaleformHandle,
+            int* abilityMethodReturnHandle) noexcept
+        {
+            // The minimap Scaleform has a separate multiplayer-visibility
+            // gate. Clear it as well as the normal ability visibility flag;
+            // this is harmless in single-player and prevents the MP gate from
+            // restoring the horizontal clip.
+            (void)calls.CallBool(
+                scaleformHandle, "SET_ABILITY_BAR_VISIBILITY_IN_MULTIPLAYER", false);
+            if (abilityMethodReturnHandle != nullptr)
+            {
+                return calls.CallBoolReturning(
+                    scaleformHandle, "SET_ABILITY_BAR_VISIBLE", false,
+                    *abilityMethodReturnHandle);
+            }
+            return calls.CallBool(
+                scaleformHandle, "SET_ABILITY_BAR_VISIBLE", false);
+        }
     }
 
     ScaleformParameter ScaleformParameter::Boolean(bool value) noexcept
@@ -260,18 +281,8 @@ namespace gt4sr::runtime
     {
         ScaleformNativeCalls calls(api);
         const bool airHidden = calls.CallNoArgs(scaleformHandle, "HIDE_AIR_BAR");
-        bool abilityHidden = false;
-        if (abilityMethodReturnHandle != nullptr)
-        {
-            abilityHidden = calls.CallBoolReturning(
-                scaleformHandle, "SET_ABILITY_BAR_VISIBLE", false,
-                *abilityMethodReturnHandle);
-        }
-        else
-        {
-            abilityHidden = calls.CallBool(
-                scaleformHandle, "SET_ABILITY_BAR_VISIBLE", false);
-        }
+        const bool abilityHidden = HideAbilityClip(
+            calls, scaleformHandle, abilityMethodReturnHandle);
         return airHidden && abilityHidden;
     }
 
@@ -281,18 +292,8 @@ namespace gt4sr::runtime
     {
         ScaleformNativeCalls calls(api);
         const bool airHidden = calls.CallNoArgs(scaleformHandle, "HIDE_AIR_BAR");
-        bool abilityHidden = false;
-        if (abilityMethodReturnHandle != nullptr)
-        {
-            abilityHidden = calls.CallBoolReturning(
-                scaleformHandle, "SET_ABILITY_BAR_VISIBLE", false,
-                *abilityMethodReturnHandle);
-        }
-        else
-        {
-            abilityHidden = calls.CallBool(
-                scaleformHandle, "SET_ABILITY_BAR_VISIBLE", false);
-        }
+        const bool abilityHidden = HideAbilityClip(
+            calls, scaleformHandle, abilityMethodReturnHandle);
         return airHidden && abilityHidden;
     }
 
@@ -300,7 +301,7 @@ namespace gt4sr::runtime
         const ScriptHookVApi& api, int scaleformHandle) noexcept
     {
         ScaleformNativeCalls calls(api);
-        return calls.CallBool(scaleformHandle, "SET_ABILITY_BAR_VISIBLE", false);
+        return HideAbilityClip(calls, scaleformHandle, nullptr);
     }
 
     bool ApplyOriginalMinimapAirBarHide(
