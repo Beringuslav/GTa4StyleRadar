@@ -281,6 +281,19 @@ class MinimapScaleformInspectorTests(unittest.TestCase):
             for item in attachments
         }
         self.assertTrue(expected.issubset(actual))
+        by_call = {
+            (item["method"], item["symbol"]): item
+            for item in attachments
+        }
+        self.assertEqual(
+            by_call[("INITIALISE", "CONTENT")]["assignment_target"],
+            "this.CONTENT",
+        )
+        self.assertEqual(
+            by_call[("SETUP_HEALTH_ARMOUR", "HEALTH_ARMOUR_ABILITY_SMALL")]["assignment_target"],
+            "HEALTH_ARMOUR_ABILITY",
+        )
+        self.assertGreater(by_call[("INITIALISE", "CONTENT")]["line"], 0)
         self.assertEqual(
             report["setup_visibility_assignments"],
             [{"clip": "HEALTH_ARMOUR_ABILITY", "expression": "true"}],
@@ -312,6 +325,10 @@ class MinimapScaleformInspectorTests(unittest.TestCase):
             (by_symbol["nested"]["argument_count"], by_symbol["nested"]["instance"],
              by_symbol["nested"]["depth"]),
             (3, None, "calculateDepth(1, 2)"),
+        )
+        self.assertEqual(
+            by_symbol["nested"]["instance_expression"],
+            'makeName("a,b")',
         )
         self.assertNotIn("commented", by_symbol)
         self.assertNotIn("string", by_symbol)
