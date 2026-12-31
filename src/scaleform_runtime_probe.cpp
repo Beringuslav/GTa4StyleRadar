@@ -34,6 +34,11 @@ HMODULE g_owner=nullptr,g_scriptHookModule=nullptr;
 std::atomic<bool> g_running{false},g_registrationAttempted{false};
 std::atomic<bool> g_scriptRegisterCallCompleted{false},g_scriptMainEntered{false};
 std::atomic<bool> g_probeEnableDecisionResolved{false},g_probeEnabled{false};
+// Fail closed after the first in-game integration exposed broken artwork and
+// meter suppression. Keep the sampler/diagnostics available, but do not draw
+// over the game's radar or hide any original Scaleform HUD elements until the
+// complete replacement has passed visual validation.
+constexpr bool kGameplayOverlayEnabled=false;
 int g_minimapScaleformHandle=0;
 ULONGLONG g_lastMinimapScaleformRequest=0;
 bool IsGameplayRadarContext() noexcept {
@@ -166,12 +171,12 @@ void RunRadarStateSampler() {
    }
    lastMeterSample=now;
   }
-  visible=ShouldPublishGameplayOverlay(paletteReady,gameplayContext,playerPedAvailable);
+  visible=kGameplayOverlayEnabled&&ShouldPublishGameplayOverlay(paletteReady,gameplayContext,playerPedAvailable);
   // Reassert the original selective visibility controls during gameplay.
   // Underwater, hide air first (it runs the original rescale/handoff logic),
   // then hide ability if that handoff restored it. On land, reassert ability
   // visibility separately after the initial or surfacing handoff.
-   if(gameplayContext) {
+   if(kGameplayOverlayEnabled&&gameplayContext) {
     if(IsMinimapScaleformLoaded(now)) {
      if(visibilityMovieHandle!=g_minimapScaleformHandle) {
       visibilityMovieHandle=g_minimapScaleformHandle;
@@ -262,6 +267,10 @@ PublishRadarOverlayState(visible,h,a,third,healthColor,blue,thirdColor,separator
     AppendRuntimeLog(g_owner,meterLine);
     lastMeterDiagnostic=now;
    }
+  if(!kGameplayOverlayEnabled&&!logged) {
+   AppendRuntimeLog(g_owner,"[GTa4StyleRadar] gameplay_ring_overlay=fail_closed_after_visual_regression original_minimap_and_meters_preserved=1\\r\\n");
+   logged=true;
+  }
   if(visible&&!logged) {
    AppendRuntimeLog(g_owner,"[GTa4StyleRadar] gameplay_ring_overlay=directional_three_segment_visual_test_candidate segment_layout=health_right_armor_bottom_ability_left health_fill=top_to_bottom armor_fill=right_to_left ability_and_oxygen_fill=top_to_bottom color_source=GET_HUD_COLOUR health_source=GET_ENTITY_HEALTH armor_source=GET_PED_ARMOUR special_ability_source=native_primary_special_ability_structure_reader_on_land underwater_air_source=GET_PLAYER_UNDERWATER_TIME_REMAINING_over_dive_start_baseline original_meter_visibility=health_armour_hidden_and_ability_air_hidden_on_all_gameplay_contexts pause_gate=IS_PAUSE_MENU_ACTIVE+GET_PAUSE_MENU_STATE+fresh_script_snapshot\r\n");
    logged=true;
