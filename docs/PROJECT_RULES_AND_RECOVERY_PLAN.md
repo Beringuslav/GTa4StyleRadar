@@ -97,3 +97,12 @@ Do not re-enable the overlay merely because it compiles. The current custom shad
 The modified user-supplied `MINIMAP.as` findings are recorded in `docs/MINIMAP_AS_MODIFIED_SOURCE_NOTES.md`. Its `CONTENT.setMask(TIMELINE.mapMask)` proves only that this content clip receives that mask; it does not prove that separately attached blips, labels, satnav or status clips are descendants of the masked clip. Inspect actual target-build timeline ancestry and mask shape before claiming full clipping.
 
 This document is a requirements baseline, not a feature-completion claim. Update implementation status and evidence as each real capability is developed and verified.
+
+
+## 9. Continuity during an active work session
+
+- Do not end an active work session after a single status message when useful repository, code, test, or Actions work remains. Continue with the next concrete verification or implementation step in the same active session, and provide progress updates only at meaningful checkpoints.
+- A status update is not a completion condition. After reporting that an Action is running, continue checking its actual result when the active session permits; after a failure, inspect the failing job and logs, identify the cause, and correct it before unrelated work. After a successful run, verify the full workflow result before moving on.
+- Do not create another commit while the previous commit's required workflow is pending or failing. Keep the one-commit/one-Action discipline.
+- Be transparent about execution boundaries: work does not continue in the background after the response/session ends. Never promise background work or imply that an unobserved future check has already happened. If the current session must end before a long-running external Action completes, state its exact run and last verified status so it can be resumed accurately.
+- The user should be asked to perform an in-game test only at a genuine runtime-validation checkpoint, not as a substitute for analysis, implementation, automated tests, or Actions monitoring.
