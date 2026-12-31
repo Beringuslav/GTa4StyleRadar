@@ -17,7 +17,11 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from inspect_minimap_scaleform import extract_methods
+from inspect_minimap_scaleform import (
+    extract_display_list_attachments,
+    extract_display_list_operations,
+    extract_methods,
+)
 
 _REQUIRED_METHODS = (
     "REGISTER_MAP_LAYER",
@@ -64,6 +68,8 @@ def parse_symbol_table(source: str) -> dict[str, list[int]]:
 def analyze_main_map(source: str, symbols_source: str = "") -> dict[str, Any]:
     """Report the map movie's exposed methods and relevant timeline symbols."""
     methods = extract_methods(source)
+    display_list_attachments = extract_display_list_attachments(methods)
+    display_list_operations = extract_display_list_operations(methods)
     class_match = _CLASS_RE.search(source)
     symbols = parse_symbol_table(symbols_source)
 
@@ -95,6 +101,8 @@ def analyze_main_map(source: str, symbols_source: str = "") -> dict[str, Any]:
             for name in _EXPECTED_SYMBOLS
         },
         "mask_or_clip_methods": mask_methods,
+        "display_list_attachments": display_list_attachments,
+        "display_list_operations": display_list_operations,
         "blip_position_method_candidates": position_candidates,
         "missing_required_methods": missing_methods,
         "missing_expected_symbols": missing_symbols,
@@ -105,6 +113,7 @@ def analyze_main_map(source: str, symbols_source: str = "") -> dict[str, Any]:
         "limitations": [
             "The inputs must be exported from the target build's minimap_main_map.gfx.",
             "A symbol table proves symbol names exist, not their parent/child hierarchy.",
+            "Display-list records preserve direct ActionScript call receivers and arguments only; they do not infer parent/child ancestry or inherited masks.",
             "This tool does not reveal the engine's per-frame update order or blip clamp algorithm.",
             "This tool reports structure only; it does not patch GFX or prove runtime compatibility.",
         ],

@@ -145,7 +145,7 @@ The repository also includes `tools/inspect_minimap_main_map.py`. Export the tar
 python tools/inspect_minimap_main_map.py MINIMAP_MAIN_MAP.as symbols.csv
 ```
 
-It reports map/roads registration methods, component visibility methods, and whether the target symbol table contains `blipLayer`, `blipContainer`, and the square-mask symbols. It does not infer timeline hierarchy or patch the movie.
+It reports map/roads registration methods, component visibility methods, and whether the target symbol table contains `blipLayer`, `blipContainer`, and the square-mask symbols. It also reports direct ActionScript display-list attachment and mutation calls, including each receiver and raw argument expression, so `attachMovie`, `addChild`, `setMask`, and removal paths can be reviewed together. These records are call-site evidence only: they do not infer timeline hierarchy, inherited masks, or engine-side display-list wiring, and the tool does not patch the movie.
 
 ## Read-only inspector
 

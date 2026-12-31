@@ -68,6 +68,30 @@ class MinimapMainMapInspectorTests(unittest.TestCase):
         self.assertEqual(report["missing_expected_symbols"], [])
         self.assertEqual(report["blip_position_method_candidates"], [])
 
+    def test_reports_display_list_attachments_and_mutation_calls(self):
+        source = SAMPLE.replace(
+            "    function REGISTER_MAP_LAYER(_MAP) {}",
+            "    function REGISTER_MAP_LAYER(_MAP) {\n"
+            '        this.blipLayer = this.attachMovie("blipLayer", "blipLayer", 1);\n'
+            "        this.blipContainer.addChild(this.blipLayer);\n"
+            "        this.blipLayer.setMask(this.mapMask);\n"
+            "    }",
+        )
+        report = analyze_main_map(source, QUOTED_SYMBOLS)
+        attachments = report["display_list_attachments"]
+        self.assertEqual(len(attachments), 1)
+        self.assertEqual(attachments[0]["method"], "REGISTER_MAP_LAYER")
+        self.assertEqual(attachments[0]["assignment_target"], "this.blipLayer")
+        self.assertEqual(attachments[0]["target"], "this")
+        self.assertEqual(attachments[0]["symbol"], "blipLayer")
+        operations = report["display_list_operations"]
+        add_child = next(item for item in operations if item["operation"] == "addChild")
+        set_mask = next(item for item in operations if item["operation"] == "setMask")
+        self.assertEqual(add_child["receiver"], "this.blipContainer")
+        self.assertEqual(add_child["arguments"], ["this.blipLayer"])
+        self.assertEqual(set_mask["receiver"], "this.blipLayer")
+        self.assertEqual(set_mask["arguments"], ["this.mapMask"])
+
     def test_reports_position_method_candidates_when_present(self):
         source = SAMPLE.replace(
             "    function SET_BITMAP_MAP_ON(txd, xpos, ypos) {}",

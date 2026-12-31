@@ -413,7 +413,7 @@ def _string_literal_value(expression: str) -> str | None:
     return match.group(2) if match else None
 
 
-def _extract_display_list_attachments(
+def extract_display_list_attachments(
     methods: dict[str, dict[str, Any]],
 ) -> list[dict[str, Any]]:
     """Report explicit attachMovie calls without inferring their parent chains."""
@@ -472,7 +472,7 @@ def _extract_display_list_attachments(
     return attachments
 
 
-def _extract_display_list_operations(
+def extract_display_list_operations(
     methods: dict[str, dict[str, Any]],
 ) -> list[dict[str, Any]]:
     """Report direct display-list mutation calls without inferring ancestry."""
@@ -511,8 +511,8 @@ def analyze_source(source: str, source_path: str = "<memory>") -> dict[str, Any]
     initialise_body = methods.get("INITIALISE", {}).get("body", "")
     type_three_layout = _extract_health_type_three_layout(setup_body)
     mask_contract = _extract_mask_contract(initialise_body, methods)
-    display_list_attachments = _extract_display_list_attachments(methods)
-    display_list_operations = _extract_display_list_operations(methods)
+    display_list_attachments = extract_display_list_attachments(methods)
+    display_list_operations = extract_display_list_operations(methods)
     setup_visibility_assignments = _extract_visibility_assignments(setup_body)
 
     features = {
