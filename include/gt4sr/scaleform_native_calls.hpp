@@ -41,8 +41,8 @@ namespace gt4sr::runtime
         static ScaleformParameter Float(float value) noexcept;
     };
 
-    // Hide health/armour every gameplay frame. On land, preserve the ability
-    // clip because its rendered fill is the current read-only value source.
+    // Preserve the modified MINIMAP.as split visibility semantics:
+    // this setter affects health/armour, not the ability group.
     bool ApplyOriginalMinimapHealthArmorVisibilityOverride(
         const ScriptHookVApi& api, int scaleformHandle) noexcept;
 
@@ -51,8 +51,13 @@ namespace gt4sr::runtime
     bool ApplyOriginalMinimapUnderwaterVisibilityOverride(
         const ScriptHookVApi& api, int scaleformHandle) noexcept;
 
-    // Call once after surfacing (or after a minimap movie reload) to hide air
-    // and let the original ability clip return for read-only sampling.
+    // On land, run the original air-hide/rescale handoff, then explicitly hide
+    // ability as in the modified MINIMAP.as contextual meter logic.
+    bool ApplyOriginalMinimapLandVisibilityOverride(
+        const ScriptHookVApi& api, int scaleformHandle) noexcept;
+    bool ApplyOriginalMinimapAbilityVisibilityOverride(
+        const ScriptHookVApi& api, int scaleformHandle) noexcept;
+
     bool ApplyOriginalMinimapAirBarHide(
         const ScriptHookVApi& api, int scaleformHandle) noexcept;
 

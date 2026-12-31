@@ -255,26 +255,12 @@ void OnPresent(void* opaque) noexcept{
  const radar::Rgba8 airWarning=Unpack(airWarningColor.load(std::memory_order_relaxed));
  const double publishedThird=
   double(thirdSegmentRatio.load(std::memory_order_relaxed))/10000.0;
- double sampledAbility=0.0;
- bool hasAbilitySample=false;
- if(airContext) {
-  if(thirdMeterReadback.cropSize!=0)ResetThirdMeterReadback();
- } else {
-  const radar::MeterColorCandidate abilityCandidate{baseThirdColor};
-  hasAbilitySample=UpdateThirdMeterSample(
-   device.Get(),context.Get(),back.Get(),vp.TopLeftX+cx,vp.TopLeftY+cy,
-   mapRadius,&abilityCandidate,1,sampledAbility);
- }
- if(airContext||!hasAbilitySample) {
-  sampledAbilityValid.store(false,std::memory_order_release);
- } else {
-  sampledAbilityRatio.store(static_cast<std::uint32_t>(
-   std::lround(std::clamp(sampledAbility,0.0,1.0)*10000.0)),
-   std::memory_order_relaxed);
-  sampledAbilityValid.store(true,std::memory_order_release);
- }
- const double tv=airContext?publishedThird:
-  (hasAbilitySample?sampledAbility:publishedThird);
+ // The third segment is driven by the native special-ability reader on
+ // land and by the per-dive oxygen source underwater. Never sample the
+ // original rectangular ability bar from the back buffer.
+ if(thirdMeterReadback.cropSize!=0)ResetThirdMeterReadback();
+ sampledAbilityValid.store(false,std::memory_order_release);
+ const double tv=publishedThird;
  const radar::Rgba8 renderedThirdColor=airContext
   ?radar::SelectAirMeterColor(tv,baseThirdColor,airWarning)
   :baseThirdColor;

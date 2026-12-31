@@ -183,10 +183,19 @@ int main()
         "underwater ability visibility is explicitly set false after air hide");
 
     g_calls.clear();
-    Check(ApplyOriginalMinimapAirBarHide(api, handle),
-        "surfacing transition hides the air clip once and restores the original ability handoff");
-    Check(g_calls.size() == 2 && methodNameAt(0, "HIDE_AIR_BAR"),
-        "surfacing transition submits only the original HIDE_AIR_BAR method");
+    Check(ApplyOriginalMinimapLandVisibilityOverride(api, handle),
+        "land transition hides air, runs original rescale, then explicitly hides ability");
+    Check(g_calls.size() == 5 &&
+          methodNameAt(0, "HIDE_AIR_BAR") &&
+          methodNameAt(2, "SET_ABILITY_BAR_VISIBLE"),
+        "land transition submits HIDE_AIR_BAR before SET_ABILITY_BAR_VISIBLE(false)");
+
+    g_calls.clear();
+    Check(ApplyOriginalMinimapAbilityVisibilityOverride(api, handle),
+        "land ability visibility is reasserted independently of the air handoff");
+    Check(g_calls.size() == 3 && methodNameAt(0, "SET_ABILITY_BAR_VISIBLE") &&
+          g_calls[1].hash == addBoolHash && g_calls[1].arguments[0] == 0,
+        "land reassertion submits only SET_ABILITY_BAR_VISIBLE(false)");
 
     g_calls.clear();
     g_beginResult = 0;

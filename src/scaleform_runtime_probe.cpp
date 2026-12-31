@@ -5,6 +5,7 @@
 #include "gt4sr/radar_meter_color.hpp"
 #include "gt4sr/radar_overlay_visibility.hpp"
 #include "gt4sr/scaleform_native_calls.hpp"
+#include "gt4sr/special_ability_meter_reader.hpp"
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -68,6 +69,7 @@ bool ReadHudColor(int index,radar::Rgba8& color) noexcept {
  return true;
 }
 void RunRadarStateSampler() {
+ SpecialAbilityMeterReader abilityMeterReader;
  radar::Rgba8 green{},blue{},lightBlue{},yellow{},red{};
  bool paletteReady=false;
  const radar::Rgba8 separator{0,0,0,255};
@@ -81,6 +83,7 @@ void RunRadarStateSampler() {
  std::uint64_t divePed=0;
  bool underwaterContextPrevious=false;
  bool playerPedAvailable=false;
+ bool abilityReaderValid=false;
  int visibilityMovieHandle=0;
  bool visibilityContextKnown=false,lastAppliedUnderwater=false;
  while(g_running.load(std::memory_order_acquire)) {
@@ -141,13 +144,17 @@ void RunRadarStateSampler() {
     } else {
      diveStartRemainingSeconds=0.0;
      divePed=ped;
-     third=0.0;
+     SpecialAbilityMeter abilityMeter{};
+     abilityReaderValid=abilityMeterReader.Read(static_cast<int>(player),abilityMeter);
+     third=abilityReaderValid?abilityMeter.normalized:0.0;
     }
+    if(underwaterContext)abilityReaderValid=false;
     underwaterContextPrevious=underwaterContext;
     thirdColor=underwaterContext?lightBlue:yellow;
    } else {
     underwaterContext=false;
     underwaterContextPrevious=false;
+    abilityReaderValid=false;
     diveStartRemainingSeconds=0.0;
     divePed=0;
     h=0.0;
@@ -173,7 +180,7 @@ void RunRadarStateSampler() {
      if(!visibilityContextKnown) {
       thirdVisibilityQueued=underwaterContext
        ?ApplyOriginalMinimapUnderwaterVisibilityOverride(g_api,g_minimapScaleformHandle)
-       :ApplyOriginalMinimapAirBarHide(g_api,g_minimapScaleformHandle);
+       :ApplyOriginalMinimapLandVisibilityOverride(g_api,g_minimapScaleformHandle);
       if(thirdVisibilityQueued) {
        lastAppliedUnderwater=underwaterContext;
        visibilityContextKnown=true;
@@ -183,15 +190,18 @@ void RunRadarStateSampler() {
        g_api,g_minimapScaleformHandle);
       if(thirdVisibilityQueued)lastAppliedUnderwater=true;
      } else if(lastAppliedUnderwater) {
-      thirdVisibilityQueued=ApplyOriginalMinimapAirBarHide(g_api,g_minimapScaleformHandle);
+      thirdVisibilityQueued=ApplyOriginalMinimapLandVisibilityOverride(g_api,g_minimapScaleformHandle);
       if(thirdVisibilityQueued)lastAppliedUnderwater=false;
+     } else {
+      thirdVisibilityQueued=ApplyOriginalMinimapAbilityVisibilityOverride(
+       g_api,g_minimapScaleformHandle);
      }
      const bool healthArmorQueued=ApplyOriginalMinimapHealthArmorVisibilityOverride(
       g_api,g_minimapScaleformHandle);
      if((thirdVisibilityQueued||healthArmorQueued)&&!visibilityLogged) {
       char visibilityLine[384]{};
       std::snprintf(visibilityLine,sizeof(visibilityLine),
-       "[GTa4StyleRadar] original_minimap_meters=visibility_requests scaleform_handle=%d handle_origin=REQUEST_SCALEFORM_MOVIE handle_loaded=1 health_armour_setter_queued=%u third_visibility_queued=%u underwater=%u land_ability_clip=preserved_for_read_only_sampling active_game_movie_identity=unverified active_movie_visual_effect=unverified\r\n",
+       "[GTa4StyleRadar] original_minimap_meters=visibility_requests scaleform_handle=%d handle_origin=REQUEST_SCALEFORM_MOVIE handle_loaded=1 health_armour_setter_queued=%u third_visibility_queued=%u underwater=%u land_ability_clip=hidden_after_original_air_handoff active_game_movie_identity=unverified active_movie_visual_effect=unverified\r\n",
        g_minimapScaleformHandle,healthArmorQueued?1U:0U,thirdVisibilityQueued?1U:0U,underwaterContext?1U:0U);
       AppendRuntimeLog(g_owner,visibilityLine);
       visibilityLogged=true;
@@ -206,18 +216,18 @@ void RunRadarStateSampler() {
    }
 PublishRadarOverlayState(visible,h,a,third,healthColor,blue,thirdColor,separator,underwaterContext,red);
   if(now-lastMeterDiagnostic>=5000) {
-   double sampledAbility=0.0;
-   const bool hasSample=GetRadarOverlayAbilitySample(sampledAbility);
+   const double sampledAbility=third;
+   const bool hasSample=abilityReaderValid;
    char meterLine[384]{};
    std::snprintf(meterLine,sizeof(meterLine),
     "[GTa4StyleRadar] meter_snapshot visible=%u health=%.4f armor=%.4f third=%.4f third_source=%s ability_sample_valid=%u ability_sample=%.4f underwater=%u player_ped_available=%u\r\n",
-    visible?1U:0U,h,a,third,underwaterContext?"per_dive_remaining_breath":"original_ability_pixel_sample",
+    visible?1U:0U,h,a,third,underwaterContext?"per_dive_remaining_breath":"native_special_ability_struct",
     hasSample?1U:0U,sampledAbility,underwaterContext?1U:0U,playerPedAvailable?1U:0U);
    AppendRuntimeLog(g_owner,meterLine);
    lastMeterDiagnostic=now;
   }
   if(visible&&!logged) {
-   AppendRuntimeLog(g_owner,"[GTa4StyleRadar] gameplay_ring_overlay=directional_three_segment_visual_test_candidate segment_layout=health_right_armor_bottom_ability_left health_fill=top_to_bottom armor_fill=right_to_left ability_and_oxygen_fill=top_to_bottom color_source=GET_HUD_COLOUR health_source=GET_ENTITY_HEALTH armor_source=GET_PED_ARMOUR special_ability_source=original_SET_ABILITY_BAR_read_only_frame_sample_on_land underwater_air_source=GET_PLAYER_UNDERWATER_TIME_REMAINING_over_dive_start_baseline original_meter_visibility=health_armour_request_air_and_ability_hidden_underwater_ability_clip_preserved_on_land pause_gate=IS_PAUSE_MENU_ACTIVE+GET_PAUSE_MENU_STATE+fresh_script_snapshot\r\n");
+   AppendRuntimeLog(g_owner,"[GTa4StyleRadar] gameplay_ring_overlay=directional_three_segment_visual_test_candidate segment_layout=health_right_armor_bottom_ability_left health_fill=top_to_bottom armor_fill=right_to_left ability_and_oxygen_fill=top_to_bottom color_source=GET_HUD_COLOUR health_source=GET_ENTITY_HEALTH armor_source=GET_PED_ARMOUR special_ability_source=native_primary_special_ability_structure_reader_on_land underwater_air_source=GET_PLAYER_UNDERWATER_TIME_REMAINING_over_dive_start_baseline original_meter_visibility=health_armour_hidden_and_ability_air_hidden_on_all_gameplay_contexts pause_gate=IS_PAUSE_MENU_ACTIVE+GET_PAUSE_MENU_STATE+fresh_script_snapshot\r\n");
    logged=true;
   }
   g_api.Wait(0);

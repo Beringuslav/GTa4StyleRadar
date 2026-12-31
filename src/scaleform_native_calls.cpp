@@ -147,11 +147,27 @@ namespace gt4sr::runtime
         return airHidden && abilityHidden;
     }
 
-    bool ApplyOriginalMinimapAirBarHide(
+    bool ApplyOriginalMinimapLandVisibilityOverride(
         const ScriptHookVApi& api, int scaleformHandle) noexcept
     {
         ScaleformNativeCalls calls(api);
-        return calls.CallNoArgs(scaleformHandle, "HIDE_AIR_BAR");
+        const bool airHidden = calls.CallNoArgs(scaleformHandle, "HIDE_AIR_BAR");
+        const bool abilityHidden = calls.CallBool(
+            scaleformHandle, "SET_ABILITY_BAR_VISIBLE", false);
+        return airHidden && abilityHidden;
+    }
+
+    bool ApplyOriginalMinimapAbilityVisibilityOverride(
+        const ScriptHookVApi& api, int scaleformHandle) noexcept
+    {
+        ScaleformNativeCalls calls(api);
+        return calls.CallBool(scaleformHandle, "SET_ABILITY_BAR_VISIBLE", false);
+    }
+
+    bool ApplyOriginalMinimapAirBarHide(
+        const ScriptHookVApi& api, int scaleformHandle) noexcept
+    {
+        return ApplyOriginalMinimapLandVisibilityOverride(api, scaleformHandle);
     }
 
 }
