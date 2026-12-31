@@ -22,17 +22,19 @@ This is an analysis record, not a replacement implementation of Rockstar's Scale
 - `healthType == 1`: attaches `HEALTH_ARMOUR_ABILITY_SMALL`; stall warning is made visible when present.
 - `healthType == 2 || healthType == 3`: attaches `HEALTH_ARMOUR_ABILITY_BIG`; stall warning is hidden when present.
 - `healthType == 3`: removes the just-attached status clip and attaches `GOLF` instead.
-- For every type other than 3, it initializes the wanted overlay, damage visibility, HUD colours, and references to the nested health, armour, ability, and air clips.
-- The method initializes the air, health, armour, ability, trough, glow and warning clip states; sets current fill widths from the saved values; rescales the bars; makes `HEALTH_ARMOUR_ABILITY` visible; and attaches a separate `satnav` clip at (10, 103), initially hidden.
+- For every type other than 3, the original source initializes the wanted overlay, damage visibility, HUD colours, and references to the nested health, armour, ability, and air clips.
+- The original source initializes the air, health, armour, ability, trough, glow and warning clip states; sets current fill widths from the saved values; rescales the bars; and makes `HEALTH_ARMOUR_ABILITY` visible. The modified source changes that visibility assignment to `false`. Both versions attach a separate `satnav` clip at (10, 103), initially hidden.
 
 The source's `GOLF` branch is important: it is not evidence that type 3 is a clean, meter-free replacement. The user's separate JPEXS inventory reports major health/armour/ability/air groups inside `GOLF`; keep that inventory in mind and do not claim that `SETUP_HEALTH_ARMOUR(3)` suppresses the meters.
+- The original and modified source both retain the `CONTENT.setMask(TIMELINE.mapMask)` initialization and the empty `MOVE_MAPMASKSQUARE(isVisible)` method. The modified file also omits the original `SONAR` implementation and changes the two visibility behaviors described above. No complete line-by-line diff of every other method is recorded here; do not assume unchanged behavior outside the compared methods.
+
 
 ## Exact visibility semantics — do not conflate these methods
 
 The pasted method bodies establish distinct behavior:
 
-- `HIDE_HEALTH_ARMOUR()` sets `HEALTH_ARMOUR_BAR_MC._visible = false` when the clip is currently visible.
-- `SHOW_HEALTH_ARMOUR()` sets `HEALTH_ARMOUR_BAR_MC._visible = true` when the clip is currently hidden. It does **not** permanently force the property to false.
+- In the original source, `HIDE_HEALTH_ARMOUR()` sets `HEALTH_ARMOUR_BAR_MC._visible = false`; `SHOW_HEALTH_ARMOUR()` restores it to `true`.
+- In the modified source, `SHOW_HEALTH_ARMOUR()` also sets `HEALTH_ARMOUR_BAR_MC._visible = false`. This is a material behavioral difference, not a harmless rename: a caller expecting the method to restore the bars will keep them hidden.
 - `SET_HEALTH_ARMOUR_BAR_VISIBLE(_vis)` sets `HEALTH_ARMOUR_BAR_MC._visible = Boolean(_vis)` when that clip exists. For the ability group it only sets `ABILITY_BAR_MC._visible` when `_vis == true` and the single-player / ability-enabled condition passes. Passing false does not explicitly hide the ability group in this method.
 - `SET_ABILITY_BAR_VISIBLE(isVisible)` separately handles ability visibility, including tweening, queued visibility during flashing, and returning a success boolean.
 - `SET_AIR_BAR(newAirValue)` shows the air group and hides the ability group; at zero it schedules a delayed fade/hide. Values below 33 activate the red air warning.
@@ -73,7 +75,7 @@ The same class contains methods for:
 
 - satnav attachment, direction icon lookup, distance formatting, and visibility;
 - depth gauge and underwater distance text;
-- sonar sweep;
+- sonar sweep in the original source; the modified source omits the `SONAR` implementation;
 - wanted-level radius drawing and wanted overlay flashing;
 - blip labels, death blips, flashing, removal, and radius-blip colouring;
 - crosshair visibility;
@@ -102,7 +104,7 @@ This is a research hypothesis, not a proven root cause. Confirm which display ob
 
 ## Remaining evidence needed
 
-- The original (unmodified) `MINIMAP.as` source for a line-by-line comparison against this modified version.
+- A complete method-by-method diff of the already user-supplied original and modified `MINIMAP.as` sources. The confirmed differences currently recorded are the hidden `HEALTH_ARMOUR_ABILITY` setup state, the inverted `SHOW_HEALTH_ARMOUR()` behavior, and omission of the original `SONAR` implementation; the rest must not be presumed identical.
 - Target-matched `minimap.gfx` and relevant timeline/symbol export to verify `mapMask` shape, bounds, parentage, and alpha/compositing.
 - Exact display-list ancestry for `CONTENT`, map imagery, blip layers, labels, satnav, and status clips.
 - Target-build evidence for native-side Scaleform method calls and argument contracts, if the implementation needs to invoke those methods directly.
