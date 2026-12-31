@@ -10,7 +10,7 @@ GTA V/
     └── radarringback.png
 ```
 
-The ASI resolves both PNGs relative to its own module path. The files are separate authored artwork layers and must be preserved as supplied. `radardisc.png` is the front artwork. `radarringback.png` is the filled, semi-transparent backing artwork drawn underneath it.
+The ASI resolves both PNGs relative to its own module path. The files are separate authored artwork layers and must be preserved as supplied. `radardisc.png` is the front artwork. `radarringback.png` is the filled, semi-transparent backing artwork drawn underneath it. Both supplied PNGs are square 256×256 images and must retain that shared canvas size unless the user supplies a replacement pair.
 
 **Important correction:** the current front `radardisc.png` does not have the old white background/white field. Do not use a white-RGB threshold, white-pixel radius estimate, or a white-field fallback to interpret this asset. The front artwork is not a white meter stencil.
 
