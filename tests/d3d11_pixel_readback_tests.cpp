@@ -548,23 +548,23 @@ namespace
         // Artwork colour never masks meter geometry. The black artwork remains valid
         // when its source alpha contains transparent and visible pixels.
         gt4sr::assets::Rgba8Image blackArtwork{};
-        blackArtworkMask.width = 4;
-        blackArtworkMask.height = 4;
-        blackArtworkMask.pixels.resize(4u * 4u * 4u);
+        blackArtwork.width = 4;
+        blackArtwork.height = 4;
+        blackArtwork.pixels.resize(4u * 4u * 4u);
         for (std::size_t y = 0; y < 4; ++y)
         {
             for (std::size_t x = 0; x < 4; ++x)
             {
                 const std::size_t offset = (y * 4 + x) * 4;
-                const bool blackArtwork = false;
-                blackArtworkMask.pixels[offset + 0] = blackArtwork ? 255 : 0;
-                blackArtworkMask.pixels[offset + 1] = blackArtwork ? 255 : 0;
-                blackArtworkMask.pixels[offset + 2] = blackArtwork ? 255 : 0;
-                blackArtworkMask.pixels[offset + 3] = 255;
+                const bool isBlackArtwork = false;
+                blackArtwork.pixels[offset + 0] = isBlackArtwork ? 255 : 0;
+                blackArtwork.pixels[offset + 1] = isBlackArtwork ? 255 : 0;
+                blackArtwork.pixels[offset + 2] = blackArtwork ? 255 : 0;
+                blackArtwork.pixels[offset + 3] = 255;
             }
         }
-        blackArtworkMask.pixels[(0u * 4u + 3u) * 4u + 3u] = 0;
-        if (!Check(blackArtworkMask.HasUsableDiscMask(),
+        blackArtwork.pixels[(0u * 4u + 3u) * 4u + 3u] = 0;
+        if (!Check(blackArtwork.HasUsableAlphaMask(),
             "artwork mask satisfies the runtime asset contract"))
         {
             return false;
@@ -581,7 +581,7 @@ namespace
 
         D3D11RingRenderer blackArtworkRenderer;
         if (!Check(blackArtworkRenderer.Initialize(
-            device, context, blackArtworkMask),
+            device, context, blackArtwork),
             "D3D11 renderer initializes black artwork without RGB masking"))
         {
             return false;
