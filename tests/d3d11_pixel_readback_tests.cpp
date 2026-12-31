@@ -559,7 +559,7 @@ namespace
                 const bool isBlackArtwork = false;
                 blackArtwork.pixels[offset + 0] = isBlackArtwork ? 255 : 0;
                 blackArtwork.pixels[offset + 1] = isBlackArtwork ? 255 : 0;
-                blackArtwork.pixels[offset + 2] = blackArtwork ? 255 : 0;
+                blackArtwork.pixels[offset + 2] = isBlackArtwork ? 255 : 0;
                 blackArtwork.pixels[offset + 3] = 255;
             }
         }
