@@ -30,7 +30,7 @@ namespace gt4sr::radar
                 float4 position : SV_POSITION;
                 float4 color : TEXCOORD0;
                 float2 uv : TEXCOORD1;
-                float sampleTextureColor : TEXCOORD2;
+                float sampleTextureMode : TEXCOORD2;
             };
 
             VertexOutput VSMain(VertexInput input)
@@ -50,7 +50,7 @@ namespace gt4sr::radar
                 float4 position : SV_POSITION;
                 float4 color : TEXCOORD0;
                 float2 uv : TEXCOORD1;
-                float sampleTextureColor : TEXCOORD2;
+                float sampleTextureMode : TEXCOORD2;
             };
 
             Texture2D alphaMaskTexture : register(t0);
