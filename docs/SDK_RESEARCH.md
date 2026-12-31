@@ -314,27 +314,28 @@ Evidence status: official product-page support statement and public SDK declarat
 
 The current runtime resolves these six required Script Hook V exports: `scriptWait`, `scriptRegister`, `scriptUnregister`, `nativeInit`, `nativePush64`, and `nativeCall`. The two Present callback exports, `presentCallbackRegister` and `presentCallbackUnregister`, are optional. If the required exports are missing, the script thread is not registered. If the optional Present pair is missing, the overlay callback is not registered.
 
-The diagnostics worker waits briefly for `ScriptHookV.dll`, resolves the exports, registers the Present callback when available, and registers the script thread after `DllMain` has returned. The script thread samples health, armor and HUD palette colours. It checks pause-menu state, radar-hidden state and minimap-rendering state before publishing the ring as visible. The D3D11 callback reads that snapshot, obtains the swap chain's device/context/backbuffer and attempts to draw the ASI-owned ring.
+The diagnostics worker waits briefly for `ScriptHookV.dll`, resolves the exports, registers the Present callback when available, and registers the script thread after `DllMain` has returned. The script thread samples health, armour, HUD palette colours and underwater context. On land it uses a read-only special-ability structure reader based on public ScriptHookVDotNet research approved by the user; underwater it samples remaining breath time and normalizes it against the first valid sample of the current dive. This underwater baseline is a prototype estimate, not a verified target-HUD percentage. The reader reports detailed resolution and read status and contains structured exceptions from its build-sensitive accessor calls.
+
+The Present callback can be registered and invoked, but the compile-time `kGameplayOverlayEnabled=false` safety gate keeps the published gameplay-visible state false. It therefore does not draw the ASI-owned ring. The same gate prevents the Scaleform movie request and all meter-visibility method submissions. Original HUD meters remain untouched.
 
 Current limitations:
-- The callback and its gameplay-only timing have not been verified visually in game.
-- The current visibility predicate is not a complete classifier for every frontend, expanded-radar, interior or pause-map state.
-- The ring is positioned using the supplied small-radar mask layout; expanded-radar positioning is not implemented.
-- Health and armor values are sampled through public read natives. The low-health colour transition is currently selected by a code threshold rather than read from the exact active original meter colour.
-- The special-ability percentage has no verified read-only source; its segment remains empty on land.
-- Underwater, the current prototype does not read or normalize remaining breath time. GET_PLAYER_UNDERWATER_TIME_REMAINING returns seconds, not a percentage, and no verified maximum-time getter or target-HUD normalized value is available to this runtime. The third segment therefore remains empty. The original Scaleform air clip remains visible and untouched.
-- The `radardisc.png` file is decoded as a bounded square RGBA8 texture and its alpha is applied to the ASI-owned ring. It does not clip the original map, blips or GPS.
-- The Present callback draws an overlay only. It does not reposition or clip the original radar.
-- No original minimap Scaleform movie is requested. No HIDE/SHOW or other meter-visibility method is called.
-- The runtime log reports whether the optional Present callback was registered; registration is not proof of correct in-game rendering.
+- The callback's invocation and gameplay-only timing have not been visually verified in game.
+- The visibility predicate is not a complete classifier for every frontend, expanded-radar, interior or pause-map state.
+- The dormant ring geometry is based on the supplied small-radar mask layout; expanded-radar positioning and verified alignment with the original map are not implemented.
+- Health and armour samples are read-only native values. The renderer's colour/fill treatment has not been validated against the original GTA V meter artwork.
+- The special-ability reader is build-sensitive. Signature uniqueness, executable target checks and SEH fault containment do not prove compatibility with every Legacy executable.
+- The underwater baseline is not a verified maximum breath capacity and must not be presented as an exact original air-meter value.
+- The decoded `radardisc.png` alpha and runtime-measured white meter-field radius are inputs to the dormant ASI renderer only. They do not clip the original map, blips, labels or GPS.
+- The Present callback is an overlay path, not a hook into the original radar renderer. It does not reposition or clip the original radar.
+- The current gameplay overlay remains fail-closed. No original minimap Scaleform movie is requested and no original meter visibility method is called while the gate is false.
 
-The current callback integration is a development step, not a game-test-ready radar replacement. Do not prepare a test package until the actual user-supplied alpha mask is visually validated, the full-radar positioning/rendering path is established, the special-ability source is resolved, and the callback lifecycle has reached its required verification gates.
+This remains a diagnostics prototype, not a game-test-ready radar replacement. Do not prepare a test package until the original-map clipping path is established, the radial meter sources and rendering are complete, the replacement matches original GTA V visual quality at actual display scale, and original horizontal meters can be suppressed without breaking unrelated HUD behavior.
 
 ### Underwater air meter native evidence
 
-The public GTA V native catalogue lists GET_PLAYER_UNDERWATER_TIME_REMAINING(Player), hash 0xA1FCF8E6AF40B731, with a float return measured in seconds. IS_PED_SWIMMING_UNDER_WATER(Ped), hash 0xC024869A53992F34, is a candidate context signal for distinguishing underwater air from the land-based special-ability segment. Neither native is currently used by the runtime.
+The runtime currently calls GET_PLAYER_UNDERWATER_TIME_REMAINING(Player), hash 0xA1FCF8E6AF40B731, for remaining seconds and IS_PED_SWIMMING_UNDER_WATER(Ped), hash 0xC024869A53992F34, as the underwater-context signal. It records the first valid remaining-time sample of each dive as a temporary baseline and normalizes subsequent samples against it.
 
-The native returns remaining seconds, not a normalized percentage. No public getter for the player's maximum underwater time was found. The current runtime deliberately does not convert those seconds into a meter ratio using a maximum observed on the surface or a guessed capacity. The original target `MINIMAP.as` contains a `SET_AIR_BAR(newAirValue)` method, but the standalone engine-side caller and its normalized argument source still need to be established. Until that is verified, the third segment remains empty and the original Scaleform air clip is left untouched.
+This is not a verified maximum breath capacity or a proven match for the original HUD's normalized air value. No public getter for the player's maximum underwater time has been established. The original target `MINIMAP.as` contains `SET_AIR_BAR(newAirValue)`, but its engine-side caller and normalized argument source remain unverified. The current fail-closed gate means this sample is diagnostic only; the original Scaleform air clip is not hidden and the replacement oxygen segment is not drawn.
 
 References:
 - GET_PLAYER_UNDERWATER_TIME_REMAINING: https://lsmp.gg/docs/natives/player/get-player-underwater-time-remaining
@@ -344,9 +345,11 @@ References:
 
 ### Original minimap Scaleform research boundary
 
-The user's ActionScript exports and public method catalogs remain useful for understanding the original meter clips and update methods. They do not prove that a Scaleform handle requested by an external ASI is the active game-owned HUD movie. The current runtime does not request `REQUEST_SCALEFORM_MOVIE("minimap")`, does not call `HIDE_HEALTH_ARMOUR` or `SHOW_HEALTH_ARMOUR`, and does not write meter values.
+The user supplied complete original and modified `MINIMAP.as` sources in the project conversation. The modified source shows `CONTENT.setMask(TIMELINE.mapMask)` during initialization, but does not establish that separately attached blips, labels, satnav or status clips are descendants of `CONTENT` or receive the same mask. The source pair should be compared directly; the modified-source findings are preserved in `docs/MINIMAP_AS_MODIFIED_SOURCE_NOTES.md`.
 
-Continue treating the original Scaleform as the preferred presentation path for health, armor, special-ability and air. The current runtime does not call original meter methods and does not read the normalized underwater-air value; the third segment remains empty. Before any runtime Scaleform interaction is added, establish the exact target-build movie identity and prove that the intended method affects only the desired gameplay-HUD elements while preserving satnav, air behavior, aircraft indicators, movie restarts and the pause-menu map. Do not repeat the earlier HIDE/SHOW diagnostic; it is not part of the current workflow.
+Public ScriptHookVDotNet research indicates that `REQUEST_SCALEFORM_MOVIE_INSTANCE` is an alias of `REQUEST_SCALEFORM_MOVIE` and that the library documents one active instance of a movie at a time. This weakens the assumption that requesting `minimap` necessarily creates a duplicate movie, but does not prove that an external ASI's handle is the exact active game-owned HUD movie. The SHVDN validity checks also depend on SHVDN's own runtime and script-resource tracking and cannot be copied as an ASI identity check.
+
+The current runtime's Scaleform request and visibility-method code is guarded by `kGameplayOverlayEnabled=false`; none of those calls is active. Before enabling any runtime Scaleform interaction, establish the exact target-build movie identity and prove that the intended method affects only the desired gameplay-HUD elements while preserving satnav, air behavior, aircraft indicators, movie restarts and the pause-menu map.
 
 
 
