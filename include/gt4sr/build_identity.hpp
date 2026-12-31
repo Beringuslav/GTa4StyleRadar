@@ -46,7 +46,7 @@ namespace gt4sr::runtime
     bool ReadMainModuleIdentity(PeImageIdentity& identity) noexcept;
 
     // Returns a readable, executable view of a section in the loaded main module.
-    // Refuses non-executable sections and sections crossing a VirtualQuery region.
+    // Validates every VirtualQuery region covering the complete section range.
     bool ReadMainModuleSection(
         std::string_view sectionName,
         PeSectionView& section) noexcept;

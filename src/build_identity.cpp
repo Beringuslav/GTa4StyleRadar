@@ -1,4 +1,5 @@
 #include "gt4sr/build_identity.hpp"
+#include "gt4sr/detail/image_region_validation.hpp"
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -304,27 +305,37 @@ namespace gt4sr::runtime
             return false;
         }
 
-        MEMORY_BASIC_INFORMATION memoryInfo{};
-        if (VirtualQuery(parsed.data, &memoryInfo, sizeof(memoryInfo)) == 0 ||
-            memoryInfo.State != MEM_COMMIT ||
-            memoryInfo.Type != MEM_IMAGE ||
-            memoryInfo.AllocationBase != module ||
-            !IsReadableProtection(memoryInfo.Protect) ||
-            !IsExecutableProtection(memoryInfo.Protect))
-        {
-            return false;
-        }
-
-        const auto regionBase = reinterpret_cast<std::uintptr_t>(memoryInfo.BaseAddress);
         const auto sectionBase = reinterpret_cast<std::uintptr_t>(parsed.data);
-        if (sectionBase < regionBase ||
-            sectionBase - regionBase >= memoryInfo.RegionSize)
-        {
-            return false;
-        }
+        const auto moduleBase = reinterpret_cast<std::uintptr_t>(module);
+        const bool sectionMemoryValid =
+            detail::IsRangeCoveredByExecutableImageRegions(
+                sectionBase,
+                parsed.size,
+                moduleBase,
+                [](std::uintptr_t address,
+                    detail::ImageMemoryRegionView& region) noexcept
+                {
+                    MEMORY_BASIC_INFORMATION memoryInfo{};
+                    if (VirtualQuery(
+                        reinterpret_cast<const void*>(address),
+                        &memoryInfo,
+                        sizeof(memoryInfo)) == 0)
+                    {
+                        return false;
+                    }
 
-        const std::size_t offset = static_cast<std::size_t>(sectionBase - regionBase);
-        if (parsed.size > memoryInfo.RegionSize - offset)
+                    region.baseAddress = reinterpret_cast<std::uintptr_t>(
+                        memoryInfo.BaseAddress);
+                    region.size = static_cast<std::size_t>(memoryInfo.RegionSize);
+                    region.allocationBase = reinterpret_cast<std::uintptr_t>(
+                        memoryInfo.AllocationBase);
+                    region.committed = memoryInfo.State == MEM_COMMIT;
+                    region.image = memoryInfo.Type == MEM_IMAGE;
+                    region.readable = IsReadableProtection(memoryInfo.Protect);
+                    region.executable = IsExecutableProtection(memoryInfo.Protect);
+                    return true;
+                });
+        if (!sectionMemoryValid)
         {
             return false;
         }

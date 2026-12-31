@@ -40,7 +40,7 @@ The restriction was introduced in the PE section reader history:
 - `9b0b860a1eb5f21fb668c683051195e0d0c3a075` tightened the allocation/type checks.
 - The current implementation still requires the entire PE `.text` section to fit inside the one region returned by `VirtualQuery(sectionBase)`.
 
-This is a plausible cause for `main_text_unavailable` in a large game executable, but it is not yet proven. The next reader fix must validate the complete section by walking all consecutive `VirtualQuery` regions, requiring every covered region to be committed, readable, executable, and part of the same main-module image allocation. It must not weaken those safety checks. Add deterministic tests for a valid multi-region section, a gap, a non-image region, a non-executable region, and a mismatched allocation base.
+This is a plausible cause for `main_text_unavailable` in a large game executable, but it is not yet proven. The reader now validates the complete section by walking consecutive `VirtualQuery` regions, requiring every covered region to be committed, readable, executable, and part of the same main-module image allocation. It does not weaken those safety checks. Deterministic tests cover a valid multi-region section, a gap, non-image, non-executable and unreadable regions, an uncommitted region, a mismatched allocation base, and address overflow. This removes the old single-region assumption; whether it resolves the supplied game log still requires the next in-game diagnostic.
 
 ## Recovery order
 

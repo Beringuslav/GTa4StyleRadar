@@ -1,4 +1,7 @@
 #include "gt4sr/build_identity.hpp"
+#include "gt4sr/detail/image_region_validation.hpp"
+#include <array>
+#include <limits>
 
 #include <cstdint>
 #include <iostream>
@@ -156,6 +159,98 @@ int main()
     Check(!FindPeSection(imageWithSection.data(), imageWithSection.size(),
         ".text", section),
         "out-of-range PE section is rejected");
+
+    using gt4sr::runtime::detail::ImageMemoryRegionView;
+    const std::array<ImageMemoryRegionView, 2> adjacentExecutableRegions{{
+        { 0x1000, 0x1000, 0x1000, true, true, true, true },
+        { 0x2000, 0x1000, 0x1000, true, true, true, true }
+    }};
+    const auto queryAdjacentRegions = [&adjacentExecutableRegions](
+        std::uintptr_t address, ImageMemoryRegionView& region) noexcept
+    {
+        for (const auto& candidate : adjacentExecutableRegions)
+        {
+            if (candidate.size != 0 &&
+                address >= candidate.baseAddress &&
+                address - candidate.baseAddress < candidate.size)
+            {
+                region = candidate;
+                return true;
+            }
+        }
+        return false;
+    };
+    Check(gt4sr::runtime::detail::IsRangeCoveredByExecutableImageRegions(
+        0x1800, 0x1000, 0x1000, queryAdjacentRegions),
+        "executable image section may span adjacent VirtualQuery regions");
+
+    const std::array<ImageMemoryRegionView, 2> gappedRegions{{
+        adjacentExecutableRegions[0],
+        { 0x2100, 0x1000, 0x1000, true, true, true, true }
+    }};
+    const auto queryGappedRegions = [&gappedRegions](
+        std::uintptr_t address, ImageMemoryRegionView& region) noexcept
+    {
+        for (const auto& candidate : gappedRegions)
+        {
+            if (candidate.size != 0 &&
+                address >= candidate.baseAddress &&
+                address - candidate.baseAddress < candidate.size)
+            {
+                region = candidate;
+                return true;
+            }
+        }
+        return false;
+    };
+    Check(!gt4sr::runtime::detail::IsRangeCoveredByExecutableImageRegions(
+        0x1800, 0x1000, 0x1000, queryGappedRegions),
+        "gap between image regions is rejected");
+
+    auto invalidRegions = adjacentExecutableRegions;
+    const auto queryInvalidRegions = [&invalidRegions](
+        std::uintptr_t address, ImageMemoryRegionView& region) noexcept
+    {
+        for (const auto& candidate : invalidRegions)
+        {
+            if (candidate.size != 0 &&
+                address >= candidate.baseAddress &&
+                address - candidate.baseAddress < candidate.size)
+            {
+                region = candidate;
+                return true;
+            }
+        }
+        return false;
+    };
+    invalidRegions[1].image = false;
+    Check(!gt4sr::runtime::detail::IsRangeCoveredByExecutableImageRegions(
+        0x1800, 0x1000, 0x1000, queryInvalidRegions),
+        "non-image region inside executable section is rejected");
+    invalidRegions[1] = adjacentExecutableRegions[1];
+    invalidRegions[1].executable = false;
+    Check(!gt4sr::runtime::detail::IsRangeCoveredByExecutableImageRegions(
+        0x1800, 0x1000, 0x1000, queryInvalidRegions),
+        "non-executable region inside executable section is rejected");
+    invalidRegions[1] = adjacentExecutableRegions[1];
+    invalidRegions[1].readable = false;
+    Check(!gt4sr::runtime::detail::IsRangeCoveredByExecutableImageRegions(
+        0x1800, 0x1000, 0x1000, queryInvalidRegions),
+        "unreadable region inside executable section is rejected");
+    invalidRegions[1] = adjacentExecutableRegions[1];
+    invalidRegions[1].allocationBase = 0x9000;
+    Check(!gt4sr::runtime::detail::IsRangeCoveredByExecutableImageRegions(
+        0x1800, 0x1000, 0x1000, queryInvalidRegions),
+        "region from another image allocation is rejected");
+    invalidRegions[1] = adjacentExecutableRegions[1];
+    invalidRegions[1].committed = false;
+    Check(!gt4sr::runtime::detail::IsRangeCoveredByExecutableImageRegions(
+        0x1800, 0x1000, 0x1000, queryInvalidRegions),
+        "uncommitted region inside executable section is rejected");
+    Check(!gt4sr::runtime::detail::IsRangeCoveredByExecutableImageRegions(
+        std::numeric_limits<std::uintptr_t>::max() - 3, 8, 0x1000,
+        queryAdjacentRegions),
+        "overflowing executable section range is rejected");
 
     Check(ReadMainModuleIdentity(identity),
         "current test process main module headers are readable");
