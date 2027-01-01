@@ -472,3 +472,30 @@ The ASI does not patch or replace Scaleform movies at runtime. The user-supplied
 The health/armour setter is submitted during gameplay. On the initial land/underwater handoff, the runtime calls `HIDE_AIR_BAR()` followed by `SET_ABILITY_BAR_VISIBLE(false)`. Underwater it repeats that pair to suppress the original air update; on land it reasserts the ability visibility setter. The land ability value comes from the guarded read-only structure resolver, not pixel sampling. Do not claim full visual suppression is confirmed until the original clips have been checked in game.
 
 The previous HIDE_HEALTH_ARMOUR() / SHOW_HEALTH_ARMOUR() probe is not repeated, and no unverified glow-method names are invoked. Even for the health/armour setter, a successful Scaleform BEGIN only proves that the native accepted the request; active movie identity and visible suppression require in-game confirmation. Pause-map isolation also remains unverified.
+
+
+## Binary GFX audit — external blip atlas references (2027-01-01)
+
+A read-only parser of the tracked modified `assets/minimap.gfx` confirms a GFX v10 header and enumerates its top-level Scaleform tags, exported symbols, and custom external-image records. The current file is 210,021 bytes and contains 792 `ExportAssets` entries, 881 `DefineSprite` definitions, 601 shape definitions, seven embedded bitmap definitions, and two `ImportAssets2` font imports.
+
+Scaleform custom tag 1009 contains these three external blip texture references:
+
+| GFX texture ID | Symbol name | External DDS filename | GFX-declared dimensions |
+|---:|---|---|---:|
+| 3 | `blips_texturesheet_NG_2` | `blips_texturesheet_NG_2.dds` | 1024 × 1024 |
+| 4 | `blips_texturesheet_NG` | `blips_texturesheet_NG.dds` | 1024 × 1024 |
+| 5 | `blips_texturesheet` | `blips_texturesheet.dds` | 512 × 256 |
+
+The repository's third extracted DDS is named `blips_texturesheet_ng_3.dds` and its DDS header is 1024 × 512. The modified GFX instead names its third external image `blips_texturesheet.dds` and declares 512 × 256. The relationship between these names/dimensions is **not established**. Do not silently rename, alias, omit, or substitute either resource. All three repository DDS files remain preserved and packaged.
+
+The GFX export table also contains the `radar_*` symbol inventory. Some exported radar symbols are timeline sprites with shared child symbols; for example, `radar_ap` references two child character IDs, while many ordinary radar exports reuse a shared child sprite. These character IDs are Scaleform character IDs, not native GTA V blip sprite IDs and not atlas UV coordinates.
+
+The user's supplied `Blips.as` method returns an ordered array of symbol-name strings and preserves duplicate entries such as repeated `radar_empty` and `radar_mp_crew`. The source contains no numeric IDs or explicit native-ID assignment. **Do not assume the array index is the native blip sprite ID.** The new read-only tool `tools/inspect_gfx_blip_assets.py` cross-references optional JPEXS-exported `Blips.as` names against GFX exports while preserving order and duplicates; it deliberately reports native-ID mapping and UV extraction as unestablished.
+
+Run it with the modified movie and the repository atlas folder:
+
+```powershell
+python tools/inspect_gfx_blip_assets.py assets/minimap.gfx --atlas-dir assets/gta5_blips --blips-as path\\to\\Blips.as --output blip-gfx-report.json
+```
+
+This audit does not decode atlas UV rectangles, prove which game-side renderer consumes each image, or implement blip rendering. It records the actual names and symbol dependencies present in the user's modified GFX without inventing a native sprite-ID mapping.

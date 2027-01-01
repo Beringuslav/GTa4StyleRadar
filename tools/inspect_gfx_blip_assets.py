@@ -1,0 +1,248 @@
+#!/usr/bin/env python3
+"""Read-only inventory of exported radar symbols and external images in a GFX movie."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import struct
+from collections import Counter, defaultdict
+from pathlib import Path
+
+
+class GfxParseError(ValueError):
+    pass
+
+
+def _c_string(data: bytes, pos: int, end: int) -> tuple[str, int]:
+    stop = data.find(b"\0", pos, end)
+    if stop < 0:
+        raise GfxParseError("unterminated string")
+    return data[pos:stop].decode("latin-1"), stop + 1
+
+
+def _tags(data: bytes):
+    if len(data) < 12 or data[:3] != b"GFX":
+        raise GfxParseError("expected a GFX header")
+    declared = struct.unpack_from("<I", data, 4)[0]
+    if declared != len(data):
+        raise GfxParseError(f"declared length {declared} != actual length {len(data)}")
+    nbits = data[8] >> 3
+    pos = 8 + (5 + 4 * nbits + 7) // 8 + 4
+    while pos + 2 <= len(data):
+        offset = pos
+        head = struct.unpack_from("<H", data, pos)[0]
+        pos += 2
+        code, length = head >> 6, head & 0x3F
+        if length == 0x3F:
+            if pos + 4 > len(data):
+                raise GfxParseError("truncated long tag length")
+            length = struct.unpack_from("<I", data, pos)[0]
+            pos += 4
+        end = pos + length
+        if end > len(data):
+            raise GfxParseError(f"tag {code} at {offset} overruns GFX")
+        yield code, data[pos:end], offset
+        pos = end
+        if code == 0:
+            return
+    raise GfxParseError("missing End tag")
+
+
+def _name_table(payload: bytes) -> list[dict]:
+    if len(payload) < 2:
+        raise GfxParseError("truncated name table")
+    count = struct.unpack_from("<H", payload, 0)[0]
+    pos, records = 2, []
+    for _ in range(count):
+        if pos + 2 > len(payload):
+            raise GfxParseError("truncated character ID")
+        char_id = struct.unpack_from("<H", payload, pos)[0]
+        pos += 2
+        name, pos = _c_string(payload, pos, len(payload))
+        records.append({"character_id": char_id, "name": name})
+    return records
+
+
+def _external_image(payload: bytes) -> dict:
+    if len(payload) < 12:
+        raise GfxParseError("truncated external-image tag 1009")
+    image_id, fmt, width, height = struct.unpack_from("<IHHH", payload, 0)
+    pos = 10
+    name_len = payload[pos]
+    pos += 1
+    if pos + name_len + 1 > len(payload):
+        raise GfxParseError("truncated external-image symbol name")
+    name = payload[pos:pos + name_len].decode("latin-1")
+    pos += name_len
+    file_len = payload[pos]
+    pos += 1
+    if pos + file_len > len(payload):
+        raise GfxParseError("truncated external-image filename")
+    filename = payload[pos:pos + file_len].decode("latin-1")
+    return {
+        "texture_id": image_id,
+        "format_code": fmt,
+        "declared_width": width,
+        "declared_height": height,
+        "symbol_name": name,
+        "file_name": filename,
+    }
+
+
+def _sprite(payload: bytes) -> dict:
+    if len(payload) < 4:
+        raise GfxParseError("truncated DefineSprite")
+    char_id, frames = struct.unpack_from("<HH", payload, 0)
+    pos, children = 4, []
+    while pos + 2 <= len(payload):
+        head = struct.unpack_from("<H", payload, pos)[0]
+        pos += 2
+        code, length = head >> 6, head & 0x3F
+        if length == 0x3F:
+            if pos + 4 > len(payload):
+                raise GfxParseError("truncated nested tag length")
+            length = struct.unpack_from("<I", payload, pos)[0]
+            pos += 4
+        end = pos + length
+        if end > len(payload):
+            raise GfxParseError("nested tag overruns DefineSprite")
+        if code == 26 and length >= 5:  # PlaceObject2
+            flags = payload[pos]
+            depth = struct.unpack_from("<H", payload, pos + 1)[0]
+            if flags & 0x02:
+                child_id = struct.unpack_from("<H", payload, pos + 3)[0]
+                children.append({"depth": depth, "character_id": child_id})
+        pos = end
+        if code == 0:
+            break
+    return {"character_id": char_id, "frame_count": frames, "children": children}
+
+
+def _blips_as_names(source: str) -> list[str]:
+    return [
+        match.group(2)
+        for match in re.finditer(r"\.push\(\s*(['\"])(.*?)\1\s*\)", source, re.DOTALL)
+    ]
+
+
+def inspect_gfx_bytes(
+    data: bytes,
+    *,
+    blips_as_source: str | None = None,
+    atlas_files: list[str] | None = None,
+) -> dict:
+    parsed = list(_tags(data))
+    counts = Counter(code for code, _, _ in parsed)
+    exports, classes, images = [], [], []
+    sprites, definitions = {}, {}
+
+    for code, payload, _ in parsed:
+        if code == 56:
+            exports.extend(_name_table(payload))
+        elif code == 76:
+            classes.extend(_name_table(payload))
+        elif code == 1009:
+            images.append(_external_image(payload))
+        elif code == 39:
+            item = _sprite(payload)
+            sprites[item["character_id"]] = item
+            definitions[item["character_id"]] = "sprite"
+        elif code in (2, 22, 32, 83) and len(payload) >= 2:
+            definitions[struct.unpack_from("<H", payload, 0)[0]] = "shape"
+        elif code in (6, 20, 21, 35, 36, 90) and len(payload) >= 2:
+            definitions[struct.unpack_from("<H", payload, 0)[0]] = "bitmap"
+
+    export_by_name = defaultdict(list)
+    for item in exports:
+        export_by_name[item["name"]].append(item["character_id"])
+
+    radar_symbols = []
+    for item in exports:
+        if not item["name"].startswith("radar_"):
+            continue
+        entry = {
+            "name": item["name"],
+            "character_id": item["character_id"],
+            "kind": definitions.get(item["character_id"], "external_or_unresolved"),
+        }
+        if item["character_id"] in sprites:
+            entry["children"] = sprites[item["character_id"]]["children"]
+        radar_symbols.append(entry)
+
+    array = None
+    if blips_as_source is not None:
+        occurrences = Counter()
+        array = []
+        for index, name in enumerate(_blips_as_names(blips_as_source)):
+            occurrences[name] += 1
+            array.append({
+                "array_index": index,
+                "symbol_name": name,
+                "occurrence": occurrences[name],
+                "export_character_ids": export_by_name.get(name, []),
+            })
+
+    atlas_refs = [x for x in images if "blips_texturesheet" in x["file_name"].lower()]
+    repo_files = sorted(atlas_files or [])
+    referenced = {x["file_name"].lower() for x in atlas_refs}
+    tracked = {x.lower() for x in repo_files}
+    warnings = [
+        "Blips.as is an ordered symbol-name inventory; it does not explicitly assign native sprite IDs.",
+        "This report does not extract atlas UV rectangles or establish the engine's blip rendering path.",
+    ]
+    if "blips_texturesheet.dds" in referenced and "blips_texturesheet_ng_3.dds" in tracked:
+        warnings.append(
+            "GFX names blips_texturesheet.dds while the repository contains "
+            "blips_texturesheet_ng_3.dds; equivalence is unverified."
+        )
+
+    return {
+        "gfx_version": data[3],
+        "file_size": len(data),
+        "tag_counts": {str(k): counts[k] for k in sorted(counts)},
+        "export_count": len(exports),
+        "symbol_class_count": len(classes),
+        "radar_symbol_count": len(radar_symbols),
+        "radar_symbols": radar_symbols,
+        "external_images": images,
+        "blip_atlas_references": atlas_refs,
+        "repository_atlas_files": repo_files,
+        "unmatched_gfx_atlas_references": sorted(referenced - tracked),
+        "unreferenced_repository_atlas_files": sorted(tracked - referenced),
+        "blips_as_array": array,
+        "native_sprite_id_mapping_established": False,
+        "uv_mapping_extracted": False,
+        "warnings": warnings,
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("gfx", type=Path)
+    parser.add_argument("--blips-as", type=Path)
+    parser.add_argument("--atlas-dir", type=Path)
+    parser.add_argument("--output", type=Path)
+    args = parser.parse_args()
+    try:
+        source = args.blips_as.read_text(encoding="utf-8-sig") if args.blips_as else None
+        atlases = (
+            [p.name for p in args.atlas_dir.iterdir() if p.is_file() and p.suffix.lower() == ".dds"]
+            if args.atlas_dir and args.atlas_dir.is_dir() else []
+        )
+        report = inspect_gfx_bytes(
+            args.gfx.read_bytes(), blips_as_source=source, atlas_files=atlases
+        )
+    except (OSError, GfxParseError) as error:
+        parser.error(str(error))
+    output = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
+    if args.output:
+        args.output.write_text(output, encoding="utf-8")
+    else:
+        print(output, end="")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -48,7 +48,9 @@ These are texture sheets in the game's `minimap.ytd` dictionary, not separate pe
 
 All three original DDS files are tracked under `assets/gta5_blips/` and are copied unchanged beside the ASI in the CI package. Their DDS headers identify DXT5-compressed textures (the checked-in sheets are 1024×1024, 1024×1024, and 1024×512 respectively). This validates the container metadata, not the visual contents or sprite layout. The runtime does not yet load or draw these atlases.
 
-The atlas-to-sprite mapping remains an evidence task: identify the original definitions that associate each live GTA V blip sprite ID with the correct sheet and UV rectangle, then establish how the original game submits those sprites. Do not assume that a native sprite ID is itself a texture index or that atlas order corresponds to sprite IDs.
+A binary audit of the user's modified `assets/minimap.gfx` found external-image tag 1009 references to `blips_texturesheet_NG_2.dds`, `blips_texturesheet_NG.dds`, and `blips_texturesheet.dds`. The third name differs from the repository's `blips_texturesheet_ng_3.dds`; the GFX declares 512×256 for that external image while the tracked DDS header is 1024×512. Their equivalence is unverified, so both names/assets must be preserved pending confirmation. The GFX also exports `radar_*` symbols, but SWF character IDs are not native blip sprite IDs.
+
+The atlas-to-sprite mapping remains an evidence task: identify the original definitions that associate each live GTA V blip sprite ID with the correct sheet and UV rectangle, then establish how the original game submits those sprites. Do not assume that a native sprite ID is itself a texture index, that the `Blips.as` array index is a native ID, or that atlas order corresponds to sprite IDs. The supplied `Blips.as` array is an ordered symbol-name inventory with duplicates, not an explicit numeric mapping.
 
 ### Sprite-specific native queries and the global-pool limitation
 
