@@ -38,6 +38,15 @@ def action(code, payload=b""):
     raise ValueError("test action too large")
 
 
+def pack_bits(bit_string):
+    """Pack an MSB-first bit string into bytes, padding the final byte."""
+    padded = bit_string + "0" * ((8 - len(bit_string) % 8) % 8)
+    return bytes(
+        int(padded[index:index + 8], 2)
+        for index in range(0, len(padded), 8)
+    )
+
+
 def do_init_action(actions, sprite_id=1503):
     return tag(59, struct.pack("<H", sprite_id) + actions)
 
@@ -397,13 +406,6 @@ class GfxBlipAssetInspectorTests(unittest.TestCase):
         self.assertEqual(report["shape_fill_style_count"], 2)
 
     def test_bitmap_fill_usage_records_shape_edge_geometry(self):
-        def pack_bits(bit_string):
-            padded = bit_string + "0" * ((8 - len(bit_string) % 8) % 8)
-            return bytes(
-                int(padded[index:index + 8], 2)
-                for index in range(0, len(padded), 8)
-            )
-
         zero_rect = bytes([0x08, 0x00])
         scale = 20 * 65536
         def signed_bits(value, width):
