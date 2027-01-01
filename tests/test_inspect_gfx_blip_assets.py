@@ -323,6 +323,38 @@ class GfxBlipAssetInspectorTests(unittest.TestCase):
             -2.0,
         )
 
+    def test_shape_line_style_width_colour_and_edge_usage_are_preserved(self):
+        zero_rect = bytes([0x08, 0x00])
+        fill_styles = bytes([0])
+        line_styles = bytes([1]) + struct.pack("<H", 40) + bytes([10, 20, 30])
+        # StateLineStyle=1, MoveTo(0,0), then a 20-twip horizontal edge.
+        shape_records = pack_bits(
+            "010001" + "00001" + "0" + "0" + "1"
+            + "11" + "0100" + "1" + "010100" + "000000"
+            + "000000"
+        )
+        payload = (
+            struct.pack("<H", 31) + zero_rect + fill_styles + line_styles
+            + bytes([0x01]) + shape_records
+        )
+        report = inspect_gfx_bytes(gfx([tag(2, payload), tag(0, b"")]))
+        shape = next(
+            item for item in report["shape_inventory"]
+            if item["character_id"] == 31
+        )
+        self.assertEqual(len(shape["line_styles"]), 1)
+        self.assertEqual(shape["line_styles"][0]["width_twips"], 40)
+        self.assertEqual(
+            shape["line_styles"][0]["color"],
+            {"red": 10, "green": 20, "blue": 30, "alpha": 255},
+        )
+        self.assertEqual(len(shape["line_style_usage"]), 1)
+        self.assertEqual(shape["line_style_usage"][0]["edge_count"], 1)
+        self.assertEqual(
+            shape["line_style_usage"][0]["edges"][0]["end"],
+            {"x_twips": 20, "y_twips": 0},
+        )
+
     def test_solid_and_gradient_shape_fill_styles_are_preserved(self):
         zero_rect = bytes([0x08, 0x00])
         line_styles_and_records = bytes([0, 0x10, 0x00])

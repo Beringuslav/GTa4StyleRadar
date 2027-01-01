@@ -366,7 +366,10 @@ def _read_fill_style_array(
     return fills, pos, count
 
 
-def _skip_line_style_array(code: int, payload: bytes, pos: int) -> int:
+def _read_line_style_array(
+    code: int, payload: bytes, pos: int, style_table_index: int = 0,
+    global_line_base: int = 0,
+) -> tuple[list[dict], int, int]:
     if pos >= len(payload):
         raise GfxParseError("missing ShapeWithStyle line-style array")
     count = payload[pos]
@@ -376,29 +379,65 @@ def _skip_line_style_array(code: int, payload: bytes, pos: int) -> int:
             raise GfxParseError("truncated extended line-style count")
         count = struct.unpack_from("<H", payload, pos)[0]
         pos += 2
+
+    line_styles = []
     color_size = 4 if code in (32, 83) else 3
-    for _ in range(count):
+    for line_index in range(count):
         if pos + 2 > len(payload):
             raise GfxParseError("truncated line-style width")
+        width_twips = struct.unpack_from("<H", payload, pos)[0]
         pos += 2
+        style = {
+            "line_index": line_index,
+            "style_table_index": style_table_index,
+            "global_line_index": global_line_base + line_index + 1,
+            "width_twips": width_twips,
+        }
         if code == 83:
             if pos + 2 > len(payload):
                 raise GfxParseError("truncated LineStyle2 flags")
-            flags = payload[pos]
-            join_style = (flags >> 4) & 0x03
-            has_fill = bool(flags & 0x08)
+            flags = struct.unpack_from("<H", payload, pos)[0]
             pos += 2
-            if has_fill:
-                _, pos = _read_fill_style_entry(code, payload, pos, 0, 0)
-            else:
-                pos += 4
+            start_cap_style = (flags >> 14) & 0x03
+            join_style = (flags >> 12) & 0x03
+            has_fill = bool(flags & 0x0800)
+            style.update({
+                "kind": "line_style2",
+                "start_cap_style": start_cap_style,
+                "join_style": join_style,
+                "has_fill": has_fill,
+                "no_horizontal_scale": bool(flags & 0x0400),
+                "no_vertical_scale": bool(flags & 0x0200),
+                "pixel_hinting": bool(flags & 0x0100),
+                "reserved_bits": (flags >> 3) & 0x1F,
+                "no_close": bool(flags & 0x0004),
+                "end_cap_style": flags & 0x03,
+            })
             if join_style == 2:
+                if pos + 2 > len(payload):
+                    raise GfxParseError("truncated LineStyle2 miter limit")
+                style["miter_limit_8_8"] = struct.unpack_from("<H", payload, pos)[0]
+                style["miter_limit"] = style["miter_limit_8_8"] / 256.0
                 pos += 2
+            if has_fill:
+                style["fill_style"], pos = _read_fill_style_entry(
+                    code, payload, pos, 0, style_table_index
+                )
+            else:
+                style["color"], pos = _read_swf_color(payload, pos, 4)
         else:
-            pos += color_size
+            style["kind"] = "line_style"
+            style["color"], pos = _read_swf_color(payload, pos, color_size)
         if pos > len(payload):
             raise GfxParseError("line-style data exceeds DefineShape payload")
+        line_styles.append(style)
+    return line_styles, pos, count
+
+
+def _skip_line_style_array(code: int, payload: bytes, pos: int) -> int:
+    _, pos, _ = _read_line_style_array(code, payload, pos)
     return pos
+
 
 
 def _bitmap_pixel_point(matrix: dict, shape_point: dict) -> dict:
@@ -520,7 +559,7 @@ def _shape_bitmap_fills(
         pos += 1
 
     fill_styles, pos, style_count = _read_fill_style_array(code, payload, pos, 0)
-    pos = _skip_line_style_array(code, payload, pos)
+    line_styles, pos, line_style_count = _read_line_style_array(code, payload, pos, 0)
     bitmap_fills = [
         item for item in fill_styles if "bitmap_character_id" in item
     ]
@@ -528,12 +567,17 @@ def _shape_bitmap_fills(
         item["global_fill_index"]: item for item in bitmap_fills
     }
     usage_by_index = {}
+    line_style_by_index = {
+        item["global_line_index"]: item for item in line_styles
+    }
+    line_usage_by_index = {}
     bit_offset = pos * 8
     num_fill_bits, bit_offset = _read_bits(payload, bit_offset, 4)
     num_line_bits, bit_offset = _read_bits(payload, bit_offset, 4)
     style_table_index = 0
     active_fill0 = 0
     active_fill1 = 0
+    active_line_style = 0
     current_x = 0
     current_y = 0
     record_count = 0
@@ -569,7 +613,9 @@ def _shape_bitmap_fills(
                     payload, bit_offset, num_fill_bits
                 )
             if state_line_style:
-                _, bit_offset = _read_bits(payload, bit_offset, num_line_bits)
+                active_line_style, bit_offset = _read_bits(
+                    payload, bit_offset, num_line_bits
+                )
             if state_new_styles:
                 bit_offset = ((bit_offset + 7) // 8) * 8
                 style_pos = bit_offset // 8
@@ -587,7 +633,14 @@ def _shape_bitmap_fills(
                     item["global_fill_index"]: item for item in new_bitmap_fills
                 })
                 style_count += new_style_count
-                style_pos = _skip_line_style_array(code, payload, style_pos)
+                new_line_styles, style_pos, new_line_style_count = _read_line_style_array(
+                    code, payload, style_pos, style_table_index, line_style_count
+                )
+                line_styles.extend(new_line_styles)
+                line_style_by_index.update({
+                    item["global_line_index"]: item for item in new_line_styles
+                })
+                line_style_count += new_line_style_count
                 bit_offset = style_pos * 8
                 num_fill_bits, bit_offset = _read_bits(payload, bit_offset, 4)
                 num_line_bits, bit_offset = _read_bits(payload, bit_offset, 4)
@@ -669,7 +722,36 @@ def _shape_bitmap_fills(
                 else:
                     usage["edges_truncated"] = True
 
-    return bitmap_fills, list(usage_by_index.values()), fill_styles
+            line_style = line_style_by_index.get(active_line_style)
+            if line_style is not None:
+                line_usage = line_usage_by_index.setdefault(
+                    active_line_style,
+                    {
+                        "global_line_index": active_line_style,
+                        "style_table_index": line_style["style_table_index"],
+                        "line_index": line_style["line_index"],
+                        "width_twips": line_style["width_twips"],
+                        "edge_count": 0,
+                        "straight_edge_count": 0,
+                        "curved_edge_count": 0,
+                        "edges": [],
+                        "edges_truncated": False,
+                    },
+                )
+                line_usage["edge_count"] += 1
+                line_usage[f"{edge['kind']}_edge_count"] += 1
+                if len(line_usage["edges"]) < 4096:
+                    line_usage["edges"].append(edge)
+                else:
+                    line_usage["edges_truncated"] = True
+
+    return (
+        bitmap_fills,
+        list(usage_by_index.values()),
+        fill_styles,
+        line_styles,
+        list(line_usage_by_index.values()),
+    )
 
 def _placement_depth(code: int, payload: bytes) -> int | None:
     if code == 4 and len(payload) >= 4:
@@ -1162,7 +1244,7 @@ def inspect_gfx_bytes(
     counts = Counter(code for code, _, _ in parsed)
     exports, classes, images = [], [], []
     sprites, definitions = {}, {}
-    bitmap_fills_by_shape, bitmap_fill_usage_by_shape, shape_fill_styles_by_shape, shape_fill_errors = {}, {}, {}, {}
+    bitmap_fills_by_shape, bitmap_fill_usage_by_shape, shape_fill_styles_by_shape, line_styles_by_shape, line_style_usage_by_shape, shape_fill_errors = {}, {}, {}, {}, {}, {}
     root_timeline_children, root_timeline_frames, root_timeline_events = _timeline(parsed)
 
     for code, payload, _ in parsed:
@@ -1182,10 +1264,12 @@ def inspect_gfx_bytes(
             try:
                 parsed_fills = _shape_bitmap_fills(code, payload)
                 if parsed_fills is not None:
-                    fills, fill_usage, all_fill_styles = parsed_fills
+                    fills, fill_usage, all_fill_styles, all_line_styles, line_usage = parsed_fills
                     bitmap_fills_by_shape[shape_id] = fills
                     bitmap_fill_usage_by_shape[shape_id] = fill_usage
                     shape_fill_styles_by_shape[shape_id] = all_fill_styles
+                    line_styles_by_shape[shape_id] = all_line_styles
+                    line_style_usage_by_shape[shape_id] = line_usage
             except GfxParseError as exc:
                 shape_fill_errors[shape_id] = str(exc)
         elif code in (6, 20, 21, 35, 36, 90) and len(payload) >= 2:
@@ -1492,6 +1576,8 @@ def inspect_gfx_bytes(
             "direct_sprite_instances": direct_shape_parents.get(character_id, []),
             "nested_sprite_paths": nested_paths,
             "fill_styles": shape_fill_styles_by_shape.get(character_id, []),
+            "line_styles": line_styles_by_shape.get(character_id, []),
+            "line_style_usage": line_style_usage_by_shape.get(character_id, []),
             "bitmap_fills": bitmap_fills_by_shape.get(character_id, []),
             "bitmap_fill_usage": bitmap_fill_usage_by_shape.get(character_id, []),
             "bitmap_fill_parse_error": shape_fill_errors.get(character_id),
@@ -1560,6 +1646,12 @@ def inspect_gfx_bytes(
         "shape_definition_count": len(shape_inventory),
         "shape_fill_style_count": sum(
             len(items) for items in shape_fill_styles_by_shape.values()
+        ),
+        "shape_line_style_count": sum(
+            len(items) for items in line_styles_by_shape.values()
+        ),
+        "shape_line_style_usage_count": sum(
+            len(items) for items in line_style_usage_by_shape.values()
         ),
         "root_timeline_usage_observed_shape_count": root_timeline_usage_observed_count,
         "shape_definitions_without_root_timeline_usage_observed": (
