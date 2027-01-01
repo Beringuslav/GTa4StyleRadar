@@ -107,12 +107,3 @@ jobs:
             build/Release/radardisc/
             build/Release/game-assets/
           if-no-files-found: error
-        uses: actions/upload-artifact@v4
-        with:
-          name: GTa4StyleRadar-x64
-          path: |
-            build/Release/GTa4StyleRadar.asi
-            build/Release/GTa4StyleRadar.ini
-            build/Release/radardisc/
-            build/Release/gta5_blips/
-          if-no-files-found: error

@@ -117,7 +117,7 @@ GTA V/
 
 ## Development artifact (not game-test-ready)
 
-GitHub Actions may publish a `GTa4StyleRadar-x64` CI artifact containing the ASI and default INI for build verification. It is not an acceptance build and must not be treated as ready for in-game testing or installation. The gameplay overlay is intentionally fail-closed, the original radar and meters are untouched, and circular clipping of the original map/blips/GPS is not implemented. Do not ask for or perform an in-game acceptance test until those integration and visual-validation gates are complete.
+GitHub Actions publishes a `GTa4StyleRadar-x64` CI artifact containing the ASI, default INI, ring artwork, and the `game-assets/` folder with the modified minimap GFX, both gameplay masks, and their installation guide. It is not an acceptance build and must not be treated as ready for in-game testing or installation. The gameplay overlay is intentionally fail-closed, the original radar and meters are untouched, and circular clipping of the original map/blips/GPS is not implemented. Do not ask for or perform an in-game acceptance test until those integration and visual-validation gates are complete.
 
 The build generates `GTa4StyleRadar.ini` from the tracked default template. The active development option is `[Radar] EnableWaveEffect=1`; set it to `0` for a static fill when renderer work is being tested later. The alpha-mask is independent of this setting. A whole-radar `Position` option is not exposed yet because moving the complete radar has not been implemented.
 
