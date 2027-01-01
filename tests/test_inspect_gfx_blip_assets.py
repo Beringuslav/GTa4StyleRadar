@@ -96,13 +96,13 @@ class GfxBlipAssetInspectorTests(unittest.TestCase):
         names = ["CONTENT", "mapMask", "setMask", "SET_MASK", "MINIMAP_MASK"]
         constants = ["MaskProbe"] + names
         pool = struct.pack("<H", len(constants)) + b"".join(
-            value.encode("latin-1") + b"\\0" for value in constants
+            value.encode("latin-1") + b"\0" for value in constants
         )
         indexes = {value: index for index, value in enumerate(constants)}
         pushes = b"".join(
             action(0x96, bytes([8, indexes[value]])) for value in names
         )
-        mask_actions = action(0x88, pool) + pushes + b"\\0"
+        mask_actions = action(0x88, pool) + pushes + b"\0"
 
         layer_sprite = struct.pack("<HH", 10, 1) + tag(
             26, bytes([0x06]) + struct.pack("<HH", 1, 9)
