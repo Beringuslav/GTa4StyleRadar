@@ -14,7 +14,7 @@ In scope:
 
 Out of scope:
 - pause-menu map and all pause-map rendering/layout;
-- runtime patching or replacing `minimap.gfx`; the user supplied original and modified `MINIMAP.as` ActionScript source text for research, but no target-matched modified `minimap.gfx` binary is confirmed available; pause-menu map assets remain untouched;
+- runtime patching or replacing `minimap.gfx`; the project includes the modified gameplay `assets/minimap.gfx` for manual installation inside `scaleform_minimap.rpf`; pause-menu map assets remain untouched;
 - changing any `graphics.ytd` entries other than the two user-approved manual mask replacements (`radarmasksm` and `radarmasklg`);
 - replacing the original map with a static or separately reconstructed map;
 - enumerating known blips and repositioning them from script;
@@ -89,7 +89,7 @@ Required result: preserve satnav, air meter, aircraft indicators, labels, and un
 
 ### E. Original meter rendering and presentation
 
-Preserve original game state and contextual behavior. The diagnostic sampler currently reads health and armour through their live natives; land special ability through a guarded, read-only primary-ability structure resolver that selects the single-slot pointer or dual-slot accessor layout from unique executable signatures; and underwater remaining breath time normalized against the first valid sample of a dive. The underwater ratio is an estimate, not a verified target-HUD percentage. The original minimap Scaleform remains responsible for contextual ability/air handoff, warning animations and unrelated HUD elements. The source contains separate visibility-method code, but the compile-time `kGameplayOverlayEnabled=false` gate prevents all Scaleform movie requests and visibility calls. The D3D11 Present renderer is dormant: the callback may be registered and invoked, but the gate prevents the ASI-owned ring from drawing. This is a diagnostics prototype, not a production presentation path. A Present overlay is never a substitute for clipping the original map, blips or GPS.
+Preserve original game state and contextual behavior. The diagnostic sampler currently reads health and armour through their live natives; land special ability through a guarded, read-only primary-ability structure resolver that selects the single-slot pointer or dual-slot accessor layout from unique executable signatures; and underwater remaining breath time normalized against the first valid sample of a dive. The underwater ratio is an estimate, not a verified target-HUD percentage. The original minimap Scaleform remains responsible for contextual ability/air handoff, warning animations and unrelated HUD elements. The project-owned modified `assets/minimap.gfx` is manually installed in the gameplay Scaleform archive and hides the original lower horizontal bars; this offline asset is not an ASI runtime patch. The ASI contains an experimental D3D11 Present ring candidate and a selective Scaleform visibility-method code path, but the active movie identity and visible behavior of that code path remain unverified. The modified GFX is the required mechanism for hiding the original lower bars; do not add or rely on a second ASI-side hide mechanism for the same artwork. A Present overlay is never a substitute for clipping the original map, blips or GPS.
 
 Before accepting or extending this path, verify:
 - callback timing relative to the game's HUD composition;
@@ -173,17 +173,18 @@ Compilation, a matching byte pattern, or a successful ASI load is not runtime pr
 
 ## 8. Current repository status
 
-The current repository has pure C++ geometry helpers, a radar-scope policy model, tests, bootstrap code, and diagnostics. The ASI resolves Script Hook V APIs at runtime and registers its script thread outside `DllMain`. The script thread currently reads health, armour, underwater context, HUD palette colours and the special-ability meter through a guarded read-only structure resolver. Underwater, it normalizes `GET_PLAYER_UNDERWATER_TIME_REMAINING` against the first valid remaining-time sample of the dive; this is a diagnostic estimate, not a verified target-HUD percentage. The ring renderer expects the external `radardisc.png` alpha mask and contains the adapted wave-fill mechanics, but the compile-time `kGameplayOverlayEnabled=false` gate prevents it from drawing. The same gate prevents the `minimap` Scaleform request and all meter-visibility calls. The original radar and all original horizontal health, armour, ability and air meters remain visible and untouched. The old pixel sampler and D3D11 readback remain test-only and are not compiled into the production ASI target.
+The current repository has pure C++ geometry helpers, a radar-scope policy model, tests, bootstrap code, and diagnostics. The ASI resolves Script Hook V APIs at runtime and registers its script thread outside `DllMain`. The script thread reads health, armour, underwater context, HUD palette colours and the special-ability meter through a guarded read-only structure resolver. Underwater, it normalizes `GET_PLAYER_UNDERWATER_TIME_REMAINING` against the first valid remaining-time sample of the dive; this is a diagnostic estimate, not a verified target-HUD percentage. The ring renderer and selective Scaleform visibility-method code are present as experimental runtime candidates, but visible in-game behavior and active movie identity remain unverified. The modified gameplay `assets/minimap.gfx`, installed manually by the user, hides the original lower horizontal health, armour, ability and air bars; the ASI must not duplicate this with another hide mechanism. The old pixel sampler and D3D11 readback remain test-only and are not compiled into the production ASI target.
 
 No claim is made that the current ASI:
-- draws the replacement ring or any oxygen warning; all meter samples are diagnostic only;
-- requests or controls the active game-owned minimap Scaleform movie;
-- hides any original health, armour, ability or air artwork; no visibility calls are submitted while the gate is false;
+- has visually verified the replacement ring or any oxygen warning; meter sampling and rendering remain experimental;
+- has verified that the ordinary `minimap` Scaleform handle identifies the active game-owned gameplay movie;
+- provides the required hiding of the original lower horizontal meter artwork; that is handled by the manually installed modified gameplay `minimap.gfx`, not by the ASI;
 - clips map imagery, blips, off-screen indicators, player arrow, area/radius markers, or GPS in game;
 - has a supported-profile-verified map/blip/GPS render hook or a common circular clip;
 - reads a documented native special-ability scalar or an exact target-HUD oxygen percentage; land ability uses an experimental read-only internal structure resolver and underwater oxygen uses a per-dive remaining-time estimate;
 - supports the expanded gameplay radar or a whole-radar top/bottom position transform;
-- has in-game-proven pause-map isolation. The pause map remains explicitly out of scope; the current fail-closed gate prevents the overlay from drawing.
+- has in-game-proven pause-map isolation. The pause map remains explicitly out of scope.
+
 
 The next implementation gates are to (1) validate the signature-selected ability reader across supported executable profiles and compare the underwater ratio with the original `SET_AIR_BAR` display; (2) establish a narrowly scoped clipping mechanism covering map imagery, every applicable blip/indicator and GPS while excluding the pause map; and (3) establish expanded gameplay-radar behavior. The agreed whole-radar `Position=0/1` option is deliberately deferred until the end, after the other radar functions are complete. No `HIDE_HEALTH_ARMOUR()` / `SHOW_HEALTH_ARMOUR()` diagnostic is part of the current workflow.
 

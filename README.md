@@ -90,32 +90,6 @@ python tools/inspect_minimap_scaleform.py path\\to\\MINIMAP.as
 
 The report lists actual method signatures, original meter visibility controls, setup visibility assignments, and explicit `attachMovie()` targets (including the target object, symbol, instance name and depth). It reports the direct `CONTENT.setMask(TIMELINE.mapMask)` assignment separately and does not infer that other clips are descendants of `CONTENT`. It also reports operations in `healthType == 3` (including `GOLF` attachment, status-container removal and visibility), normal/expanded status layouts, satnav and air-meter features. It does not inspect the `GOLF` symbol artwork, edit the GFX, or prove runtime compatibility. Never use a public extracted sample in place of the installed game's own file.
 
-## Optional manual radar-mask preparation
-
-The user has permitted a manually prepared `graphics.ytd` if replacing the gameplay mask entries proves necessary to achieve the correct circular radar. This is an optional manual installation route, not a confirmed prerequisite and not a feature the ASI applies at runtime. The only permitted entries are `radarmasksm` and `radarmasklg`, using the corresponding source images in this repository's `assets/` directory.
-
-Open the appropriate `graphics.ytd` with a compatible GTA V archive/texture editor (for example, OpenIV) and replace/import the two named texture entries using the matching images:
-
-- `radarmasksm` ← `assets/radarmasksm.png` (small gameplay radar).
-- `radarmasklg` ← `assets/radarmasklg.png` (expanded gameplay radar).
-
-Use the archive location matching your installation method:
-
-**With a mods folder (recommended):**
-
-```text
-X:\GTA 5\mods\update\update.rpf\x64\textures\graphics.ytd
-```
-
-**Directly in the game archives (without a mods folder):**
-
-```text
-X:\GTA 5\update\update.rpf\x64\textures\graphics.ytd
-```
-
-Here, `X:\GTA 5` is only an example game-installation path. If using a `mods` folder, edit the copied archive there so the original game archive remains unchanged. Back up the target archive before editing. Do not replace the entire `graphics.ytd`; change only the two named mask texture entries and preserve the rest of the dictionary. The repository's PNGs are individual texture inputs, not a complete game archive.
-
-The ASI does not perform this replacement automatically and does not patch `graphics.ytd` at runtime. Do not select this manual route unless it materially helps or enables the required gameplay mask. Preparing the texture dictionary alone does not implement runtime clipping of map imagery, blips or GPS. The pause-menu map and its `pausemap` / `pausemap_mask` entries must remain untouched. Do not redistribute a modified Rockstar archive.
 
 ## External radar ring alpha-mask texture
 
