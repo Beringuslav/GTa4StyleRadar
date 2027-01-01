@@ -353,10 +353,11 @@ def _shape_bitmap_fills(code: int, payload: bytes) -> list[dict] | None:
                 bit_offset = ((bit_offset + 7) // 8) * 8
                 style_pos = bit_offset // 8
                 style_table_index += 1
-                new_fills, style_pos, _ = _read_fill_style_array(
+                new_fills, style_pos, new_style_count = _read_fill_style_array(
                     code, payload, style_pos, style_table_index, style_count
                 )
                 fills.extend(new_fills)
+                style_count += new_style_count
                 style_pos = _skip_line_style_array(code, payload, style_pos)
                 bit_offset = style_pos * 8
                 num_fill_bits, bit_offset = _read_bits(payload, bit_offset, 4)
