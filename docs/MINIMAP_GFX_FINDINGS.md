@@ -534,3 +534,12 @@ In particular:
 - distinguish the GFX's built-in symbol/timeline presentation from native blip-handle enumeration. Both are part of the full system and must be understood together.
 
 The current native blip snapshot remains diagnostic only. It does not prove that the GFX's built-in police/weapon/item markers have been reproduced, nor that all of their timeline, texture, label, priority, or clipping behavior has been captured. This remains an explicit research and preservation task.
+
+
+## Custom blip catalogue extension and GFX compatibility boundary (2027-01-01)
+
+Public Addon-Blips examples show that a genuinely new icon can be added by exporting its Scaleform symbol and appending its name to the ordered `Blips.getListOfBlips()` array; the array index is then the sprite ID used by scripts. This confirms why the runtime catalog must be read from the active movie rather than a fixed 726-entry table.
+
+The existing `patch_minimap_gfx_asset_catalog.py` tool can inject the read-only `GET_ASSET_ARRAY_COUNT` helper into a target movie when it can uniquely identify that movie's `GET_ASSET_ARRAY` / `Blips.getListOfBlips` helper. It preserves the target movie's existing bytecode and array entries. It does **not** merge two independent GFX files, import third-party exports, or resolve conflicts between separate minimap replacements. A third-party GFX that adds symbols must therefore be merged into the radar's modified movie before the count helper is injected; automatic arbitrary-GFX merging is not currently implemented. If a custom sprite ID is absent from the active movie's catalog, the native snapshot fails closed on the active-count mismatch instead of silently omitting it.
+
+The `Custom Blips` script-style case (creating, editing, and removing native blip handles while choosing existing sprite IDs) is distinct from adding brand-new Scaleform symbols. The catalog sweep can discover native handles whose sprite IDs exist in the active movie's ordered list; that alone does not prove that custom texture dictionaries or an independently replaced GFX movie are integrated.

@@ -767,19 +767,20 @@ def inspect_gfx_bytes(
                         "placement_path": nested_path,
                     })
 
+    nested_paths_by_shape = defaultdict(list)
+    for parent_id in sorted(sprites):
+        for shape_path in shape_paths_from_sprite(parent_id, [], set()):
+            nested_paths_by_shape[shape_path[-1]["character_id"]].append({
+                "root_sprite_character_id": parent_id,
+                "root_sprite_export_names": exported_names_by_id.get(parent_id, []),
+                "placement_path": shape_path,
+            })
+
     shape_inventory = []
     for character_id, kind in sorted(definitions.items()):
         if kind != "shape":
             continue
-        nested_paths = []
-        for parent_id in sorted(sprites):
-            for shape_path in shape_paths_from_sprite(parent_id, [], set()):
-                if shape_path[-1]["character_id"] == character_id:
-                    nested_paths.append({
-                        "root_sprite_character_id": parent_id,
-                        "root_sprite_export_names": exported_names_by_id.get(parent_id, []),
-                        "placement_path": shape_path,
-                    })
+        nested_paths = nested_paths_by_shape.get(character_id, [])
         shape_inventory.append({
             "character_id": character_id,
             "export_names": exported_names_by_id.get(character_id, []),
@@ -811,6 +812,16 @@ def inspect_gfx_bytes(
         "root_timeline_character_instances": root_timeline_children,
         "root_timeline_frames": root_timeline_frames,
         "root_timeline_events": root_timeline_events,
+        "sprite_timeline_inventory": [
+            {
+                "character_id": sprite_id,
+                "export_names": exported_names_by_id.get(sprite_id, []),
+                "declared_frame_count": sprite["frame_count"],
+                "timeline_frames": sprite["timeline_frames"],
+                "timeline_events": sprite["timeline_events"],
+            }
+            for sprite_id, sprite in sorted(sprites.items())
+        ],
         "blip_atlas_references": atlas_refs,
         "repository_atlas_files": repo_files,
         "unmatched_gfx_atlas_references": sorted(referenced - tracked),

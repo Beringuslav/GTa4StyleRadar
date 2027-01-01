@@ -267,6 +267,44 @@ class GfxBlipAssetInspectorTests(unittest.TestCase):
         self.assertEqual(len(root_paths), 1)
         self.assertEqual(root_paths[0]["root_timeline_frame_index"], 1)
 
+    def test_sprite_timeline_tracks_frame_labels_and_removed_shapes(self):
+        def place_object2(character_id, depth):
+            return tag(26, bytes([0x06]) + struct.pack("<HH", depth, character_id))
+
+        sprite_payload = struct.pack("<HH", 20, 2)
+        sprite_payload += place_object2(12, 4)
+        sprite_payload += tag(1, b"")
+        sprite_payload += tag(43, b"removed\\0")
+        sprite_payload += tag(28, struct.pack("<H", 4))
+        sprite_payload += tag(1, b"")
+        sprite_payload += tag(0, b"")
+        root_place = place_object2(20, 1)
+        report = inspect_gfx_bytes(gfx([
+            tag(2, struct.pack("<H", 12) + b"\\0" * 8),
+            tag(39, sprite_payload),
+            root_place,
+            tag(1, b""),
+            tag(0, b""),
+        ]))
+        sprite_entry = next(
+            item for item in report["sprite_timeline_inventory"]
+            if item["character_id"] == 20
+        )
+        self.assertEqual(len(sprite_entry["timeline_frames"]), 2)
+        self.assertEqual(
+            sprite_entry["timeline_frames"][0]["display_list"][0]["character_id"],
+            12,
+        )
+        self.assertEqual(sprite_entry["timeline_frames"][1]["display_list"], [])
+        self.assertEqual(
+            sprite_entry["timeline_frames"][1]["labels"],
+            ["removed"],
+        )
+        self.assertTrue(any(
+            event["type"] == "remove" and event["depth"] == 4
+            for event in sprite_entry["timeline_events"]
+        ))
+
     def test_malformed_tag_length_is_rejected(self):
         malformed = b"GFX" + bytes([10]) + struct.pack("<I", 15) + b"\0" + struct.pack("<HH", 0, 1) + struct.pack("<HI", (1009 << 6) | 63, 100)
         with self.assertRaises(GfxParseError):
