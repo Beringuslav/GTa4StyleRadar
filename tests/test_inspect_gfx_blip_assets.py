@@ -368,7 +368,11 @@ class GfxBlipAssetInspectorTests(unittest.TestCase):
         )
         self.assertEqual(
             usage[0]["edges"][0]["end"],
-            {"x_twips": 1, "y_twips": 0},
+            {"x_twips": 20, "y_twips": 0},
+        )
+        self.assertEqual(
+            usage[0]["edges"][0]["bitmap_pixels"]["end"],
+            {"x": 1.0, "y": 0.0},
         )
         self.assertEqual(usage[0]["edges"][0]["fill_side"], "fill1")
 
