@@ -2,6 +2,10 @@
 
 A GTA V Legacy PC mod project to develop a circular radar/minimap inspired by the early visual direction of GTA V and the presentation of GTA IV, while preserving the original game's radar behavior and leaving every other HUD element untouched.
 
+## Inspiration
+
+GTa4StyleRadar is inspired by the circular radar concept seen during GTA V's early-to-mid development period (approximately 2008–2012). The project revisits that early visual direction as a fan-made HUD modification; it is not intended to reproduce or claim access to Rockstar's original development assets or implementation. See the [early-development footage](https://www.youtube.com/watch?v=E5tZ2jAZmQ4) and the [community discussion and reference](https://www.reddit.com/r/GTA6unmoderated/comments/1vtfxai/this_is_how_gta_v_looked_in_beta_stage_around/).
+
 ## Goal
 
 The circular perimeter is intended to contain three equally sized 120-degree live status segments:
@@ -144,7 +148,3 @@ Do whatever you want with it. You can mention me, but you don't have to.
 <img width="1920" height="1080" alt="2" src="https://github.com/user-attachments/assets/7a42ae63-c463-49a9-9e2e-a427d879c8cf" />
 <img width="1920" height="1080" alt="3" src="https://github.com/user-attachments/assets/32e2ec46-cbf9-4b44-b9e5-5ba9dea58dc4" />
 <img width="1920" height="1080" alt="4" src="https://github.com/user-attachments/assets/ba9eb354-2ec9-44f9-97ae-40be56540894" />
-
-
-
-
