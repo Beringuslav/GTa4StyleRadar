@@ -21,7 +21,7 @@ GTA V/
 
 ## Modified minimap Scaleform file
 
-- `minimap.gfx` — the project's modified minimap Scaleform file.
+- `minimap.gfx` — the project's modified gameplay minimap Scaleform file. It hides the original lower horizontal HUD bars; installation is required, and this responsibility must not be duplicated by an ASI-side hide mechanism.
 
 To install it, use OpenIV with Edit Mode enabled and replace the existing `minimap.gfx` file **inside** the `scaleform_minimap.rpf` archive. Choose the path that matches your installation method:
 
@@ -41,6 +41,8 @@ Open the archive at the selected location and replace its existing `minimap.gfx`
 
 ## Graphics YTD gameplay masks
 
+Both matching entries must be replaced as part of the required manual gameplay-asset preparation before runtime testing. This is not optional. Only the two gameplay radar entries are in scope; preserve every other texture entry and leave all pause-map resources unchanged.
+
 - `radarmasksm.png` — reference image for the small gameplay radar mask (`radarmasksm` entry in `graphics.ytd`).
 - `radarmasklg.png` — reference image for the expanded gameplay radar mask (`radarmasklg` entry in `graphics.ytd`).
 
@@ -53,4 +55,4 @@ or in game-root
 update\update.rpf\x64\textures
 ```
 
-These are separate from the disc artwork layers. They are source images for manually replacing only the matching entries in the user's `graphics.ytd`, if target-build research confirms that this is required. Do not replace the whole dictionary or modify pause-map entries. See the README's "Optional manual radar-mask preparation" section for the example archive paths and precautions.
+These are separate from the disc artwork layers. Manually replace only the matching `radarmasksm` and `radarmasklg` entries in `graphics.ytd` using these PNGs. Do not replace the whole dictionary or modify `pausemap`, `pausemap_mask`, `minimap_main_map.gfx`, or any other pause-map resource. See the README's required manual game-asset preparation section for the example archive paths and precautions.

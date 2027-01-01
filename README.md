@@ -6,10 +6,10 @@ A GTA V Legacy PC mod project to develop a circular radar/minimap inspired by th
 
 The circular perimeter is intended to contain three equally sized 120-degree live status segments:
 
-- Health — occupies the left sector and uses the current colour of the original in-game health indicator, including its low-health warning colour.
+- Health — occupies the right sector and uses the current colour of the original in-game health indicator, including its low-health warning colour.
 - Armor — occupies the bottom sector and uses the original in-game armor indicator colour.
-- Special ability — occupies the right sector on the surface.
-- Air/oxygen — replaces special ability in that same right sector underwater; it never becomes a fourth segment.
+- Special ability — occupies the left sector on the surface.
+- Air/oxygen — replaces special ability in that same left sector underwater; it never becomes a fourth segment.
 
 The intended meters use live game values and the original HUD palette. On land, the diagnostic sampler reads special ability through an experimental, read-only resolver for the game's internal meter structure. It selects between the single-slot pointer layout and the dual-slot accessor layout using unique executable signatures; missing or ambiguous matches fail closed. No game-version number is used as a compatibility gate. Underwater, the sampler estimates oxygen by normalizing `GET_PLAYER_UNDERWATER_TIME_REMAINING` against the first valid remaining-time sample of the current dive. This is not a verified maximum breath capacity or exact target-HUD percentage. The intended warning colour follows the original threshold (red below 33%, light blue at or above 33%), but the current fail-closed build does not render that warning or any meter. The signature-selected ability reader, dive-baseline ratio and Present renderer are not yet verified in game. The radar must retain the game's original map, blips, markers, GPS routes, rotation, zoom, perspective, interior floor plans, and vehicle/flight/swimming behavior.
 
@@ -19,33 +19,62 @@ The intended meters use live game values and the original HUD palette. On land, 
 
 The x64 ASI records the main executable's PE identity, available runtime capabilities, and the two ASI-relative artwork assets (`radardisc/radardisc.png` and `radardisc/radarringback.png`) in `GTa4StyleRadar.log`. Version numbers are diagnostic metadata, not an allowlist: the runtime attempts to resolve the required Script Hook V exports and register its script thread when the module and APIs are available. Script registration and Present-callback registration are deferred outside `DllMain`. Missing modules, exports, or runtime capabilities are reported rather than rejected solely by version number.
 
-The Script Hook V script thread currently runs as a diagnostic sampler: it reads health, armour, underwater context, HUD palette colours and (on land) the primary special-ability meter through a guarded, signature-selected read-only structure reader. Underwater remaining time is normalized against the first valid sample of that dive; this is only a diagnostic estimate, not a verified target-HUD percentage. The Present callback can be registered and invoked, but the compile-time `kGameplayOverlayEnabled=false` safety gate prevents the ring from drawing. The same gate prevents any request for the game's `minimap` Scaleform movie and prevents all Scaleform visibility-method calls. Original map content and all original horizontal health, armour, ability and air meters therefore remain visible and untouched. The dormant D3D11 renderer and its three meter sectors are not yet a working in-game replacement. No map, blip, label or GPS clipping is implemented.
+The Script Hook V script thread samples health, armour, underwater context, HUD palette colours and (on land) the primary special-ability meter through a guarded, signature-selected read-only structure reader. Underwater remaining time is normalized against the first valid sample of that dive; this remains a diagnostic estimate, not a verified target-HUD percentage. The D3D11 Present ring renderer and selective minimap Scaleform visibility-method path are enabled as experimental runtime candidates, but their visible in-game behavior and active game-owned movie identity are not yet verified. Independently, the manually installed modified `assets/minimap.gfx` hides the original lower horizontal HUD bars; that is a required game-asset preparation step, not an ASI runtime patch. The ASI does not need to hide those bars a second time. No map, blip, label or GPS clipping is implemented; the two gameplay mask textures described below do not by themselves prove or provide clipping of those elements.
 
 The repository also contains pure C++ ring and circular-clipping geometry, PE identity parsing, a bounded pattern-scanning helper, a pause-map-safe policy model, D3D11 context-state preservation, pixel-readback and renderer test support, plus a read-only inspector for ActionScript exported from the target game's own `minimap.gfx`. These components and tests do not establish that the game's map renderer has been hooked.
 
-**Not implemented or not verified yet:** clipping original map imagery, blips, labels, off-screen indicators, area/radius markers and GPS; handling the expanded gameplay radar; moving the complete gameplay radar; visually validating the original meter artwork and replacement; validating the ability structure reader across supported builds; and proving active game-owned Scaleform movie identity. The runtime currently hides none of the original meter artwork. The special-ability value comes from the guarded read-only structure resolver; underwater oxygen uses a per-dive remaining-time estimate that still needs comparison with the target Scaleform value. No `Position` setting is exposed; whole-radar top/bottom positioning is deliberately deferred until the end. Pause-map isolation remains unverified in game.
+**Not implemented or not verified yet:** clipping original map imagery, blips, labels, off-screen indicators, area/radius markers and GPS; handling the expanded gameplay radar; moving the complete gameplay radar; visually validating the original meter artwork and replacement; validating the ability structure reader across supported builds; and proving active game-owned Scaleform movie identity. The modified gameplay `minimap.gfx`, installed manually as described below, is responsible for hiding the original lower horizontal HUD bars. Do not rely on a second ASI visibility mechanism to achieve that result. The special-ability value comes from the guarded read-only structure resolver; underwater oxygen uses a per-dive remaining-time estimate that still needs comparison with the target Scaleform value. No `Position` setting is exposed; whole-radar top/bottom positioning is deliberately deferred until the end. Pause-map isolation remains unverified in game.
 
 The ASI must not patch or replace Scaleform movies at runtime. The repository includes a manually installable modified gameplay `minimap.gfx` at [`assets/minimap.gfx`](assets/minimap.gfx); it is installed by manually replacing the existing file inside `scaleform_minimap.rpf`, not loaded or replaced by the ASI. Follow [the modified minimap Scaleform installation instructions](assets/README.md#modified-minimap-scaleform-file). Do not modify or replace `minimap_main_map.gfx` or pause-menu map assets. The user-approved manual preparation of only `radarmasksm` and `radarmasklg` in `graphics.ytd` does not itself implement runtime clipping.
 
-## Install the modified gameplay minimap Scaleform
+## Required manual game-asset preparation before runtime testing
 
-The repository provides the modified gameplay Scaleform file at [`assets/minimap.gfx`](assets/minimap.gfx). It must be installed manually; the ASI does not patch or replace Scaleform movies at runtime.
+Complete **both** operations below before any in-game runtime test. They prepare the gameplay HUD assets; the ASI does not perform either archive edit automatically or patch game archives at runtime. Keep backups of the original archives/files. Prefer the \`mods\` copies so the original game archives remain unchanged. Do not redistribute modified Rockstar archives.
 
-With OpenIV and Edit Mode enabled, open `scaleform_minimap.rpf` and replace the existing `minimap.gfx` **inside** the archive. Use the path matching your installation:
+### 1. Install the modified gameplay minimap Scaleform
 
-**Using a `mods` folder:**
+The repository provides the modified gameplay Scaleform file at [\`assets/minimap.gfx\`](assets/minimap.gfx). It hides the original lower horizontal HUD bars. This is the intended and required way to remove those bars; do not add a second ASI mechanism to hide the same artwork. The file must be installed manually; the ASI does not patch or replace Scaleform movies at runtime.
 
-```text
+With OpenIV and Edit Mode enabled, open \`scaleform_minimap.rpf\` and replace the existing \`minimap.gfx\` **inside** the archive. Use the path matching your installation:
+
+**Using a \`mods\` folder:**
+
+\`\`\`text
 mods/update/update.rpf/x64/patch/data/cdimages/scaleform_minimap.rpf
-```
+\`\`\`
 
-**Using `game-root` files directly:**
+**Using \`game-root\` files directly:**
 
-```text
+\`\`\`text
 game-root/update/update.rpf/x64/patch/data/cdimages/scaleform_minimap.rpf
-```
+\`\`\`
 
-Do not place `minimap.gfx` beside the archive or create an extra folder inside it. Back up the original archive or file before replacing it. These are alternative locations; use only the one matching your installation. See [assets/README.md](assets/README.md) for the asset details.
+Do not place \`minimap.gfx\` beside the archive or in an extra folder inside it. Back up the original archive or file. These are alternative locations; use only the one matching your installation.
+
+### 2. Replace the two gameplay radar masks in \`graphics.ytd\`
+
+Both gameplay mask replacements are required: \`radarmasksm\` is used by the small gameplay radar and \`radarmasklg\` by the expanded gameplay radar. Replace only these two entries, using the matching images:
+
+- \`radarmasksm\` ← \`assets/radarmasksm.png\` (small gameplay radar).
+- \`radarmasklg\` ← \`assets/radarmasklg.png\` (expanded gameplay radar).
+
+Use the archive location matching your installation:
+
+**With a mods folder (recommended):**
+
+\`\`\`text
+X:\GTA 5\mods\update\update.rpf\x64\textures\graphics.ytd
+\`\`\`
+
+**Directly in the game archives (without a mods folder):**
+
+\`\`\`text
+X:\GTA 5\update\update.rpf\x64\textures\graphics.ytd
+\`\`\`
+
+Here, \`X:\GTA 5\` is an example path. Back up the archive; prefer editing the \`mods\` copy. Do not replace the entire \`graphics.ytd\`; change only the two named entries and preserve every other texture. The PNGs are individual texture inputs, not a complete archive. The ASI does not perform these replacements.
+
+Do not modify \`minimap_main_map.gfx\`, \`pausemap\`, \`pausemap_mask\`, or any pause-menu map asset. These two masks are required gameplay preparation, but do not by themselves implement runtime clipping of map imagery, blips or GPS. Do not redistribute a modified Rockstar archive.
 
 ## Inspect a target minimap Scaleform
 

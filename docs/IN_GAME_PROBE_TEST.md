@@ -1,6 +1,6 @@
 # In-game verification gate
 
-Status: **not yet ready for the user's in-game test**. This remains an experimental presentation prototype, not a feature-complete radar release. The latest checkpoint has Actions #471–#477 fully green, including the x64 build, C++ tests, Scaleform inspector, artwork package validation and upload. The runtime requests the ordinary `minimap` Scaleform handle, validates its loaded state, and selectively dispatches original-meter visibility methods during gameplay independently of radial-meter readiness. Actual active-movie identity and visible suppression remain unverified.
+Status: **not yet ready for the user's in-game test**. This remains an experimental presentation prototype, not a feature-complete radar release. At the last verified checkpoint, Actions #518 completed successfully with all workflow jobs green. The runtime ring renderer and selective Scaleform visibility path are experimental candidates; actual active-movie identity and visible runtime behavior remain unverified. The modified `assets/minimap.gfx` is a separate manually installed game asset and is responsible for hiding the original lower horizontal HUD bars.
 
 ## Previous diagnostic — historical, do not repeat
 
@@ -21,16 +21,20 @@ The recorded result established that Script Hook V loaded, ScriptMain was entere
 - Underwater oxygen now uses `GET_PLAYER_UNDERWATER_TIME_REMAINING` normalized against the first valid remaining-time sample at the start of the current dive. It does not use a fixed maximum breath duration. This ratio still needs in-game comparison with the target Scaleform's `SET_AIR_BAR` display. The air and ability clips are hidden underwater after the original rescale handoff.
 - `EnableWaveEffect` optionally animates only the depletion boundary. It does not change the direction of depletion or disable the texture alpha mask. A full meter remains completely full.
 - The `radardisc.png` texture supplies the disc artwork. Its alpha silhouette is measured to establish the annular ring geometry; the fill and divider meshes are constrained by that geometry and the fixed 120-degree sectors, independently of artwork RGB/alpha sampling. The renderer does not draw an additional ring perimeter.
-- Original horizontal health/armour, ability, and oxygen artwork must be suppressed before the user's radial-HUD gameplay test; suppression is not conditional on prior visual validation of the radial meters. The reason is functional: the old horizontal bars occupy HUD space and obstruct/reduce visibility of the circular minimap. The runtime submits `SET_HEALTH_ARMOUR_BAR_VISIBLE(false)` and preserves the original air/ability handoff by calling `HIDE_AIR_BAR()` before `SET_ABILITY_BAR_VISIBLE(false)`, reasserting the appropriate calls during gameplay and land/underwater transitions. The current code requests and validates a `minimap` Scaleform handle, then tracks method dispatch separately from any asynchronous ActionScript return handle. If a result handle is available, the log reports `ability_visibility_method_return=ready` with `value=0|1`, or `ability_visibility_method_return=timeout`; a missing result handle does not mean the dispatch failed. None of these states proves active movie identity or visible suppression.
-- The ASI does not patch GFX files at runtime. The user supplied original and modified `MINIMAP.as` ActionScript source text for research. No target-matched modified gameplay `minimap.gfx` binary is confirmed. Do not describe the source export as an installable GFX file. No pause-menu map asset may be modified.
+- The original lower horizontal health/armour, ability and oxygen bars are hidden by the project's modified `assets/minimap.gfx`, which must be installed manually inside `scaleform_minimap.rpf` before runtime testing. This GFX change is not performed by the ASI. Do not treat the ASI's experimental Scaleform visibility calls as a second or required mechanism for hiding those same bars.
+- The ASI does not patch GFX files or game archives at runtime. The repository contains the modified gameplay `minimap.gfx` binary as an installable project asset. No pause-menu map asset may be modified.
 - The Present callback and script-thread pause/freshness gate are in place, but the latest visual result still requires an in-game check.
 
 ## What this test must verify
 
 Use GTA V Legacy Story Mode/offline only.
 
-1. Install the `GTa4StyleRadar-x64` artifact from the latest successful GitHub Actions run. Keep the existing user-provided `radardisc/radardisc.png` in place; do not replace or edit game archives.
-2. Start Story Mode and observe the **small gameplay radar**. Confirm the original horizontal health, armour, ability, and oxygen bars are hidden; they must not obstruct the circular minimap.
+1. Install the `GTa4StyleRadar-x64` artifact from the latest successful GitHub Actions run and keep the existing `radardisc/radardisc.png` and `radarringback.png` assets in place.
+2. Complete both required manual game-asset preparations described in the README, using the `mods` copies where available and backing up the originals:
+   - Replace the existing `minimap.gfx` **inside** `scaleform_minimap.rpf` with this repository's `assets/minimap.gfx`. This modified movie hides the original lower horizontal health, armour, ability and oxygen bars.
+   - In `graphics.ytd`, replace only `radarmasksm` with `assets/radarmasksm.png` and `radarmasklg` with `assets/radarmasklg.png`. Do not replace the whole dictionary.
+   - Do not modify `minimap_main_map.gfx`, `pausemap`, `pausemap_mask`, or any pause-menu map asset. The ASI does not make these archive changes.
+3. Start Story Mode and observe the **small gameplay radar**. Confirm the original horizontal health, armour, ability, and oxygen bars are hidden; they must not obstruct the circular minimap.
 3. Confirm the minimap itself remains visible with its map content, blips, GPS, and unrelated HUD elements intact. The pause-menu map must remain unchanged.
 4. Confirm health is on the right, armor at the bottom, and special ability on the left. Confirm there are exactly three equal sectors and three divider strokes, with no extra generated inner/outer ring contours.
 5. Take health damage and check that the colored health area disappears from the top downward, leaving the remaining fill at the bottom of the right sector.
@@ -39,7 +43,7 @@ Use GTA V Legacy Story Mode/offline only.
 8. With `EnableWaveEffect=1`, check that the optional wave animates the depletion edge without changing the direction of fill or crossing the sector boundaries. Repeat with `EnableWaveEffect=0`: the edge should become static, while the texture alpha mask and sector layout remain unchanged.
 9. Open the pause-menu map and verify that the overlay is absent there.
 
-This is not yet the final acceptance test for the agreed HUD. The current source revision enables suppression of all original horizontal health, armour, ability, and oxygen artwork before radial-meter validation. The current #477 package has passed the full workflow; in-game visual confirmation remains pending and must not be inferred from CI. The user controls when the in-game test stage begins. The native special-ability reader has automated normalization tests, but its runtime signature resolution still requires validation across supported Legacy builds. The in-game test must verify that the old bars no longer obstruct the circular minimap while map content, blips, GPS, unrelated HUD elements, and the pause-menu map remain intact. Do not treat successful native dispatch or CI as proof of visible suppression.
+This is not yet the final acceptance test for the agreed HUD. The modified gameplay `minimap.gfx` is the required mechanism for removing the original lower bars; CI does not verify its visible effect in the game. The last verified workflow checkpoint is #518, but in-game visual confirmation remains pending and must not be inferred from CI. The user controls when the in-game test stage begins. The native special-ability reader has automated normalization tests, but its runtime signature resolution still requires validation across supported Legacy builds. The in-game test must verify the manually prepared gameplay assets, map content, blips, GPS, unrelated HUD elements, and unchanged pause-menu map.
 
 ## What to send back
 
@@ -65,4 +69,4 @@ Do not request a gameplay test while any workflow is pending or failing.
 
 ## Test environment
 
-Use GTA V Legacy Story Mode/offline only. Do not use GTA Online. Keep the pause-menu map unchanged. The ASI must not edit game archives or patch GFX at runtime. A manually installed modified gameplay `minimap.gfx` may be required if its mask/layout changes pass comparison and validation; the original must be backed up, and pause-menu map assets must remain untouched.
+Use GTA V Legacy Story Mode/offline only. Do not use GTA Online. Keep the pause-menu map unchanged. The ASI must not edit game archives or patch GFX at runtime. Before any runtime test, manually install `assets/minimap.gfx` inside `scaleform_minimap.rpf` and replace only `radarmasksm` and `radarmasklg` in `graphics.ytd` with the matching repository PNGs. Back up the originals; leave `minimap_main_map.gfx`, `pausemap`, `pausemap_mask`, and all pause-menu map assets untouched.
