@@ -91,6 +91,24 @@ def _external_image(payload: bytes) -> dict:
     }
 
 
+def _placed_character(code: int, payload: bytes) -> dict | None:
+    """Read the character ID and depth from supported PlaceObject tags."""
+    if code == 4 and len(payload) >= 4:  # PlaceObject
+        character_id, depth = struct.unpack_from("<HH", payload, 0)
+        return {"depth": depth, "character_id": character_id}
+    if code == 26 and len(payload) >= 5:  # PlaceObject2
+        flags = payload[0]
+        depth = struct.unpack_from("<H", payload, 1)[0]
+        if flags & 0x02:
+            return {"depth": depth, "character_id": struct.unpack_from("<H", payload, 3)[0]}
+    if code == 70 and len(payload) >= 6:  # PlaceObject3
+        flags = payload[0]
+        depth = struct.unpack_from("<H", payload, 2)[0]
+        if flags & 0x02:
+            return {"depth": depth, "character_id": struct.unpack_from("<H", payload, 4)[0]}
+    return None
+
+
 def _sprite(payload: bytes) -> dict:
     if len(payload) < 4:
         raise GfxParseError("truncated DefineSprite")
@@ -108,12 +126,9 @@ def _sprite(payload: bytes) -> dict:
         end = pos + length
         if end > len(payload):
             raise GfxParseError("nested tag overruns DefineSprite")
-        if code == 26 and length >= 5:  # PlaceObject2
-            flags = payload[pos]
-            depth = struct.unpack_from("<H", payload, pos + 1)[0]
-            if flags & 0x02:
-                child_id = struct.unpack_from("<H", payload, pos + 3)[0]
-                children.append({"depth": depth, "character_id": child_id})
+        child = _placed_character(code, payload[pos:end])
+        if child is not None:
+            children.append(child)
         pos = end
         if code == 0:
             break
@@ -483,8 +498,12 @@ def inspect_gfx_bytes(
     counts = Counter(code for code, _, _ in parsed)
     exports, classes, images = [], [], []
     sprites, definitions = {}, {}
+    root_timeline_children = []
 
     for code, payload, _ in parsed:
+        root_child = _placed_character(code, payload)
+        if root_child is not None:
+            root_timeline_children.append(root_child)
         if code == 56:
             exports.extend(_name_table(payload))
         elif code == 76:
@@ -587,6 +606,35 @@ def inspect_gfx_bytes(
             "blips_texturesheet_ng_3.dds; equivalence is unverified."
         )
 
+    exported_names_by_id = defaultdict(list)
+    for item in exports:
+        exported_names_by_id[item["character_id"]].append(item["name"])
+
+    direct_shape_parents = defaultdict(list)
+    for parent_id, sprite in sprites.items():
+        parent_names = exported_names_by_id.get(parent_id, [])
+        for child in sprite["children"]:
+            if definitions.get(child["character_id"]) == "shape":
+                direct_shape_parents[child["character_id"]].append({
+                    "parent_sprite_character_id": parent_id,
+                    "parent_sprite_export_names": parent_names,
+                    "depth": child["depth"],
+                })
+
+    shape_inventory = [
+        {
+            "character_id": character_id,
+            "export_names": exported_names_by_id.get(character_id, []),
+            "direct_sprite_instances": direct_shape_parents.get(character_id, []),
+            "root_timeline_instances": [
+                child for child in root_timeline_children
+                if child["character_id"] == character_id
+            ],
+        }
+        for character_id, kind in sorted(definitions.items())
+        if kind == "shape"
+    ]
+
     return {
         "gfx_version": data[3],
         "file_size": len(data),
@@ -603,6 +651,10 @@ def inspect_gfx_bytes(
         "set_mask_parameter_assignment_present": set_mask_parameter_assignment_present,
         "minimap_content_mask_evidence": minimap_mask_evidence,
         "external_images": images,
+        "shape_definition_count": len(shape_inventory),
+        "shape_inventory": shape_inventory,
+        "shape_usage_scope": "direct placements in parsed sprites and root timeline only; nested ancestor paths and timeline frame-state resolution are not inferred",
+        "root_timeline_character_instances": root_timeline_children,
         "blip_atlas_references": atlas_refs,
         "repository_atlas_files": repo_files,
         "unmatched_gfx_atlas_references": sorted(referenced - tracked),
