@@ -17,6 +17,7 @@ namespace gt4sr::runtime
         constexpr std::uint64_t kEndScaleformMovieMethodReturnValue = 0xC50AA39A577AF886ULL;
         constexpr std::uint64_t kIsScaleformMovieMethodReturnValueReady = 0x768FF8961BA904D6ULL;
         constexpr std::uint64_t kGetScaleformMovieMethodReturnValueBool = 0xD80A80346A45D761ULL;
+        constexpr std::uint64_t kGetScaleformMovieMethodReturnValueInt = 0x2DE7EFA66B906036ULL;
 
         bool IsSupported(ScaleformParameterType type) noexcept
         {
@@ -215,6 +216,21 @@ namespace gt4sr::runtime
             methodName,
             { ScaleformParameter::Boolean(value) });
     }
+    bool ScaleformNativeCalls::CallNoArgsReturning(
+        int scaleformHandle,
+        const char* methodName,
+        int& returnValueHandle) const noexcept
+    {
+        returnValueHandle = 0;
+        if (!Begin(scaleformHandle, methodName))
+        {
+            return false;
+        }
+        returnValueHandle = static_cast<int>(
+            api_.Invoke(kEndScaleformMovieMethodReturnValue, {}));
+        return true;
+    }
+
     bool ScaleformNativeCalls::CallBoolReturning(
         int scaleformHandle,
         const char* methodName,
@@ -264,6 +280,21 @@ namespace gt4sr::runtime
         value = api_.Invoke(
             kGetScaleformMovieMethodReturnValueBool,
             { static_cast<std::uint64_t>(returnValueHandle) }) != 0;
+        return true;
+    }
+
+    bool ScaleformNativeCalls::GetReturnValueInt(
+        int returnValueHandle,
+        int& value) const noexcept
+    {
+        value = 0;
+        if (!IsReturnValueReady(returnValueHandle))
+        {
+            return false;
+        }
+        value = static_cast<int>(api_.Invoke(
+            kGetScaleformMovieMethodReturnValueInt,
+            { static_cast<std::uint64_t>(returnValueHandle) }));
         return true;
     }
 

@@ -6,6 +6,7 @@
 #include "gt4sr/radar_overlay_visibility.hpp"
 #include "gt4sr/scaleform_native_calls.hpp"
 #include "gt4sr/special_ability_meter_reader.hpp"
+#include "gt4sr/blip_snapshot.hpp"
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -115,6 +116,9 @@ void RunRadarStateSampler() {
  bool playerPedAvailable=false;
  bool abilityReaderValid=false;
  bool minimapMovieLoaded=false,minimapMovieWasLoaded=false;
+ int blipCatalogReturnHandle=0,blipSpriteCatalogCount=0;
+ ULONGLONG blipCatalogRequestedAt=0,lastBlipCatalogRequest=0,lastBlipSnapshotDiagnostic=0;
+ bool blipCatalogRequestLogged=false;
  bool minimapMovieRequestAttempted=false,minimapMovieRequestAccepted=false;
   bool minimapMovieHandleFromNamedLookup=false,minimapNamedLookupFound=false;
   bool minimapNamedLookupMatchesCachedHandle=false;
@@ -190,6 +194,57 @@ void RunRadarStateSampler() {
     g_minimapScaleformHandle,minimapMovieLoaded?1U:0U);
    AppendRuntimeLog(g_owner,movieLine);
    lastMinimapMovieDiagnostic=now;
+  }
+  if(gameplayContext&&minimapMovieLoaded) {
+   ScaleformNativeCalls blipCatalogCalls(g_api);
+   if(blipCatalogReturnHandle>0) {
+    int catalogCount=0;
+    if(blipCatalogCalls.GetReturnValueInt(blipCatalogReturnHandle,catalogCount)) {
+     blipCatalogReturnHandle=0;
+     if(catalogCount>0&&catalogCount<=1000000) {
+      blipSpriteCatalogCount=catalogCount;
+      BlipSnapshot snapshot{};
+      const bool complete=CollectAllBlips(g_api,blipSpriteCatalogCount,snapshot);
+      if(now-lastBlipSnapshotDiagnostic>=5000) {
+       char blipLine[384]{};
+       std::snprintf(blipLine,sizeof(blipLine),
+        "[GTa4StyleRadar] blip_snapshot status=%s catalog_sprite_count=%d active_blip_count=%d collected_blip_count=%llu enumeration=per_sprite_native_queries catalog_source=loaded_minimap_gfx_helper\r\n",
+        BlipSnapshotStatusName(snapshot.status),blipSpriteCatalogCount,
+        snapshot.expectedActiveBlipCount,
+        static_cast<unsigned long long>(snapshot.entries.size()));
+       AppendRuntimeLog(g_owner,blipLine);
+       lastBlipSnapshotDiagnostic=now;
+      }
+      (void)complete;
+     } else if(!blipCatalogRequestLogged) {
+      AppendRuntimeLog(g_owner,"[GTa4StyleRadar] blip_sprite_catalog=invalid_runtime_count\r\n");
+      blipCatalogRequestLogged=true;
+     }
+    } else if(now>=blipCatalogRequestedAt&&now-blipCatalogRequestedAt>2000) {
+     blipCatalogReturnHandle=0;
+     if(!blipCatalogRequestLogged) {
+      AppendRuntimeLog(g_owner,"[GTa4StyleRadar] blip_sprite_catalog=return_value_timeout\r\n");
+      blipCatalogRequestLogged=true;
+     }
+    }
+   }
+   if(blipCatalogReturnHandle==0&&now-lastBlipCatalogRequest>=1000) {
+    int returnHandle=0;
+    if(blipCatalogCalls.CallNoArgsReturning(
+       g_minimapScaleformHandle,"GET_ASSET_ARRAY_COUNT",returnHandle)&&returnHandle>0) {
+     blipCatalogReturnHandle=returnHandle;
+     blipCatalogRequestedAt=now;
+     lastBlipCatalogRequest=now;
+    } else {
+     lastBlipCatalogRequest=now;
+     if(!blipCatalogRequestLogged) {
+      AppendRuntimeLog(g_owner,"[GTa4StyleRadar] blip_sprite_catalog=method_dispatch_unavailable\r\n");
+      blipCatalogRequestLogged=true;
+     }
+    }
+   }
+  } else {
+   blipCatalogReturnHandle=0;
   }
   bool visible=false;
   if(now-lastMeterSample>=50) {

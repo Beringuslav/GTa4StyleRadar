@@ -19,6 +19,7 @@ namespace
     std::uint64_t g_returnHandle = 13;
     std::uint64_t g_returnReady = 1;
     std::uint64_t g_returnBool = 1;
+    std::uint64_t g_returnInt = 726;
     std::uint64_t g_namedMovieLoaded = 1;
     std::uint64_t g_movieLoaded = 1;
     std::uint64_t g_requestedMovieHandle = 51;
@@ -82,6 +83,9 @@ namespace
             break;
         case 0xD80A80346A45D761ULL:
             result[0] = g_returnBool;
+            break;
+        case 0x2DE7EFA66B906036ULL:
+            result[0] = g_returnInt;
             break;
         default:
             result[0] = 0;
@@ -207,6 +211,7 @@ int main()
     constexpr std::uint64_t endReturnHash = 0xC50AA39A577AF886ULL;
     constexpr std::uint64_t returnReadyHash = 0x768FF8961BA904D6ULL;
     constexpr std::uint64_t returnBoolHash = 0xD80A80346A45D761ULL;
+    constexpr std::uint64_t returnIntHash = 0x2DE7EFA66B906036ULL;
 
     g_calls.clear();
     g_beginResult = 1;

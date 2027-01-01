@@ -9,7 +9,6 @@ namespace gt4sr::runtime
 {
     namespace
     {
-        constexpr std::uint64_t kGetWaypointBlipEnumId = 0x186E5D252FA50E7DULL;
         constexpr std::uint64_t kGetNumberOfActiveBlips = 0x9A3FF3DE163034E8ULL;
         constexpr std::uint64_t kGetFirstBlipInfoId = 0x1BEDE233E6CD2A1FULL;
         constexpr std::uint64_t kGetNextBlipInfoId = 0x14F96AA50D6FBEA7ULL;
@@ -21,6 +20,7 @@ namespace gt4sr::runtime
         constexpr std::uint64_t kGetBlipRotation = 0x003E92BA477F9D7FULL;
         constexpr std::uint64_t kGetBlipInfoIdDisplay = 0x1E314167F701DC3BULL;
         constexpr std::uint64_t kGetBlipInfoIdType = 0xBE9B0959FFD0779BULL;
+        constexpr std::int32_t kMaximumSpriteCatalogCount = 1'000'000;
 
         bool IsFinitePosition(const ScriptHookVApi::Vector3& position) noexcept
         {
@@ -70,6 +70,7 @@ namespace gt4sr::runtime
         case BlipSnapshotStatus::Ready: return "ready";
         case BlipSnapshotStatus::ScriptHookVUnavailable: return "scripthookv_unavailable";
         case BlipSnapshotStatus::InvalidSpriteId: return "invalid_sprite_id";
+        case BlipSnapshotStatus::InvalidSpriteCatalogCount: return "invalid_sprite_catalog_count";
         case BlipSnapshotStatus::EnumerationIncomplete: return "enumeration_incomplete";
         default: return "unknown";
         }
@@ -77,12 +78,20 @@ namespace gt4sr::runtime
 
     bool CollectAllBlips(
         const ScriptHookVApi& api,
+        std::int32_t spriteCatalogCount,
         BlipSnapshot& snapshot) noexcept
     {
         snapshot = {};
+        snapshot.spriteCatalogCount = spriteCatalogCount;
         if (!api.IsComplete())
         {
             snapshot.status = BlipSnapshotStatus::ScriptHookVUnavailable;
+            return false;
+        }
+        if (spriteCatalogCount < 0 ||
+            spriteCatalogCount > kMaximumSpriteCatalogCount)
+        {
+            snapshot.status = BlipSnapshotStatus::InvalidSpriteCatalogCount;
             return false;
         }
 
@@ -96,39 +105,41 @@ namespace gt4sr::runtime
                 return false;
             }
             snapshot.expectedActiveBlipCount = activeCount;
+            if (activeCount > 0 && spriteCatalogCount == 0)
+            {
+                snapshot.status = BlipSnapshotStatus::EnumerationIncomplete;
+                return false;
+            }
 
-            // This token is supplied by the game. It is not a sprite ID and
-            // must be passed unchanged to GET_FIRST/NEXT_BLIP_INFO_ID.
-            snapshot.iteratorId = static_cast<std::int32_t>(
-                api.Invoke(kGetWaypointBlipEnumId, {}));
-            const std::uint32_t iterator = static_cast<std::uint32_t>(
-                snapshot.iteratorId);
-
-            std::unordered_set<std::int32_t> seen;
+            std::unordered_set<std::int32_t> seenHandles;
             if (activeCount > 0)
                 snapshot.entries.reserve(static_cast<std::size_t>(activeCount));
 
-            std::int32_t handle = static_cast<std::int32_t>(
-                api.Invoke(kGetFirstBlipInfoId, { iterator }));
-
-            while (handle != 0)
+            for (std::int32_t spriteId = 0;
+                spriteId < spriteCatalogCount; ++spriteId)
             {
-                if (!BlipExists(api, handle) || !seen.insert(handle).second)
+                BlipSnapshot perSprite{};
+                if (!CollectBlipsForSprite(api, spriteId, perSprite))
                 {
                     snapshot.status = BlipSnapshotStatus::EnumerationIncomplete;
                     return false;
                 }
 
-                snapshot.entries.push_back(ReadBlip(api, handle));
-                if (snapshot.entries.size() >
-                    static_cast<std::size_t>(activeCount))
+                for (const BlipSnapshotEntry& entry : perSprite.entries)
                 {
-                    snapshot.status = BlipSnapshotStatus::EnumerationIncomplete;
-                    return false;
+                    if (!seenHandles.insert(entry.handle).second)
+                    {
+                        snapshot.status = BlipSnapshotStatus::EnumerationIncomplete;
+                        return false;
+                    }
+                    snapshot.entries.push_back(entry);
+                    if (snapshot.entries.size() >
+                        static_cast<std::size_t>(activeCount))
+                    {
+                        snapshot.status = BlipSnapshotStatus::EnumerationIncomplete;
+                        return false;
+                    }
                 }
-
-                handle = static_cast<std::int32_t>(
-                    api.Invoke(kGetNextBlipInfoId, { iterator }));
             }
 
             if (snapshot.entries.size() !=

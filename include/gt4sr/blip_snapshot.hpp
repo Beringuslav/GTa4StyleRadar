@@ -26,6 +26,7 @@ namespace gt4sr::runtime
         Ready,
         ScriptHookVUnavailable,
         InvalidSpriteId,
+        InvalidSpriteCatalogCount,
         EnumerationIncomplete
     };
 
@@ -33,7 +34,7 @@ namespace gt4sr::runtime
     {
         BlipSnapshotStatus status = BlipSnapshotStatus::NotAttempted;
         std::int32_t requestedSpriteId = -1;
-        std::int32_t iteratorId = -1;
+        std::int32_t spriteCatalogCount = 0;
         std::int32_t expectedActiveBlipCount = -1;
         std::vector<BlipSnapshotEntry> entries;
 
@@ -45,18 +46,15 @@ namespace gt4sr::runtime
 
     const char* BlipSnapshotStatusName(BlipSnapshotStatus status) noexcept;
 
-    // Enumerates every active blip using the game's global blip iterator.
-    // GET_WAYPOINT_BLIP_ENUM_ID is the current name for the former
-    // _GET_BLIP_INFO_ID_ITERATOR native. The active-blip count is used as a
-    // consistency bound so a truncated or looping enumeration is not accepted.
+    // Enumerates every sprite ID exposed by the currently loaded minimap GFX
+    // catalog. The catalog count is read from the live movie, not hardcoded.
+    // The total is cross-checked against GET_NUMBER_OF_ACTIVE_BLIPS.
     bool CollectAllBlips(
         const ScriptHookVApi& api,
+        std::int32_t spriteCatalogCount,
         BlipSnapshot& snapshot) noexcept;
 
-    // Enumerates every active blip for one caller-supplied sprite ID.
-    // This supports arbitrary IDs, including mod-selected IDs, but is not a
-    // global pool enumerator. Callers must not infer total coverage from one
-    // sprite query.
+    // Enumerates active blips for one caller-supplied sprite ID.
     bool CollectBlipsForSprite(
         const ScriptHookVApi& api,
         std::int32_t spriteId,

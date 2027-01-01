@@ -73,6 +73,9 @@ namespace gt4sr::runtime
             const char* methodName,
             std::initializer_list<ScaleformParameter> parameters) const noexcept;
         bool CallNoArgs(int scaleformHandle, const char* methodName) const noexcept;
+        bool CallNoArgsReturning(
+            int scaleformHandle, const char* methodName,
+            int& returnValueHandle) const noexcept;
         bool CallBool(
             int scaleformHandle,
             const char* methodName,
@@ -89,6 +92,9 @@ namespace gt4sr::runtime
         bool GetReturnValueBool(
             int returnValueHandle,
             bool& value) const noexcept;
+        bool GetReturnValueInt(
+            int returnValueHandle,
+            int& value) const noexcept;
 
     private:
         bool Begin(int scaleformHandle, const char* methodName) const noexcept;
