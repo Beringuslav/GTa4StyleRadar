@@ -29,6 +29,7 @@ namespace
 int main()
 {
     using namespace gt4sr::radar;
+    using namespace gt4sr::runtime;
 
     RingBandGeometry band{};
     Check(BuildRingBandGeometry(1.0, 0.2, band),
