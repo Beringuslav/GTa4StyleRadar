@@ -109,6 +109,83 @@ def _placed_character(code: int, payload: bytes) -> dict | None:
     return None
 
 
+def _read_bits(data: bytes, bit_offset: int, count: int) -> tuple[int, int]:
+    value = 0
+    for _ in range(count):
+        byte_index = bit_offset // 8
+        if byte_index >= len(data):
+            raise GfxParseError("truncated bit-packed record")
+        bit_index = 7 - (bit_offset % 8)
+        value = (value << 1) | ((data[byte_index] >> bit_index) & 1)
+        bit_offset += 1
+    return value, bit_offset
+
+
+def _read_signed_bits(data: bytes, bit_offset: int, count: int) -> tuple[int, int]:
+    if count == 0:
+        return 0, bit_offset
+    value, bit_offset = _read_bits(data, bit_offset, count)
+    if value & (1 << (count - 1)):
+        value -= 1 << count
+    return value, bit_offset
+
+
+def _read_matrix(data: bytes, pos: int) -> tuple[dict, int]:
+    bit_offset = pos * 8
+    has_scale, bit_offset = _read_bits(data, bit_offset, 1)
+    scale_x = scale_y = 1.0
+    if has_scale:
+        count, bit_offset = _read_bits(data, bit_offset, 5)
+        scale_x, bit_offset = _read_signed_bits(data, bit_offset, count)
+        scale_y, bit_offset = _read_signed_bits(data, bit_offset, count)
+        scale_x /= 65536.0
+        scale_y /= 65536.0
+
+    has_rotate, bit_offset = _read_bits(data, bit_offset, 1)
+    rotate_skew_0 = rotate_skew_1 = 0.0
+    if has_rotate:
+        count, bit_offset = _read_bits(data, bit_offset, 5)
+        rotate_skew_0, bit_offset = _read_signed_bits(data, bit_offset, count)
+        rotate_skew_1, bit_offset = _read_signed_bits(data, bit_offset, count)
+        rotate_skew_0 /= 65536.0
+        rotate_skew_1 /= 65536.0
+
+    translate_bits, bit_offset = _read_bits(data, bit_offset, 5)
+    translate_x, bit_offset = _read_signed_bits(data, bit_offset, translate_bits)
+    translate_y, bit_offset = _read_signed_bits(data, bit_offset, translate_bits)
+    next_pos = (bit_offset + 7) // 8
+    return ({
+        "scale_x": scale_x,
+        "scale_y": scale_y,
+        "rotate_skew_0": rotate_skew_0,
+        "rotate_skew_1": rotate_skew_1,
+        "translate_x_twips": translate_x,
+        "translate_y_twips": translate_y,
+        "translate_x_pixels": translate_x / 20.0,
+        "translate_y_pixels": translate_y / 20.0,
+    }, next_pos)
+
+
+def _placement_matrix(code: int, payload: bytes) -> dict | None:
+    try:
+        if code == 4:
+            return _read_matrix(payload, 4)[0]
+        if code == 26 and len(payload) >= 3 and payload[0] & 0x04:
+            pos = 3 + (2 if payload[0] & 0x02 else 0)
+            return _read_matrix(payload, pos)[0]
+        if code == 70 and len(payload) >= 4 and payload[0] & 0x04:
+            pos = 4
+            flags1, flags2 = payload[0], payload[1]
+            if flags2 & 0x08 and (flags1 & 0x02 or flags2 & 0x10):
+                _, pos = _c_string(payload, pos, len(payload))
+            if flags1 & 0x02:
+                pos += 2
+            return _read_matrix(payload, pos)[0]
+    except (GfxParseError, IndexError, struct.error):
+        return None
+    return None
+
+
 def _placement_depth(code: int, payload: bytes) -> int | None:
     if code == 4 and len(payload) >= 4:
         return struct.unpack_from("<H", payload, 2)[0]
@@ -137,6 +214,7 @@ def _timeline(tags):
                 children.append(child)
                 display_list[depth] = {
                     **child,
+                    "matrix": _placement_matrix(code, payload),
                     "updates": [],
                 }
                 events.append({
@@ -151,7 +229,10 @@ def _timeline(tags):
                     "payload_size": len(payload),
                     "flags": payload[0],
                     "flags2": payload[1] if code == 70 and len(payload) > 1 else None,
+                    "matrix": _placement_matrix(code, payload),
                 }
+                if update["matrix"] is not None:
+                    display_list[depth]["matrix"] = update["matrix"]
                 display_list[depth]["updates"].append(update)
                 events.append({
                     "type": "update",
@@ -808,7 +889,7 @@ def inspect_gfx_bytes(
         "external_images": images,
         "shape_definition_count": len(shape_inventory),
         "shape_inventory": shape_inventory,
-        "shape_usage_scope": "root and nested per-frame display-list snapshots, placement updates, removals, frame labels, and nested sprite ancestry are traced; matrix/color-transform decoding and texture UV extraction remain unimplemented",
+        "shape_usage_scope": "root and nested per-frame display-list snapshots, placement updates, removals, frame labels, and nested sprite ancestry are traced; individual placement matrices are decoded but not composed across ancestors; color transforms, mask inheritance, and texture UV extraction remain unimplemented",
         "root_timeline_character_instances": root_timeline_children,
         "root_timeline_frames": root_timeline_frames,
         "root_timeline_events": root_timeline_events,

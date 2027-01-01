@@ -225,19 +225,36 @@ class GfxBlipAssetInspectorTests(unittest.TestCase):
         self.assertEqual(report["native_sprite_id_mapping_source"], "ordered Blips.as source array")
 
     def test_nested_shape_inventory_traces_sprite_ancestor_paths(self):
-        def place_object2(character_id, depth):
-            return tag(26, bytes([0x06]) + struct.pack("<HH", depth, character_id))
+        def place_object2(character_id, depth, matrix=None):
+            flags = 0x02 | (0x04 if matrix is not None else 0)
+            payload = bytes([flags]) + struct.pack("<HH", depth, character_id)
+            if matrix is not None:
+                payload += matrix
+            return tag(26, payload)
 
-        def sprite(character_id, child_id, depth):
+        def translation_matrix(tx_twips, ty_twips):
+            def bits(value, count):
+                return [(value >> shift) & 1 for shift in range(count - 1, -1, -1)]
+            values = [0, 0] + bits(7, 5) + bits(tx_twips & 0x7F, 7) + bits(ty_twips & 0x7F, 7)
+            values += [0] * ((8 - len(values) % 8) % 8)
+            packed = bytearray()
+            for offset in range(0, len(values), 8):
+                byte = 0
+                for bit in values[offset:offset + 8]:
+                    byte = (byte << 1) | bit
+                packed.append(byte)
+            return bytes(packed)
+
+        def sprite(character_id, child_id, depth, matrix=None):
             payload = struct.pack("<HH", character_id, 1)
-            payload += place_object2(child_id, depth)
+            payload += place_object2(child_id, depth, matrix)
             payload += tag(1, b"") + tag(0, b"")
             return tag(39, payload)
 
         shape = tag(2, struct.pack("<H", 12) + b"\0" * 8)
         report = inspect_gfx_bytes(gfx([
             shape,
-            sprite(11, 12, 4),
+            sprite(11, 12, 4, translation_matrix(200, -100)),
             sprite(10, 11, 2),
             tag(26, bytes([0x06]) + struct.pack("<HH", 1, 10)),
             tag(1, b""),
@@ -259,6 +276,14 @@ class GfxBlipAssetInspectorTests(unittest.TestCase):
         self.assertEqual(
             [step["depth"] for step in nested[0]["placement_path"]],
             [2, 4],
+        )
+        self.assertAlmostEqual(
+            nested[0]["placement_path"][-1]["matrix"]["translate_x_pixels"],
+            10.0,
+        )
+        self.assertAlmostEqual(
+            nested[0]["placement_path"][-1]["matrix"]["translate_y_pixels"],
+            -5.0,
         )
         root_paths = [
             item for item in shape_entry["root_timeline_nested_paths"]
