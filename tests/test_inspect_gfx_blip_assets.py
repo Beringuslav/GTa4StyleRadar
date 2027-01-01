@@ -555,6 +555,54 @@ class GfxBlipAssetInspectorTests(unittest.TestCase):
             self.assertEqual(transform["add_terms"]["green"], -2)
             self.assertEqual(transform["add_terms"]["alpha"], 4)
 
+    def test_nested_sprite_color_transforms_compose_with_root_timeline_transform(self):
+        def bits(value, count):
+            return [(value >> shift) & 1 for shift in range(count - 1, -1, -1)]
+
+        def cxform(red_multiplier, red_add):
+            values = [1, 1] + bits(10, 4)
+            for value in [red_multiplier, 256, 256, 256, red_add, 0, 0, 0]:
+                values += bits(value & 0x3FF, 10)
+            values += [0] * ((8 - len(values) % 8) % 8)
+            packed = bytearray()
+            for offset in range(0, len(values), 8):
+                byte = 0
+                for bit in values[offset:offset + 8]:
+                    byte = (byte << 1) | bit
+                packed.append(byte)
+            return bytes(packed)
+
+        def place_object2(character_id, depth, transform):
+            return tag(
+                26,
+                bytes([0x0A]) + struct.pack("<HH", depth, character_id) + transform,
+            )
+
+        shape_payload = struct.pack("<H", 12) + b"\x08\x00" + bytes([0, 0, 0])
+        sprite_payload = (
+            struct.pack("<HH", 10, 1)
+            + place_object2(12, 1, cxform(128, 4))
+            + tag(1, b"")
+            + tag(0, b"")
+        )
+        report = inspect_gfx_bytes(gfx([
+            tag(2, shape_payload),
+            tag(39, sprite_payload),
+            place_object2(10, 1, cxform(384, 3)),
+            tag(1, b""),
+            tag(0, b""),
+        ]))
+        shape_entry = next(
+            item for item in report["shape_inventory"]
+            if item["character_id"] == 12
+        )
+        path = shape_entry["root_timeline_nested_paths"][0]["placement_path"]
+        composed = path[-1]["world_color_transform"]
+        self.assertAlmostEqual(composed["multiply"]["red"], 0.75)
+        self.assertAlmostEqual(composed["add_terms"]["red"], 9.0)
+        self.assertAlmostEqual(composed["multiply"]["green"], 1.0)
+        self.assertAlmostEqual(composed["add_terms"]["green"], 0.0)
+
     def test_sprite_timeline_tracks_frame_labels_and_removed_shapes(self):
         def place_object2(character_id, depth):
             return tag(26, bytes([0x06]) + struct.pack("<HH", depth, character_id))

@@ -1190,11 +1190,47 @@ def inspect_gfx_bytes(
             "translate_y_pixels": ty_twips / 20.0,
         }
 
+    def compose_color_transforms(parent: dict | None, local: dict | None):
+        """Compose SWF color transforms in parent-then-local display-list order."""
+        if parent is None and local is None:
+            return None
+        channels = ("red", "green", "blue", "alpha")
+        identity = {
+            "multiply": {name: 1.0 for name in channels},
+            "add_terms": {name: 0.0 for name in channels},
+            "has_multiply_terms": False,
+            "has_add_terms": False,
+        }
+        parent = parent or identity
+        local = local or identity
+        multiply, add_terms = {}, {}
+        for name in channels:
+            parent_multiply = parent["multiply"].get(name, 1.0)
+            local_multiply = local["multiply"].get(name, 1.0)
+            parent_add = parent["add_terms"].get(name, 0)
+            local_add = local["add_terms"].get(name, 0)
+            multiply[name] = parent_multiply * local_multiply
+            add_terms[name] = parent_multiply * local_add + parent_add
+        return {
+            "channel_order": list(channels),
+            "multiply": multiply,
+            "add_terms": add_terms,
+            "has_multiply_terms": (
+                parent.get("has_multiply_terms", False)
+                or local.get("has_multiply_terms", False)
+            ),
+            "has_add_terms": (
+                parent.get("has_add_terms", False)
+                or local.get("has_add_terms", False)
+            ),
+        }
+
     def shape_paths_from_sprite(
         sprite_id: int,
         path: list[dict],
         ancestors: set[int],
         parent_matrix: dict | None = None,
+        parent_color_transform: dict | None = None,
     ):
         """Walk active per-frame DefineSprite display lists without looping on cycles."""
         if sprite_id in ancestors:
@@ -1207,6 +1243,9 @@ def inspect_gfx_bytes(
             for child in frame["display_list"]:
                 child_id = child["character_id"]
                 world_matrix = compose_matrices(parent_matrix, child["matrix"])
+                world_color_transform = compose_color_transforms(
+                    parent_color_transform, child.get("color_transform")
+                )
                 step = {
                     "sprite_character_id": sprite_id,
                     "sprite_export_names": exported_names_by_id.get(sprite_id, []),
@@ -1218,13 +1257,16 @@ def inspect_gfx_bytes(
                     "updates": child["updates"],
                     "matrix": child["matrix"],
                     "world_matrix": world_matrix,
+                    "color_transform": child.get("color_transform"),
+                    "world_color_transform": world_color_transform,
                 }
                 next_path = path + [step]
                 if definitions.get(child_id) == "shape":
                     yield next_path
                 elif child_id in sprites:
                     yield from shape_paths_from_sprite(
-                        child_id, next_path, next_ancestors, world_matrix
+                        child_id, next_path, next_ancestors, world_matrix,
+                        world_color_transform
                     )
 
     root_timeline_nested_paths_by_shape = defaultdict(list)
@@ -1238,6 +1280,10 @@ def inspect_gfx_bytes(
                     "depth": child["depth"],
                     "matrix": child["matrix"],
                     "world_matrix": compose_matrices(None, child["matrix"]),
+                    "color_transform": child.get("color_transform"),
+                    "world_color_transform": compose_color_transforms(
+                        None, child.get("color_transform")
+                    ),
                 })
             elif child_id in sprites:
                 root_matrix = compose_matrices(None, child["matrix"])
@@ -1248,9 +1294,14 @@ def inspect_gfx_bytes(
                     "character_export_names": exported_names_by_id.get(child_id, []),
                     "matrix": child["matrix"],
                     "world_matrix": root_matrix,
+                    "color_transform": child.get("color_transform"),
+                    "world_color_transform": compose_color_transforms(
+                        None, child.get("color_transform")
+                    ),
                 }
+                root_color_transform = child.get("color_transform")
                 for nested_path in shape_paths_from_sprite(
-                    child_id, [], set(), root_matrix
+                    child_id, [], set(), root_matrix, root_color_transform
                 ):
                     root_timeline_nested_paths_by_shape[
                         nested_path[-1]["character_id"]
@@ -1322,7 +1373,7 @@ def inspect_gfx_bytes(
             len(shape_inventory) - root_timeline_usage_observed_count
         ),
         "shape_inventory": shape_inventory,
-        "shape_usage_scope": "root and nested per-frame display-list snapshots, placement updates, removals, frame labels, and nested sprite ancestry are traced; shape definitions are explicitly marked when usage is observed or not observed in the parsed root timeline; local placement matrices are decoded and composed through nested sprite ancestors and root-timeline placements; local SWF color transforms are decoded and retained on display-list placements, but are not yet composed through ancestors; bitmap fill records expose referenced bitmap/texture IDs, bitmap matrices, and per-fill straight/curved edge geometry in local twip coordinates; mask inheritance, exact atlas UV extraction, and complete renderer-state reconstruction remain unimplemented",
+        "shape_usage_scope": "root and nested per-frame display-list snapshots, placement updates, removals, frame labels, and nested sprite ancestry are traced; shape definitions are explicitly marked when usage is observed or not observed in the parsed root timeline; local placement matrices are decoded and composed through nested sprite ancestors and root-timeline placements; local SWF color transforms are decoded and composed through nested sprite ancestors and root-timeline placements; bitmap fill records expose referenced bitmap/texture IDs, bitmap matrices, and per-fill straight/curved edge geometry in local twip coordinates; mask inheritance, exact atlas UV extraction, and complete renderer-state reconstruction remain unimplemented",
         "root_timeline_character_instances": root_timeline_children,
         "root_timeline_frames": root_timeline_frames,
         "root_timeline_events": root_timeline_events,
