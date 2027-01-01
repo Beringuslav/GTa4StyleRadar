@@ -338,7 +338,7 @@ class GfxBlipAssetInspectorTests(unittest.TestCase):
         line_styles = bytes([1]) + struct.pack("<H", 40) + bytes([10, 20, 30])
         # StateLineStyle=1, MoveTo(0,0), then a 20-twip horizontal edge.
         shape_records = pack_bits(
-            "010001" + "00001" + "0" + "0" + "1"
+            "001001" + "00001" + "0" + "0" + "1"
             + "11" + "0100" + "1" + "010100" + "000000"
             + "000000"
         )
