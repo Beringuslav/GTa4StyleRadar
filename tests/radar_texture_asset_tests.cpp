@@ -44,6 +44,25 @@ int main(){
         std::fabs(canonicalBand.thickness-(canonicalOuter-canonicalInner))<0.000001,
         "runtime band preserves the measured canonical gap boundaries"))
     return 1;
+ gt4sr::assets::Rgba8Image alternateRadardisc;
+ if(!Check(gt4sr::assets::LoadPngRgba8(
+        std::filesystem::path(GT4SR_TEST_ALTERNATE_RADARDISC_PATH).wstring(),alternateRadardisc),
+        "WIC decodes the alternate TLAD radardisc artwork")||
+    !Check(alternateRadardisc.width==256&&alternateRadardisc.height==256,
+        "alternate TLAD radardisc dimensions remain 256 by 256")||
+    !Check(alternateRadardisc.HasUsableAlphaMask(),
+        "alternate TLAD radardisc has a usable alpha mask")) return 1;
+ double alternateInner=0.0,alternateOuter=0.0;
+ gt4sr::radar::RingBandGeometry alternateBand{};
+ if(!Check(alternateRadardisc.TryMeasureAlphaRingBandRatios(alternateInner,alternateOuter),
+        "alternate TLAD alpha contours yield a measurable annular meter field")||
+    !Check(std::isfinite(alternateInner)&&std::isfinite(alternateOuter)&&
+        alternateInner>0.0&&alternateOuter>alternateInner&&alternateOuter<1.0,
+        "alternate TLAD meter field has ordered finite radii")||
+    !Check(gt4sr::radar::BuildRingBandGeometryFromRatios(
+        alternateInner,alternateOuter,alternateBand),
+        "alternate TLAD alpha ratios convert into valid runtime ring geometry")) return 1;
+ std::cout<<"TLAD alpha geometry: inner="<<alternateInner<<", outer="<<alternateOuter<<std::endl;
  gt4sr::assets::Rgba8Image blackRgb=ring; for(std::size_t i=0;i<blackRgb.pixels.size();i+=4){blackRgb.pixels[i]=0;blackRgb.pixels[i+1]=0;blackRgb.pixels[i+2]=0;}
  double inner2=0.0,outer2=0.0;
  if(!Check(blackRgb.TryMeasureAlphaRingBandRatios(inner2,outer2)&&inner2==inner&&outer2==outer,"RGB values do not affect measured geometry")) return 1;
