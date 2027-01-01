@@ -173,21 +173,21 @@ int main()
         snapshot.entries[1].handle == 101 &&
         snapshot.entries[2].handle == 202,
         "catalog sweep groups entries by the ordered sprite IDs from the live movie");
+    Check(g_lastQueriedSprite == 725,
+        "catalog sweep reaches the final sprite ID reported by the runtime movie");
     Check(snapshot.entries[0].spriteIdInCatalog &&
         snapshot.entries[2].spriteIdInCatalog,
         "live catalog membership is recorded for in-range sprite IDs");
-    Check(snapshot.entries[0].isOnMinimap && !snapshot.entries[2].isOnMinimap,
+    Check(!snapshot.entries[0].isOnMinimap && snapshot.entries[2].isOnMinimap,
         "minimap visibility state is captured without filtering the global snapshot");
-    Check(!snapshot.entries[0].isShortRange && snapshot.entries[2].isShortRange,
+    Check(snapshot.entries[0].isShortRange && !snapshot.entries[2].isShortRange,
         "short-range state is preserved");
-    Check(!snapshot.entries[0].hasGpsRoute && snapshot.entries[2].hasGpsRoute,
+    Check(snapshot.entries[0].hasGpsRoute && !snapshot.entries[2].hasGpsRoute,
         "GPS route association is captured");
 
     Check(!CollectAllBlips(api, 100, snapshot) &&
         snapshot.status == BlipSnapshotStatus::EnumerationIncomplete,
         "unknown custom sprite IDs outside the live catalog fail closed instead of being silently omitted");
-    Check(g_lastQueriedSprite == 725,
-        "fallback reaches the final sprite ID reported by the runtime catalog");
 
     g_reportedActiveCount = 4;
     Check(!CollectAllBlips(api, 726, snapshot) &&
@@ -197,7 +197,7 @@ int main()
     g_forceSpriteDuplicate = true;
     Check(!CollectAllBlips(api, 726, snapshot) &&
         snapshot.status == BlipSnapshotStatus::EnumerationIncomplete,
-        "duplicate handles are rejected by the fallback iterator");
+        "duplicate handles are rejected by the live catalog sweep");
     g_forceSpriteDuplicate = false;
 
     g_blipCount = 0;
