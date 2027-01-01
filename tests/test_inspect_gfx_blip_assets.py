@@ -313,6 +313,47 @@ class GfxBlipAssetInspectorTests(unittest.TestCase):
             -2.0,
         )
 
+    def test_solid_and_gradient_shape_fill_styles_are_preserved(self):
+        zero_rect = bytes([0x08, 0x00])
+        line_styles_and_records = bytes([0, 0x10, 0x00])
+        solid_payload = (
+            struct.pack("<H", 21) + zero_rect
+            + bytes([1, 0x00, 255, 16, 32])
+            + line_styles_and_records
+        )
+        gradient_payload = (
+            struct.pack("<H", 22) + zero_rect
+            + bytes([1, 0x10, 0x00, 0x01, 0x80, 10, 20, 30])
+            + line_styles_and_records
+        )
+        report = inspect_gfx_bytes(gfx([
+            tag(2, solid_payload),
+            tag(2, gradient_payload),
+            tag(0, b""),
+        ]))
+        solid = next(
+            item for item in report["shape_inventory"]
+            if item["character_id"] == 21
+        )["fill_styles"][0]
+        gradient = next(
+            item for item in report["shape_inventory"]
+            if item["character_id"] == 22
+        )["fill_styles"][0]
+        self.assertEqual(solid["kind"], "solid")
+        self.assertEqual(
+            solid["color"],
+            {"red": 255, "green": 16, "blue": 32, "alpha": 255},
+        )
+        self.assertEqual(gradient["kind"], "linear_gradient")
+        self.assertEqual(gradient["spread_mode"], 0)
+        self.assertEqual(gradient["interpolation_mode"], 0)
+        self.assertEqual(gradient["gradient_records"][0]["ratio"], 128)
+        self.assertEqual(
+            gradient["gradient_records"][0]["color"],
+            {"red": 10, "green": 20, "blue": 30, "alpha": 255},
+        )
+        self.assertEqual(report["shape_fill_style_count"], 2)
+
     def test_bitmap_fill_usage_records_shape_edge_geometry(self):
         def pack_bits(bit_string):
             padded = bit_string + "0" * ((8 - len(bit_string) % 8) % 8)

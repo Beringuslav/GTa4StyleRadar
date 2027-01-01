@@ -261,48 +261,87 @@ def _read_rect(data: bytes, pos: int) -> tuple[dict, int]:
     }, (bit_offset + 7) // 8)
 
 
+def _read_swf_color(
+    payload: bytes, pos: int, color_size: int
+) -> tuple[dict, int]:
+    if pos + color_size > len(payload):
+        raise GfxParseError("truncated fill-style color")
+    values = payload[pos:pos + color_size]
+    return ({
+        "red": values[0],
+        "green": values[1],
+        "blue": values[2],
+        "alpha": values[3] if color_size == 4 else 255,
+    }, pos + color_size)
+
+
 def _read_fill_style_entry(
     code: int, payload: bytes, pos: int, fill_index: int, style_table_index: int,
     global_fill_base: int = 0,
-) -> tuple[dict | None, int]:
+) -> tuple[dict, int]:
     color_size = 4 if code in (32, 83) else 3
     if pos >= len(payload):
         raise GfxParseError("truncated fill-style entry")
     fill_type = payload[pos]
     pos += 1
+    result = {
+        "fill_index": fill_index,
+        "style_table_index": style_table_index,
+        "global_fill_index": global_fill_base + fill_index + 1,
+        "fill_type": fill_type,
+    }
     if fill_type == 0x00:
-        pos += color_size
-        result = None
+        result["kind"] = "solid"
+        result["color"], pos = _read_swf_color(payload, pos, color_size)
     elif fill_type in (0x10, 0x12, 0x13):
-        _, pos = _read_matrix(payload, pos)
+        result["kind"] = {
+            0x10: "linear_gradient",
+            0x12: "radial_gradient",
+            0x13: "focal_gradient",
+        }[fill_type]
+        result["gradient_matrix"], pos = _read_matrix(payload, pos)
         if pos >= len(payload):
             raise GfxParseError("truncated gradient fill")
         gradient_header = payload[pos]
         pos += 1
         gradient_count = gradient_header & 0x0F
-        pos += gradient_count * (1 + color_size)
+        result["spread_mode"] = (gradient_header >> 6) & 0x03
+        result["interpolation_mode"] = (gradient_header >> 4) & 0x03
+        records = []
+        for _ in range(gradient_count):
+            if pos >= len(payload):
+                raise GfxParseError("truncated gradient ratio")
+            ratio = payload[pos]
+            pos += 1
+            color, pos = _read_swf_color(payload, pos, color_size)
+            records.append({"ratio": ratio, "color": color})
+        result["gradient_records"] = records
         if fill_type == 0x13:
+            if pos + 2 > len(payload):
+                raise GfxParseError("truncated focal-gradient point")
+            result["focal_point_8_8"] = struct.unpack_from("<h", payload, pos)[0]
+            result["focal_point"] = result["focal_point_8_8"] / 256.0
             pos += 2
-        result = None
     elif fill_type in (0x40, 0x41, 0x42, 0x43):
         if pos + 2 > len(payload):
             raise GfxParseError("truncated bitmap fill character ID")
         bitmap_id = struct.unpack_from("<H", payload, pos)[0]
         pos += 2
         matrix, pos = _read_matrix(payload, pos)
-        result = {
-            "fill_index": fill_index,
-            "style_table_index": style_table_index,
-            "global_fill_index": global_fill_base + fill_index + 1,
-            "fill_type": fill_type,
-            "bitmap_character_id": bitmap_id,
-            "bitmap_matrix": matrix,
-        }
+        result["kind"] = {
+            0x40: "repeating_bitmap",
+            0x41: "clipped_bitmap",
+            0x42: "non_smoothed_repeating_bitmap",
+            0x43: "non_smoothed_clipped_bitmap",
+        }[fill_type]
+        result["bitmap_character_id"] = bitmap_id
+        result["bitmap_matrix"] = matrix
     else:
         raise GfxParseError(f"unsupported fill-style type 0x{fill_type:02X}")
     if pos > len(payload):
         raise GfxParseError("fill-style data exceeds DefineShape payload")
     return result, pos
+
 
 
 def _read_fill_style_array(
@@ -323,8 +362,7 @@ def _read_fill_style_array(
         fill, pos = _read_fill_style_entry(
             code, payload, pos, fill_index, style_table_index, global_fill_base
         )
-        if fill is not None:
-            fills.append(fill)
+        fills.append(fill)
     return fills, pos, count
 
 
@@ -481,10 +519,13 @@ def _shape_bitmap_fills(
             raise GfxParseError("truncated DefineShape4 flags")
         pos += 1
 
-    fills, pos, style_count = _read_fill_style_array(code, payload, pos, 0)
+    fill_styles, pos, style_count = _read_fill_style_array(code, payload, pos, 0)
     pos = _skip_line_style_array(code, payload, pos)
+    bitmap_fills = [
+        item for item in fill_styles if "bitmap_character_id" in item
+    ]
     bitmap_fill_by_index = {
-        item["global_fill_index"]: item for item in fills
+        item["global_fill_index"]: item for item in bitmap_fills
     }
     usage_by_index = {}
     bit_offset = pos * 8
@@ -533,12 +574,17 @@ def _shape_bitmap_fills(
                 bit_offset = ((bit_offset + 7) // 8) * 8
                 style_pos = bit_offset // 8
                 style_table_index += 1
-                new_fills, style_pos, new_style_count = _read_fill_style_array(
+                new_fill_styles, style_pos, new_style_count = _read_fill_style_array(
                     code, payload, style_pos, style_table_index, style_count
                 )
-                fills.extend(new_fills)
+                fill_styles.extend(new_fill_styles)
+                new_bitmap_fills = [
+                    item for item in new_fill_styles
+                    if "bitmap_character_id" in item
+                ]
+                bitmap_fills.extend(new_bitmap_fills)
                 bitmap_fill_by_index.update({
-                    item["global_fill_index"]: item for item in new_fills
+                    item["global_fill_index"]: item for item in new_bitmap_fills
                 })
                 style_count += new_style_count
                 style_pos = _skip_line_style_array(code, payload, style_pos)
@@ -623,7 +669,7 @@ def _shape_bitmap_fills(
                 else:
                     usage["edges_truncated"] = True
 
-    return fills, list(usage_by_index.values())
+    return bitmap_fills, list(usage_by_index.values()), fill_styles
 
 def _placement_depth(code: int, payload: bytes) -> int | None:
     if code == 4 and len(payload) >= 4:
@@ -1116,7 +1162,7 @@ def inspect_gfx_bytes(
     counts = Counter(code for code, _, _ in parsed)
     exports, classes, images = [], [], []
     sprites, definitions = {}, {}
-    bitmap_fills_by_shape, bitmap_fill_usage_by_shape, shape_fill_errors = {}, {}, {}
+    bitmap_fills_by_shape, bitmap_fill_usage_by_shape, shape_fill_styles_by_shape, shape_fill_errors = {}, {}, {}, {}
     root_timeline_children, root_timeline_frames, root_timeline_events = _timeline(parsed)
 
     for code, payload, _ in parsed:
@@ -1136,9 +1182,10 @@ def inspect_gfx_bytes(
             try:
                 parsed_fills = _shape_bitmap_fills(code, payload)
                 if parsed_fills is not None:
-                    fills, fill_usage = parsed_fills
+                    fills, fill_usage, all_fill_styles = parsed_fills
                     bitmap_fills_by_shape[shape_id] = fills
                     bitmap_fill_usage_by_shape[shape_id] = fill_usage
+                    shape_fill_styles_by_shape[shape_id] = all_fill_styles
             except GfxParseError as exc:
                 shape_fill_errors[shape_id] = str(exc)
         elif code in (6, 20, 21, 35, 36, 90) and len(payload) >= 2:
@@ -1444,6 +1491,7 @@ def inspect_gfx_bytes(
             "export_names": exported_names_by_id.get(character_id, []),
             "direct_sprite_instances": direct_shape_parents.get(character_id, []),
             "nested_sprite_paths": nested_paths,
+            "fill_styles": shape_fill_styles_by_shape.get(character_id, []),
             "bitmap_fills": bitmap_fills_by_shape.get(character_id, []),
             "bitmap_fill_usage": bitmap_fill_usage_by_shape.get(character_id, []),
             "bitmap_fill_parse_error": shape_fill_errors.get(character_id),
@@ -1488,7 +1536,7 @@ def inspect_gfx_bytes(
             len(shape_inventory) - root_timeline_usage_observed_count
         ),
         "shape_inventory": shape_inventory,
-        "shape_usage_scope": "root and nested per-frame display-list snapshots, placement updates, removals, frame labels, and nested sprite ancestry are traced; shape definitions are explicitly marked when usage is observed or not observed in the parsed root timeline; local placement matrices are decoded and composed through nested sprite ancestors and root-timeline placements; local SWF color transforms are decoded and composed through nested sprite ancestors and root-timeline placements; bitmap fill records expose referenced bitmap/texture IDs, bitmap matrices, per-fill straight/curved edge geometry in local twip coordinates, and inverse-matrix texture-pixel paths with normalized UV bounds where external texture dimensions are known; parent placement transforms are not yet composed into UV paths, mask inheritance and complete renderer-state reconstruction remain unimplemented",
+        "shape_usage_scope": "root and nested per-frame display-list snapshots, placement updates, removals, frame labels, and nested sprite ancestry are traced; shape definitions are explicitly marked when usage is observed or not observed in the parsed root timeline; local placement matrices are decoded and composed through nested sprite ancestors and root-timeline placements; local SWF color transforms are decoded and composed through nested sprite ancestors and root-timeline placements; shape fill inventories preserve solid RGBA colours, linear/radial/focal gradient matrices and stops, plus bitmap texture IDs and matrices; bitmap fill records also expose per-fill straight/curved edge geometry in local twip coordinates, and inverse-matrix texture-pixel paths with normalized UV bounds where external texture dimensions are known; parent placement transforms are not yet composed into UV paths, mask inheritance and complete renderer-state reconstruction remain unimplemented",
         "root_timeline_character_instances": root_timeline_children,
         "root_timeline_frames": root_timeline_frames,
         "root_timeline_events": root_timeline_events,
