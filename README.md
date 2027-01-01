@@ -78,7 +78,7 @@ Do not modify `minimap_main_map.gfx`, `pausemap`, `pausemap_mask`, or any pause-
 
 ## Original GTA V blip atlases
 
-The repository tracks three original GTA V DDS blip sheets in `assets/gta5_blips/` for research/reference only. They are **not** copied into the release package and are not runtime dependencies. The mod must ultimately use the texture dictionaries loaded by the user's installed GTA V build; discovery and access to those live runtime textures are still under investigation.
+The repository tracks three original GTA V DDS blip sheets in `assets/gta5_blips/` for research/reference only. They are **not** copied into the release package and are not runtime dependencies. The modified `minimap.gfx` preserves the game's ordered `Blips` symbol list and external atlas references; the design is to let the original game/Scaleform path resolve the user's installed `minimap.ytd`, not to load frozen DDS copies into the ASI. Direct runtime access to atlas memory is not part of the current design.
 
 All three sheets are in scope, including artwork associated with GTA Online. Some mods port Online content into Story Mode / Single Player and continue to reference those original Online blips there. GTa4StyleRadar must not filter atlas entries by game mode or assume that Online-origin sprites are unavailable in Single Player.
 

@@ -43,8 +43,8 @@ Open the archive at the selected location and replace its existing `minimap.gfx`
 
 The Release package includes both images under `game-assets/graphics_ytd/`. Both matching entries must be replaced as part of the required manual gameplay-asset preparation before runtime testing. This is not optional. Only the two gameplay radar entries are in scope; preserve every other texture entry and leave all pause-map resources unchanged.
 
-- `radarmasksm.png` — reference image for the small gameplay radar mask (`radarmasksm` entry in `graphics.ytd`).
-- `radarmasklg.png` — reference image for the expanded gameplay radar mask (`radarmasklg` entry in `graphics.ytd`).
+- `radarmasksm.png` — 512×256, 8-bit RGBA soft-edged circular mask for the small gameplay radar (`radarmasksm` entry in `graphics.ytd`).
+- `radarmasklg.png` — 512×512, 8-bit RGBA soft-edged circular mask for the expanded gameplay radar (`radarmasklg` entry in `graphics.ytd`).
 
 in mods folder
 ```text

@@ -88,11 +88,20 @@ jobs:
             }
             if ($item.Source.EndsWith(".png")) {
               $bytes = [IO.File]::ReadAllBytes($item.Package)
-              if ($bytes.Length -lt 8) { throw "PNG is too small: $($item.Package)" }
+              if ($bytes.Length -lt 29) { throw "PNG is too small for an IHDR header: $path" }
               for ($i = 0; $i -lt 8; $i++) {
                 if ($bytes[$i] -ne $pngSignature[$i]) {
-                  throw "Invalid PNG signature: $($item.Package)"
+                  throw "Invalid PNG signature: $path"
                 }
+              }
+              $width = ([int]$bytes[16] -shl 24) -bor ([int]$bytes[17] -shl 16) -bor ([int]$bytes[18] -shl 8) -bor [int]$bytes[19]
+              $height = ([int]$bytes[20] -shl 24) -bor ([int]$bytes[21] -shl 16) -bor ([int]$bytes[22] -shl 8) -bor [int]$bytes[23]
+              if ($bytes[24] -ne 8 -or $bytes[25] -ne 6) {
+                throw "Gameplay radar mask must be an 8-bit RGBA PNG: $path"
+              }
+              $expected = if ([IO.Path]::GetFileName($path) -eq "radarmasksm.png") { "512x256" } else { "512x512" }
+              if ("$($width)x$($height)" -ne $expected) {
+                throw "Unexpected gameplay radar mask dimensions for $path; expected $expected, got $($width)x$($height)"
               }
             }
           }
