@@ -23,7 +23,7 @@ GTA V/
 
 - `minimap.gfx` — the project's modified gameplay minimap Scaleform file. It hides the original lower horizontal HUD bars; installation is required, and this responsibility must not be duplicated by an ASI-side hide mechanism.
 
-To install it, use OpenIV with Edit Mode enabled and replace the existing `minimap.gfx` file **inside** the `scaleform_minimap.rpf` archive. Choose the path that matches your installation method:
+The Release package includes this file under `game-assets/scaleform_minimap/minimap.gfx`. To install it, use OpenIV with Edit Mode enabled and replace the existing `minimap.gfx` file **inside** the `scaleform_minimap.rpf` archive. Choose the path that matches your installation method:
 
 **Using the OpenIV `mods` folder:**
 
@@ -41,7 +41,7 @@ Open the archive at the selected location and replace its existing `minimap.gfx`
 
 ## Graphics YTD gameplay masks
 
-Both matching entries must be replaced as part of the required manual gameplay-asset preparation before runtime testing. This is not optional. Only the two gameplay radar entries are in scope; preserve every other texture entry and leave all pause-map resources unchanged.
+The Release package includes both images under `game-assets/graphics_ytd/`. Both matching entries must be replaced as part of the required manual gameplay-asset preparation before runtime testing. This is not optional. Only the two gameplay radar entries are in scope; preserve every other texture entry and leave all pause-map resources unchanged.
 
 - `radarmasksm.png` — reference image for the small gameplay radar mask (`radarmasksm` entry in `graphics.ytd`).
 - `radarmasklg.png` — reference image for the expanded gameplay radar mask (`radarmasklg` entry in `graphics.ytd`).
@@ -56,3 +56,20 @@ update\update.rpf\x64\textures
 ```
 
 These are separate from the disc artwork layers. Manually replace only the matching `radarmasksm` and `radarmasklg` entries in `graphics.ytd` using these PNGs. Do not replace the whole dictionary or modify `pausemap`, `pausemap_mask`, `minimap_main_map.gfx`, or any other pause-map resource. See the README's required manual game-asset preparation section for the example archive paths and precautions.
+
+
+## Release package contents
+
+The Release artifact includes the three required manual game assets and a standalone installation guide:
+
+```text
+game-assets/
+├── README.txt
+├── scaleform_minimap/
+│   └── minimap.gfx
+└── graphics_ytd/
+    ├── radarmasksm.png
+    └── radarmasklg.png
+```
+
+The original GTA V blip DDS files under `assets/gta5_blips/` are reference material only and are not included in the release package.

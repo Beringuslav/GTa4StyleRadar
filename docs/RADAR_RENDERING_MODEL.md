@@ -46,7 +46,7 @@ The three texture entries containing the original GTA V blip artwork are:
 
 These are texture sheets in the game's `minimap.ytd` dictionary, not separate per-icon image files. GTa4StyleRadar must use the original GTA V sheets; it must not substitute GTA IV/SA/VC artwork, create replacement icons, or split the sheets into a collection of hand-maintained individual icon assets.
 
-All three original DDS files are tracked under `assets/gta5_blips/` and are copied unchanged beside the ASI in the CI package. Their DDS headers identify DXT5-compressed textures (the checked-in sheets are 1024×1024, 1024×1024, and 1024×512 respectively). This validates the container metadata, not the visual contents or sprite layout. The runtime does not yet load or draw these atlases.
+All three original DDS files are tracked under `assets/gta5_blips/` as analysis references only. They are not copied into the CI/release package and are not runtime dependencies. Their DDS headers identify DXT5-compressed textures (the checked-in sheets are 1024×1024, 1024×1024, and 1024×512 respectively). This validates container metadata, not visual contents or sprite layout. The runtime does not yet discover or draw the live atlases loaded by the game.
 
 A binary audit of the user's modified `assets/minimap.gfx` found external-image tag 1009 references to `blips_texturesheet_NG_2.dds`, `blips_texturesheet_NG.dds`, and `blips_texturesheet.dds`. The third name differs from the repository's `blips_texturesheet_ng_3.dds`; the GFX declares 512×256 for that external image while the tracked DDS header is 1024×512. Their equivalence is unverified, so both names/assets must be preserved pending confirmation. The GFX also exports `radar_*` symbols, but SWF character IDs are not native blip sprite IDs.
 
@@ -81,7 +81,7 @@ Reference: https://fivem-minimaps.com/guides/fivem-minimap-scaleform-health-armo
 
 ## 2. Original Scaleform behavior and runtime-only presentation
 
-The original `minimap.gfx` remains part of the game and must not be edited, patched, replaced or redistributed in modified form by GTa4StyleRadar.
+The user's project-supplied modified gameplay `assets/minimap.gfx` is a required manual installation asset and is included in the release package under `game-assets/scaleform_minimap/`. It replaces only the gameplay `minimap.gfx` entry inside `scaleform_minimap.rpf` after the user backs up the original. The ASI must not patch or replace the movie at runtime, and no modified Rockstar archive is redistributed. Keep pause-menu map movies untouched.
 
 Public research identifies original movie methods and live update paths for health, armor, ability, satnav, air meter and aircraft indicators. This is useful for understanding which original UI elements the ASI may eventually need to suppress or supplement. It does **not** authorize editing the movie or replacing its methods.
 
@@ -116,7 +116,7 @@ References:
 
 ## 3. User-provided circular mask references and the separate decorative ring asset
 
-The user identified `radarmasksm.png` and `radarmasklg.png` as the starting mask references for the small and expanded gameplay radar. The previously identified archive location is `update/update.rpf/x64/textures/graphics.ytd`.
+The user identified `radarmasksm.png` and `radarmasklg.png` as the required small and expanded gameplay radar mask assets. Both are included in the release package under `game-assets/graphics_ytd/`, with installation instructions in `game-assets/README.txt`. Their target archive location is `update/update.rpf/x64/textures/graphics.ytd`.
 
 The user's description is that the black square/rectangular texture canvas contains a circular map region in the place where the square/rectangular map region would otherwise be; the circle is filled with map imagery. These files are **not documented here as verified, unmodified Rockstar originals**: their exact bytes, provenance and alpha-channel semantics have not been independently inspected in this environment. See [RADAR_MASK_TEXTURES.md](RADAR_MASK_TEXTURES.md).
 

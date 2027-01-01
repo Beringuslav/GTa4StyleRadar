@@ -57,36 +57,56 @@ jobs:
             }
           }
 
-      - name: Verify packaged GTA V blip atlases
+      - name: Verify packaged manual game assets
         shell: pwsh
         run: |
-          $atlases = @(
-            "blips_texturesheet_ng.dds",
-            "blips_texturesheet_ng_2.dds",
-            "blips_texturesheet_ng_3.dds"
+          $files = @(
+            @{ Source = "assets/minimap.gfx"; Package = "build/Release/game-assets/scaleform_minimap/minimap.gfx" },
+            @{ Source = "assets/radarmasksm.png"; Package = "build/Release/game-assets/graphics_ytd/radarmasksm.png" },
+            @{ Source = "assets/radarmasklg.png"; Package = "build/Release/game-assets/graphics_ytd/radarmasklg.png" }
           )
-          foreach ($name in $atlases) {
-            $source = Join-Path "assets/gta5_blips" $name
-            $packaged = Join-Path "build/Release/gta5_blips" $name
-            foreach ($path in @($source, $packaged)) {
+          $pngSignature = [byte[]](137, 80, 78, 71, 13, 10, 26, 10)
+          foreach ($item in $files) {
+            foreach ($path in @($item.Source, $item.Package)) {
               if (!(Test-Path -LiteralPath $path -PathType Leaf)) {
-                throw "Required original GTA V blip atlas is missing: $path"
+                throw "Required manual game asset is missing: $path"
               }
             }
-            $bytes = [IO.File]::ReadAllBytes($source)
-            if ($bytes.Length -lt 128 -or
-                [Text.Encoding]::ASCII.GetString($bytes, 0, 4) -ne "DDS " -or
-                [Text.Encoding]::ASCII.GetString($bytes, 84, 4) -ne "DXT5") {
-              throw "Invalid or unsupported DDS/DXT5 atlas: $source"
+            if ((Get-FileHash -LiteralPath $item.Source -Algorithm SHA256).Hash -ne
+                (Get-FileHash -LiteralPath $item.Package -Algorithm SHA256).Hash) {
+              throw "Packaged game asset differs from its source: $($item.Source)"
             }
-            $sourceHash = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash
-            $packagedHash = (Get-FileHash -LiteralPath $packaged -Algorithm SHA256).Hash
-            if ($sourceHash -ne $packagedHash) {
-              throw "Packaged atlas differs from its original source: $name"
+            if ($item.Source.EndsWith(".png")) {
+              $bytes = [IO.File]::ReadAllBytes($item.Package)
+              if ($bytes.Length -lt 8) { throw "PNG is too small: $($item.Package)" }
+              for ($i = 0; $i -lt 8; $i++) {
+                if ($bytes[$i] -ne $pngSignature[$i]) {
+                  throw "Invalid PNG signature: $($item.Package)"
+                }
+              }
+            }
+          }
+          $instructions = "build/Release/game-assets/README.txt"
+          if (!(Test-Path -LiteralPath $instructions -PathType Leaf)) {
+            throw "Game asset installation instructions are missing from the package."
+          }
+          $guide = Get-Content -LiteralPath $instructions -Raw
+          foreach ($requiredText in @("minimap.gfx", "radarmasksm", "radarmasklg", "scaleform_minimap.rpf", "graphics.ytd")) {
+            if (!$guide.Contains($requiredText)) {
+              throw "Game asset installation instructions are incomplete: $requiredText"
             }
           }
 
-      - name: Upload ASI, INI, radar artwork, and GTA V blip atlases
+      - name: Upload ASI, INI, radar artwork, and manual game assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: GTa4StyleRadar-x64
+          path: |
+            build/Release/GTa4StyleRadar.asi
+            build/Release/GTa4StyleRadar.ini
+            build/Release/radardisc/
+            build/Release/game-assets/
+          if-no-files-found: error
         uses: actions/upload-artifact@v4
         with:
           name: GTa4StyleRadar-x64

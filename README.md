@@ -25,11 +25,11 @@ The repository also contains pure C++ ring and circular-clipping geometry, PE id
 
 **Not implemented or not verified yet:** clipping original map imagery, blips, labels, off-screen indicators, area/radius markers and GPS; handling the expanded gameplay radar; moving the complete gameplay radar; visually validating the original meter artwork and replacement; validating the ability structure reader across supported builds; and proving active game-owned Scaleform movie identity. The modified gameplay `minimap.gfx`, installed manually as described below, is responsible for hiding the original lower horizontal HUD bars. Do not rely on a second ASI visibility mechanism to achieve that result. The special-ability value comes from the guarded read-only structure resolver; underwater oxygen uses a per-dive remaining-time estimate that still needs comparison with the target Scaleform value. No `Position` setting is exposed; whole-radar top/bottom positioning is deliberately deferred until the end. Pause-map isolation remains unverified in game.
 
-The ASI must not patch or replace Scaleform movies at runtime. The repository includes a manually installable modified gameplay `minimap.gfx` at [`assets/minimap.gfx`](assets/minimap.gfx); it is installed by manually replacing the existing file inside `scaleform_minimap.rpf`, not loaded or replaced by the ASI. Follow [the modified minimap Scaleform installation instructions](assets/README.md#modified-minimap-scaleform-file). Do not modify or replace `minimap_main_map.gfx` or pause-menu map assets. The user-approved manual preparation of only `radarmasksm` and `radarmasklg` in `graphics.ytd` does not itself implement runtime clipping.
+The ASI must not patch or replace Scaleform movies or game texture dictionaries at runtime. The release package includes the modified gameplay `minimap.gfx`, `radarmasksm.png`, `radarmasklg.png`, and a separate installation guide under `game-assets/`. These are required manual game-asset preparation files; the ASI does not install them automatically. Do not modify or replace `minimap_main_map.gfx` or pause-menu map assets.
 
 ## Required manual game-asset preparation before runtime testing
 
-Complete **both** operations below before any in-game runtime test. They prepare the gameplay HUD assets; the ASI does not perform either archive edit automatically or patch game archives at runtime. Keep backups of the original archives/files. Prefer the `mods` copies so the original game archives remain unchanged. Do not redistribute modified Rockstar archives.
+Complete **both** operations below before any in-game runtime test. The release package contains these files in `game-assets/` together with a copy of this installation guide (`game-assets/README.txt`). They prepare the gameplay HUD assets; the ASI does not perform either archive edit automatically or patch game archives at runtime. Keep backups of the original archives/files. Prefer the `mods` copies so the original game archives remain unchanged. Do not redistribute modified Rockstar archives.
 
 ### 1. Install the modified gameplay minimap Scaleform
 
@@ -78,7 +78,7 @@ Do not modify `minimap_main_map.gfx`, `pausemap`, `pausemap_mask`, or any pause-
 
 ## Original GTA V blip atlases
 
-The repository tracks all three original GTA V DDS blip sheets in `assets/gta5_blips/`. The build package copies them unchanged to `gta5_blips/` beside the ASI and CI verifies that each packaged file is byte-identical to its source.
+The repository tracks three original GTA V DDS blip sheets in `assets/gta5_blips/` for research/reference only. They are **not** copied into the release package and are not runtime dependencies. The mod must ultimately use the texture dictionaries loaded by the user's installed GTA V build; discovery and access to those live runtime textures are still under investigation.
 
 All three sheets are in scope, including artwork associated with GTA Online. Some mods port Online content into Story Mode / Single Player and continue to reference those original Online blips there. GTa4StyleRadar must not filter atlas entries by game mode or assume that Online-origin sprites are unavailable in Single Player.
 

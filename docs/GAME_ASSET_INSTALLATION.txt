@@ -1,0 +1,72 @@
+GTa4StyleRadar — Manual game-asset installation
+================================================
+
+The release package contains three required files for the GTA V Legacy gameplay HUD.
+They are installed manually with OpenIV. GTa4StyleRadar.asi does not edit game archives.
+
+PACKAGE FILES
+-------------
+
+game-assets/
+  scaleform_minimap/minimap.gfx
+  graphics_ytd/radarmasksm.png
+  graphics_ytd/radarmasklg.png
+  README.txt
+
+BACK UP FIRST
+-------------
+
+Back up the original minimap.gfx and graphics.ytd (or the corresponding files in
+your mods folder). Prefer editing the OpenIV mods copies so the original game
+archives remain unchanged. Do not distribute modified Rockstar archives.
+
+1. INSTALL THE MODIFIED GAMEPLAY MINIMAP
+----------------------------------------
+
+OpenIV: enable Edit Mode and open this archive:
+
+  mods/update/update.rpf/x64/patch/data/cdimages/scaleform_minimap.rpf
+
+If you do not use an OpenIV mods folder, the alternative is:
+
+  update/update.rpf/x64/patch/data/cdimages/scaleform_minimap.rpf
+
+Replace the existing minimap.gfx entry INSIDE scaleform_minimap.rpf with the
+package file:
+
+  game-assets/scaleform_minimap/minimap.gfx
+
+Do not put the file beside the archive or inside an extra directory. This is
+the modified gameplay minimap movie. Do not replace minimap_main_map.gfx or
+any pause-menu map asset.
+
+2. REPLACE THE TWO GAMEPLAY RADAR MASK ENTRIES
+----------------------------------------------
+
+In OpenIV, open graphics.ytd at:
+
+  mods/update/update.rpf/x64/textures/graphics.ytd
+
+Without a mods folder, the alternative is:
+
+  update/update.rpf/x64/textures/graphics.ytd
+
+Replace ONLY these two existing texture entries with the matching package PNGs:
+
+  radarmasksm  <- game-assets/graphics_ytd/radarmasksm.png
+  radarmasklg  <- game-assets/graphics_ytd/radarmasklg.png
+
+radarmasksm is for the small gameplay radar.
+radarmasklg is for the expanded gameplay radar.
+
+Do not replace the entire graphics.ytd dictionary. Preserve all other texture
+entries, including pausemap and pausemap_mask. Do not modify pause-menu assets.
+
+IMPORTANT
+---------
+
+Both operations are required manual preparation steps. The ASI does not perform
+these archive edits at runtime. The PNG files are individual texture inputs,
+not complete YTD archives. Keep the original files backed up so the changes can
+be reverted. These asset replacements do not, by themselves, prove that all
+map imagery, blips or GPS geometry are correctly clipped.
