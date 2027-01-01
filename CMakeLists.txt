@@ -61,6 +61,7 @@ if(BUILD_TESTING)
         src/build_identity.cpp
     )
     target_include_directories(GTa4StyleRadarBuildIdentityTests PRIVATE include)
+    target_link_libraries(GTa4StyleRadarBuildIdentityTests PRIVATE Version)
     target_compile_features(GTa4StyleRadarBuildIdentityTests PRIVATE cxx_std_17)
     add_test(NAME GTa4StyleRadar.BuildIdentity COMMAND GTa4StyleRadarBuildIdentityTests)
 
@@ -70,6 +71,7 @@ if(BUILD_TESTING)
         src/build_identity.cpp
     )
     target_include_directories(GTa4StyleRadarPatternScanTests PRIVATE include)
+    target_link_libraries(GTa4StyleRadarPatternScanTests PRIVATE Version)
     target_compile_features(GTa4StyleRadarPatternScanTests PRIVATE cxx_std_17)
     add_test(NAME GTa4StyleRadar.PatternScan COMMAND GTa4StyleRadarPatternScanTests)
 
@@ -169,6 +171,7 @@ if(BUILD_TESTING)
         src/build_identity.cpp
     )
     target_include_directories(GTa4StyleRadarSpecialAbilityMeterTests PRIVATE include)
+    target_link_libraries(GTa4StyleRadarSpecialAbilityMeterTests PRIVATE Version)
     target_compile_features(GTa4StyleRadarSpecialAbilityMeterTests PRIVATE cxx_std_17)
     add_test(NAME GTa4StyleRadar.SpecialAbilityMeter COMMAND GTa4StyleRadarSpecialAbilityMeterTests)
 
