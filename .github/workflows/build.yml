@@ -60,8 +60,18 @@ jobs:
       - name: Verify packaged manual game assets
         shell: pwsh
         run: |
+          $gfxSource = "assets/minimap.gfx"
+          $gfxPackage = "build/Release/game-assets/scaleform_minimap/minimap.gfx"
+          foreach ($path in @($gfxSource, $gfxPackage)) {
+            if (!(Test-Path -LiteralPath $path -PathType Leaf)) {
+              throw "Required minimap GFX is missing: $path"
+            }
+          }
+          python tools/patch_minimap_gfx_asset_catalog.py --verify $gfxPackage
+          if ($LASTEXITCODE -ne 0) {
+            throw "Packaged minimap.gfx does not expose the runtime sprite count."
+          }
           $files = @(
-            @{ Source = "assets/minimap.gfx"; Package = "build/Release/game-assets/scaleform_minimap/minimap.gfx" },
             @{ Source = "assets/radarmasksm.png"; Package = "build/Release/game-assets/graphics_ytd/radarmasksm.png" },
             @{ Source = "assets/radarmasklg.png"; Package = "build/Release/game-assets/graphics_ytd/radarmasklg.png" }
           )

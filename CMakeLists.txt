@@ -2,6 +2,8 @@ cmake_minimum_required(VERSION 3.24)
 
 project(GTa4StyleRadar VERSION 0.1.0 LANGUAGES CXX)
 
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+
 if(NOT WIN32)
     message(FATAL_ERROR "GTa4StyleRadar currently targets Windows only.")
 endif()

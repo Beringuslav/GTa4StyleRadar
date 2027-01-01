@@ -23,7 +23,7 @@ GTA V/
 
 - `minimap.gfx` — the project's modified gameplay minimap Scaleform file. It hides the original lower horizontal HUD bars; installation is required, and this responsibility must not be duplicated by an ASI-side hide mechanism.
 
-The Release package includes this file under `game-assets/scaleform_minimap/minimap.gfx`. To install it, use OpenIV with Edit Mode enabled and replace the existing `minimap.gfx` file **inside** the `scaleform_minimap.rpf` archive. Choose the path that matches your installation method:
+The Release package includes this file under `game-assets/scaleform_minimap/minimap.gfx`. During packaging, the build preserves the existing `GET_ASSET_ARRAY` method and adds `GET_ASSET_ARRAY_COUNT`, a read-only Scaleform method that returns the current `Blips.getListOfBlips()` array length. The runtime can discover the sprite-ID range from the installed movie instead of shipping a fixed sprite list. To install it, use OpenIV with Edit Mode enabled and replace the existing `minimap.gfx` file **inside** the `scaleform_minimap.rpf` archive. Choose the path that matches your installation method:
 
 **Using the OpenIV `mods` folder:**
 
