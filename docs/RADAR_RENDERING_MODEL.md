@@ -199,3 +199,10 @@ The read-only GFX inspector now verifies additional original movie structures in
 - The inspector test checks that these references and the nested blip-container relationship survive the release catalog patch.
 
 This is evidence that the modified movie retains a blip display structure and a content-mask API/reference path. It does **not** prove that \`blipContainer\` is a child of \`CONTENT\`, identify the runtime source or geometry of \`mapMask\`, or prove that every icon, label and GPS element is clipped by the same mask. In particular, do not assume that \`mapMaskSquare\` or the \`radar_mask\` blip symbol is the gameplay mask. The exact mask object and native-to-Scaleform handoff remain open research items.
+
+
+### Built-in GFX marker families must remain intact
+
+The modified `minimap.gfx` also supplies the Scaleform-side symbol and presentation machinery for built-in minimap markers, not just the radar mask and meter controller. This includes police/wanted markers, weapon and other item/pickup markers, and the broader ordered `Blips` symbol catalogue (missions, shops/services, vehicles, player/faction/activity markers, and more). Preserve the complete catalogue, exported symbols, classes, timeline clips, transforms, colour/alpha and visibility behavior. Do not assume all artwork is a bitmap embedded in the GFX: symbols can resolve through the live game's `minimap.ytd` texture dictionary and its current atlas sheets.
+
+Native blip-handle enumeration and GFX-side icon presentation are related but distinct responsibilities. The current snapshot is diagnostic; it does not replace or fully explain the GFX's built-in marker path. Before implementing any custom icon renderer, trace how each relevant symbol is exported, instantiated, populated with live data, textured, positioned, prioritized and clipped. Retain the game's own path wherever possible, including markers originating from Online content that mods expose in Story Mode.

@@ -514,3 +514,19 @@ This section is based on the repository's modified \`assets/minimap.gfx\` binary
 **Evidence boundary:** this confirms that the modified movie retains a blip display structure and mask-related ActionScript references. It does not prove that \`blipContainer\` is a child of \`CONTENT\`, identify the runtime source or geometry of \`mapMask\`, or establish that every icon, label and GPS element is clipped by that mask. The string \`mapMask\` is not currently identified as an exported symbol in the inspected movie's ExportAssets table. Do not equate \`mapMaskSquare\` or the \`radar_mask\` blip symbol with the gameplay mask without further evidence.
 
 The design consequence is to preserve the original blip containers, ordered \`Blips\` array, mask-related methods and external atlas references. Do not replace them with a separate D3D11 icon renderer or a guessed circular clip. The actual native-to-Scaleform handoff and active mask object remain under investigation.
+
+
+## Built-in minimap symbols and icon presentation — explicit preservation requirement
+
+The modified `minimap.gfx` is not merely a mask/controller wrapper. It also contains Scaleform symbol definitions, exported clips, classes, and timeline relationships used by the game's minimap presentation. The user's reminder explicitly identifies visible built-in marker families including police markers, weapon markers, and other item/pickup markers. The ordered `Blips.getListOfBlips()` catalogue includes these and many additional families (shops, services, missions, vehicles, player/faction/activity states, and later content).
+
+Preserve the complete original symbol catalogue and the GFX-side presentation path. Do not reduce the work to drawing native blip handles over the radar, and do not assume every visible icon is a standalone bitmap embedded directly in the GFX. Some symbols are Scaleform exports/classes or timeline clips which resolve their artwork through the game's live `minimap.ytd` texture dictionary (including the original blip texture sheets). The exact per-symbol dependency chain—exported symbol, class/timeline clip, texture reference, and runtime caller—must be traced before changing or replacing any part of it.
+
+In particular:
+- retain police/wanted, weapon, pickup/item, mission, shop, service, vehicle, player/faction/activity and other built-in marker families;
+- preserve original symbol names, array order, duplicate entries, exported character relationships, class behavior, transforms, colour/alpha effects and visibility logic;
+- retain references to all original texture-sheet families and let the running game resolve its own current texture dictionary;
+- do not replace these with custom-drawn approximations or a reduced hand-maintained icon set;
+- distinguish the GFX's built-in symbol/timeline presentation from native blip-handle enumeration. Both are part of the full system and must be understood together.
+
+The current native blip snapshot remains diagnostic only. It does not prove that the GFX's built-in police/weapon/item markers have been reproduced, nor that all of their timeline, texture, label, priority, or clipping behavior has been captured. This remains an explicit research and preservation task.
