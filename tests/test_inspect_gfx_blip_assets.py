@@ -375,6 +375,15 @@ class GfxBlipAssetInspectorTests(unittest.TestCase):
             {"x": 1.0, "y": 0.0},
         )
         self.assertEqual(usage[0]["edges"][0]["fill_side"], "fill1")
+        self.assertEqual(usage[0]["bitmap_uv_mapping_status"], "computed")
+        self.assertAlmostEqual(usage[0]["bitmap_matrix"]["scale_x"], 20.0)
+        self.assertAlmostEqual(usage[0]["bitmap_pixel_bounds"]["x_min"], 0.0)
+        self.assertAlmostEqual(usage[0]["bitmap_pixel_bounds"]["x_max"], 1.0)
+        self.assertAlmostEqual(
+            usage[0]["normalized_uv_bounds"]["u_max"], 1.0 / 1024.0
+        )
+        self.assertTrue(usage[0]["within_declared_texture_bounds"])
+        self.assertEqual(report["bitmap_fill_uv_mapping_count"], 1)
 
     def test_bitmap_matrix_inverse_respects_swf_rotate_skew_order(self):
         matrix = {
