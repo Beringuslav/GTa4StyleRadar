@@ -509,6 +509,52 @@ class GfxBlipAssetInspectorTests(unittest.TestCase):
             report["shape_definitions_without_root_timeline_usage_observed"], 1
         )
 
+    def test_place_object2_and_place_object3_preserve_color_transforms(self):
+        def packed_cxform_with_alpha():
+            def bits(value, count):
+                return [(value >> shift) & 1 for shift in range(count - 1, -1, -1)]
+            values = [1, 1] + bits(9, 4)
+            for value in [256, 128, 0, 256, 1, -2, 3, 4]:
+                values += bits(value & 0x1FF, 9)
+            values += [0] * ((8 - len(values) % 8) % 8)
+            packed = bytearray()
+            for offset in range(0, len(values), 8):
+                byte = 0
+                for bit in values[offset:offset + 8]:
+                    byte = (byte << 1) | bit
+                packed.append(byte)
+            return bytes(packed)
+
+        cxform = packed_cxform_with_alpha()
+        matrix = bytes([0])
+        place2 = tag(
+            26,
+            bytes([0x0E]) + struct.pack("<HH", 1, 10) + matrix + cxform,
+        )
+        place3 = tag(
+            70,
+            bytes([0x0E, 0x00]) + struct.pack("<HH", 2, 11) + matrix + cxform,
+        )
+        report = inspect_gfx_bytes(gfx([
+            place2,
+            place3,
+            tag(1, b""),
+            tag(0, b""),
+        ]))
+        display = {
+            item["depth"]: item
+            for item in report["root_timeline_frames"][0]["display_list"]
+        }
+        for depth in (1, 2):
+            transform = display[depth]["color_transform"]
+            self.assertTrue(transform["has_multiply_terms"])
+            self.assertTrue(transform["has_add_terms"])
+            self.assertEqual(transform["multiply_raw_8_8"]["red"], 256)
+            self.assertEqual(transform["multiply"]["green"], 0.5)
+            self.assertEqual(transform["add_terms"]["red"], 1)
+            self.assertEqual(transform["add_terms"]["green"], -2)
+            self.assertEqual(transform["add_terms"]["alpha"], 4)
+
     def test_sprite_timeline_tracks_frame_labels_and_removed_shapes(self):
         def place_object2(character_id, depth):
             return tag(26, bytes([0x06]) + struct.pack("<HH", depth, character_id))

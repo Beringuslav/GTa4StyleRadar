@@ -186,6 +186,66 @@ def _placement_matrix(code: int, payload: bytes) -> dict | None:
     return None
 
 
+def _read_cxform(
+    data: bytes, pos: int, with_alpha: bool
+) -> tuple[dict, int]:
+    """Decode an SWF CXFORM/CXFORMWITHALPHA record."""
+    bit_offset = pos * 8
+    has_add, bit_offset = _read_bits(data, bit_offset, 1)
+    has_mult, bit_offset = _read_bits(data, bit_offset, 1)
+    bit_count, bit_offset = _read_bits(data, bit_offset, 4)
+    channels = ["red", "green", "blue", "alpha"] if with_alpha else [
+        "red", "green", "blue"
+    ]
+    multipliers = {name: 256 for name in channels}
+    add_terms = {name: 0 for name in channels}
+    if has_mult:
+        for name in channels:
+            multipliers[name], bit_offset = _read_signed_bits(
+                data, bit_offset, bit_count
+            )
+    if has_add:
+        for name in channels:
+            add_terms[name], bit_offset = _read_signed_bits(
+                data, bit_offset, bit_count
+            )
+    next_pos = (bit_offset + 7) // 8
+    return ({
+        "has_multiply_terms": bool(has_mult),
+        "has_add_terms": bool(has_add),
+        "channel_order": channels,
+        "multiply_raw_8_8": multipliers,
+        "multiply": {name: value / 256.0 for name, value in multipliers.items()},
+        "add_terms": add_terms,
+    }, next_pos)
+
+
+def _placement_color_transform(code: int, payload: bytes) -> dict | None:
+    try:
+        if code == 4:
+            _, pos = _read_matrix(payload, 4)
+            return _read_cxform(payload, pos, False)[0]
+        if code == 26 and len(payload) >= 3 and payload[0] & 0x08:
+            flags = payload[0]
+            pos = 3 + (2 if flags & 0x02 else 0)
+            if flags & 0x04:
+                _, pos = _read_matrix(payload, pos)
+            return _read_cxform(payload, pos, True)[0]
+        if code == 70 and len(payload) >= 4 and payload[0] & 0x08:
+            flags1, flags2 = payload[0], payload[1]
+            pos = 4
+            if flags2 & 0x08 and (flags1 & 0x02 or flags2 & 0x10):
+                _, pos = _c_string(payload, pos, len(payload))
+            if flags1 & 0x02:
+                pos += 2
+            if flags1 & 0x04:
+                _, pos = _read_matrix(payload, pos)
+            return _read_cxform(payload, pos, True)[0]
+    except (GfxParseError, IndexError, struct.error):
+        return None
+    return None
+
+
 def _read_rect(data: bytes, pos: int) -> tuple[dict, int]:
     bit_offset = pos * 8
     count, bit_offset = _read_bits(data, bit_offset, 5)
@@ -492,6 +552,7 @@ def _timeline(tags):
                 display_list[depth] = {
                     **child,
                     "matrix": _placement_matrix(code, payload),
+                    "color_transform": _placement_color_transform(code, payload),
                     "updates": [],
                 }
                 events.append({
@@ -507,9 +568,12 @@ def _timeline(tags):
                     "flags": payload[0],
                     "flags2": payload[1] if code == 70 and len(payload) > 1 else None,
                     "matrix": _placement_matrix(code, payload),
+                    "color_transform": _placement_color_transform(code, payload),
                 }
                 if update["matrix"] is not None:
                     display_list[depth]["matrix"] = update["matrix"]
+                if update["color_transform"] is not None:
+                    display_list[depth]["color_transform"] = update["color_transform"]
                 display_list[depth]["updates"].append(update)
                 events.append({
                     "type": "update",
@@ -1258,7 +1322,7 @@ def inspect_gfx_bytes(
             len(shape_inventory) - root_timeline_usage_observed_count
         ),
         "shape_inventory": shape_inventory,
-        "shape_usage_scope": "root and nested per-frame display-list snapshots, placement updates, removals, frame labels, and nested sprite ancestry are traced; shape definitions are explicitly marked when usage is observed or not observed in the parsed root timeline; local placement matrices are decoded and composed through nested sprite ancestors and root-timeline placements; bitmap fill records expose referenced bitmap/texture IDs and bitmap matrices; color transforms, mask inheritance, exact atlas UV extraction, and complete renderer-state reconstruction remain unimplemented",
+        "shape_usage_scope": "root and nested per-frame display-list snapshots, placement updates, removals, frame labels, and nested sprite ancestry are traced; shape definitions are explicitly marked when usage is observed or not observed in the parsed root timeline; local placement matrices are decoded and composed through nested sprite ancestors and root-timeline placements; local SWF color transforms are decoded and retained on display-list placements, but are not yet composed through ancestors; bitmap fill records expose referenced bitmap/texture IDs and bitmap matrices; mask inheritance, exact atlas UV extraction, and complete renderer-state reconstruction remain unimplemented",
         "root_timeline_character_instances": root_timeline_children,
         "root_timeline_frames": root_timeline_frames,
         "root_timeline_events": root_timeline_events,
