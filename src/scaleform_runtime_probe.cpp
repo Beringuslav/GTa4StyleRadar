@@ -6,6 +6,8 @@
 #include "gt4sr/radar_overlay_visibility.hpp"
 #include "gt4sr/scaleform_native_calls.hpp"
 #include "gt4sr/special_ability_meter_reader.hpp"
+#include "gt4sr/radar_blip_pool_probe.hpp"
+#include "gt4sr/build_identity.hpp"
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -98,7 +100,49 @@ bool ReadHudColor(int index,radar::Rgba8& color) noexcept {
  color={std::uint8_t(r),std::uint8_t(g),std::uint8_t(b),std::uint8_t(a)};
  return true;
 }
+bool ResolveMainModuleBlipPoolProbe(
+ RadarBlipPoolProbeResult& result) noexcept {
+ PeImageIdentity identity{};
+ PeSectionView textSection{};
+ if(!ReadMainModuleIdentity(identity)||
+  !ReadMainModuleSection(".text",textSection)) {
+  result={};
+  result.status=RadarBlipPoolProbeStatus::InvalidInput;
+  return false;
+ }
+ HMODULE mainModule=GetModuleHandleW(nullptr);
+ if(mainModule==nullptr) {
+  result={};
+  result.status=RadarBlipPoolProbeStatus::InvalidInput;
+  return false;
+ }
+ return ResolveRadarBlipPoolBindings(
+  textSection.data,textSection.size,
+  reinterpret_cast<std::uintptr_t>(textSection.data),
+  reinterpret_cast<std::uintptr_t>(mainModule),
+  identity.sizeOfImage,result);
+}
+void LogRadarBlipPoolProbe(HMODULE owner) noexcept {
+ RadarBlipPoolProbeResult result{};
+ ResolveMainModuleBlipPoolProbe(result);
+ char line[640]{};
+ std::snprintf(line,sizeof(line),
+  "[GTa4StyleRadar] radar_blip_pool_probe status=%s pool_global=0x%llX capacity_global=0x%llX first_index_global=0x%llX north_handle_global=0x%llX center_handle_global=0x%llX matches=%llu,%llu,%llu,%llu,%llu dereference=disabled reason=signature_candidates_only\\r\\n",
+  RadarBlipPoolProbeStatusName(result.status),
+  static_cast<unsigned long long>(result.bindings.poolPointerGlobal),
+  static_cast<unsigned long long>(result.bindings.possibleCountGlobal),
+  static_cast<unsigned long long>(result.bindings.firstBlipIndexGlobal),
+  static_cast<unsigned long long>(result.bindings.northBlipHandleGlobal),
+  static_cast<unsigned long long>(result.bindings.centerBlipHandleGlobal),
+  static_cast<unsigned long long>(result.matchCounts[0]),
+  static_cast<unsigned long long>(result.matchCounts[1]),
+  static_cast<unsigned long long>(result.matchCounts[2]),
+  static_cast<unsigned long long>(result.matchCounts[3]),
+  static_cast<unsigned long long>(result.matchCounts[4]));
+ AppendRuntimeLog(owner,line);
+}
 void RunRadarStateSampler() {
+ LogRadarBlipPoolProbe(g_owner);
  SpecialAbilityMeterReader abilityMeterReader;
  radar::Rgba8 green{},blue{},lightBlue{},yellow{},red{};
  bool paletteReady=false;

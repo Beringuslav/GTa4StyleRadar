@@ -22,6 +22,7 @@ add_library(GTa4StyleRadar SHARED
     src/scripthookv_runtime_probe.cpp
     src/scripthookv_api.cpp
     src/blip_snapshot.cpp
+    src/radar_blip_pool_probe.cpp
     src/scaleform_runtime_probe.cpp
     src/scaleform_native_calls.cpp
     src/radar_asset_paths.cpp
@@ -84,6 +85,7 @@ if(BUILD_TESTING)
         src/scripthookv_runtime_probe.cpp
         src/scripthookv_api.cpp
         src/blip_snapshot.cpp
+        src/radar_blip_pool_probe.cpp
         src/scaleform_runtime_probe.cpp
         src/scaleform_native_calls.cpp
         src/build_identity.cpp
@@ -138,6 +140,15 @@ if(BUILD_TESTING)
     target_include_directories(GTa4StyleRadarBlipSnapshotTests PRIVATE include)
     target_compile_features(GTa4StyleRadarBlipSnapshotTests PRIVATE cxx_std_17)
     add_test(NAME GTa4StyleRadar.BlipSnapshot COMMAND GTa4StyleRadarBlipSnapshotTests)
+
+    add_executable(GTa4StyleRadarBlipPoolProbeTests
+        tests/radar_blip_pool_probe_tests.cpp
+        src/radar_blip_pool_probe.cpp
+        src/pattern_scan.cpp
+    )
+    target_include_directories(GTa4StyleRadarBlipPoolProbeTests PRIVATE include)
+    target_compile_features(GTa4StyleRadarBlipPoolProbeTests PRIVATE cxx_std_17)
+    add_test(NAME GTa4StyleRadar.BlipPoolProbe COMMAND GTa4StyleRadarBlipPoolProbeTests)
 
     add_executable(GTa4StyleRadarMeterPixelSamplerTests
         tests/meter_pixel_sampler_tests.cpp
