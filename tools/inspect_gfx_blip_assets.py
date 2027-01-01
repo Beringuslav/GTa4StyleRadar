@@ -544,11 +544,29 @@ def inspect_gfx_bytes(
         any(child["character_id"] in blip_layer_ids for child in sprites.get(container_id, {}).get("children", []))
         for container_id in blip_container_ids
     )
-    minimap_content_mask_pipeline = {
+    minimap_content_mask_references = {
         "CONTENT", "mapMask", "setMask", "SET_MASK", "MINIMAP_MASK"
     }.issubset(action_evidence)
     minimap_mask_evidence = sorted(
-        action_evidence & {"CONTENT", "mapMask", "setMask", "SET_MASK", "MINIMAP_MASK"}
+        action_evidence & {"CONTENT", "MINIMAP_MASK", "SET_MASK", "mapMask", "setMask"}
+    )
+    content_mask_assignment = [
+        ("push", "TIMELINE"), ("op", "GetMember"),
+        ("push", "mapMask"), ("op", "GetMember"),
+        ("push", "CONTENT"), ("op", "GetMember"),
+        ("push", "setMask"), ("op", "CallMethod"),
+    ]
+    set_mask_parameter_assignment = [
+        ("push", "MINIMAP_MASK"), ("op", "SetMember")
+    ]
+    minimap_content_mask_assignment_present = any(
+        _contains_action_subsequence(function["tokens"], content_mask_assignment)
+        for function in minimap_functions
+    )
+    set_mask_parameter_assignment_present = any(
+        function["parameters"] == ["maskMC"] and
+        _contains_action_subsequence(function["tokens"], set_mask_parameter_assignment)
+        for function in minimap_functions
     )
 
     atlas_refs = [x for x in images if "blips_texturesheet" in x["file_name"].lower()]
