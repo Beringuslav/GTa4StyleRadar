@@ -363,6 +363,108 @@ def _skip_line_style_array(code: int, payload: bytes, pos: int) -> int:
     return pos
 
 
+def _bitmap_pixel_point(matrix: dict, shape_point: dict) -> dict:
+    """Invert an SWF BitmapMatrix to map shape twips back to bitmap pixels."""
+    a = float(matrix["scale_x"])
+    b = float(matrix["rotate_skew_0"])
+    c = float(matrix["rotate_skew_1"])
+    d = float(matrix["scale_y"])
+    determinant = a * d - b * c
+    if abs(determinant) < 1e-12:
+        raise GfxParseError("singular bitmap fill matrix")
+    dx = float(shape_point["x_twips"]) - float(matrix["translate_x_twips"])
+    dy = float(shape_point["y_twips"]) - float(matrix["translate_y_twips"])
+    return {
+        "x": (d * dx - c * dy) / determinant,
+        "y": (-b * dx + a * dy) / determinant,
+    }
+
+
+def _quadratic_curve_extrema_points(start: dict, control: dict, end: dict) -> list[dict]:
+    """Return endpoints plus any interior x/y extrema of a quadratic Bezier."""
+    points = [start, end]
+    for axis in ("x", "y"):
+        denominator = start[axis] - 2.0 * control[axis] + end[axis]
+        if abs(denominator) < 1e-12:
+            continue
+        t = (start[axis] - control[axis]) / denominator
+        if 0.0 < t < 1.0:
+            inverse = 1.0 - t
+            points.append({
+                "x": inverse * inverse * start["x"]
+                    + 2.0 * inverse * t * control["x"]
+                    + t * t * end["x"],
+                "y": inverse * inverse * start["y"]
+                    + 2.0 * inverse * t * control["y"]
+                    + t * t * end["y"],
+            })
+    return points
+
+
+def _attach_bitmap_fill_uv_usage(fill: dict, usage: dict) -> None:
+    """Attach texture-pixel paths and bounds derived from the SWF BitmapMatrix."""
+    matrix = fill["bitmap_matrix"]
+    usage["bitmap_character_id"] = fill["bitmap_character_id"]
+    usage["fill_type"] = fill["fill_type"]
+    usage["bitmap_matrix"] = matrix
+    usage["bitmap_resource_kind"] = fill.get("bitmap_resource_kind", "unresolved")
+    if "external_image" in fill:
+        usage["external_image"] = fill["external_image"]
+
+    bounds_points = []
+    try:
+        for edge in usage["edges"]:
+            mapped = {
+                "start": _bitmap_pixel_point(matrix, edge["start"]),
+                "end": _bitmap_pixel_point(matrix, edge["end"]),
+            }
+            if "control" in edge:
+                mapped["control"] = _bitmap_pixel_point(matrix, edge["control"])
+                bounds_points.extend(_quadratic_curve_extrema_points(
+                    mapped["start"], mapped["control"], mapped["end"]
+                ))
+            else:
+                bounds_points.extend((mapped["start"], mapped["end"]))
+            edge["bitmap_pixels"] = mapped
+    except GfxParseError:
+        usage["bitmap_uv_mapping_status"] = "singular_bitmap_matrix"
+        return
+
+    if not bounds_points:
+        usage["bitmap_uv_mapping_status"] = "no_bitmap_edges"
+        return
+
+    pixel_bounds = {
+        "x_min": min(point["x"] for point in bounds_points),
+        "x_max": max(point["x"] for point in bounds_points),
+        "y_min": min(point["y"] for point in bounds_points),
+        "y_max": max(point["y"] for point in bounds_points),
+    }
+    usage["bitmap_pixel_bounds"] = pixel_bounds
+    usage["bitmap_uv_mapping_status"] = "computed"
+
+    external = fill.get("external_image")
+    if external is None:
+        return
+    width = int(external["declared_width"])
+    height = int(external["declared_height"])
+    if width <= 0 or height <= 0:
+        return
+    usage["texture_dimensions"] = {"width": width, "height": height}
+    usage["normalized_uv_bounds"] = {
+        "u_min": pixel_bounds["x_min"] / width,
+        "u_max": pixel_bounds["x_max"] / width,
+        "v_min": pixel_bounds["y_min"] / height,
+        "v_max": pixel_bounds["y_max"] / height,
+    }
+    usage["within_declared_texture_bounds"] = (
+        pixel_bounds["x_min"] >= 0.0
+        and pixel_bounds["y_min"] >= 0.0
+        and pixel_bounds["x_max"] <= width
+        and pixel_bounds["y_max"] <= height
+    )
+
+
 def _shape_bitmap_fills(
     code: int, payload: bytes
 ) -> tuple[list[dict], list[dict]] | None:
@@ -1057,6 +1159,13 @@ def inspect_gfx_bytes(
                 fill["bitmap_resource_kind"] = "embedded_bitmap"
             else:
                 fill["bitmap_resource_kind"] = "unresolved"
+
+    for shape_id, fills in bitmap_fills_by_shape.items():
+        fills_by_index = {item["global_fill_index"]: item for item in fills}
+        for usage in bitmap_fill_usage_by_shape.get(shape_id, []):
+            fill = fills_by_index.get(usage["global_fill_index"])
+            if fill is not None:
+                _attach_bitmap_fill_uv_usage(fill, usage)
 
     radar_symbols = []
     for item in exports:

@@ -5,7 +5,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 
-from inspect_gfx_blip_assets import GfxParseError, inspect_gfx_bytes
+from inspect_gfx_blip_assets import (
+    GfxParseError,
+    _bitmap_pixel_point,
+    _quadratic_curve_extrema_points,
+    inspect_gfx_bytes,
+)
 
 
 def tag(code, payload):
@@ -317,13 +322,21 @@ class GfxBlipAssetInspectorTests(unittest.TestCase):
             )
 
         zero_rect = bytes([0x08, 0x00])
-        identity_matrix = bytes([0])
-        fill_styles = bytes([1, 0x40]) + struct.pack("<H", 3) + identity_matrix
-        # Set fillStyle1=1, move to (0,0), draw a one-twip horizontal edge,
-        # then terminate the shape records.
+        scale = 20 * 65536
+        def signed_bits(value, width):
+            return format(value & ((1 << width) - 1), f"0{width}b")
+        matrix_bits = (
+            "1" + format(22, "05b")
+            + signed_bits(scale, 22) + signed_bits(scale, 22)
+            + "0" + "00000"
+        )
+        bitmap_matrix = pack_bits(matrix_bits)
+        fill_styles = bytes([1, 0x40]) + struct.pack("<H", 3) + bitmap_matrix
+        # Set fillStyle1=1, move to (0,0), draw a 20-twip edge (one bitmap
+        # pixel at 20 twips per pixel), then terminate the shape records.
         shape_records = pack_bits(
             "000101" + "00001" + "00"
-            + "111" + "0000" + "1" + "01" + "00"
+            + "111" + "0100" + "1" + "010100" + "000000"
             + "000000"
         )
         shape_payload = (
@@ -358,6 +371,30 @@ class GfxBlipAssetInspectorTests(unittest.TestCase):
             {"x_twips": 1, "y_twips": 0},
         )
         self.assertEqual(usage[0]["edges"][0]["fill_side"], "fill1")
+
+    def test_bitmap_matrix_inverse_respects_swf_rotate_skew_order(self):
+        matrix = {
+            "scale_x": 0.0,
+            "rotate_skew_0": 1.0,
+            "rotate_skew_1": -1.0,
+            "scale_y": 0.0,
+            "translate_x_twips": 20,
+            "translate_y_twips": 0,
+        }
+        pixel = _bitmap_pixel_point(
+            matrix, {"x_twips": 18, "y_twips": 3}
+        )
+        self.assertAlmostEqual(pixel["x"], 3.0)
+        self.assertAlmostEqual(pixel["y"], 2.0)
+
+    def test_quadratic_bitmap_edge_bounds_include_interior_extrema(self):
+        points = _quadratic_curve_extrema_points(
+            {"x": 0.0, "y": 0.0},
+            {"x": 2.0, "y": 2.0},
+            {"x": 4.0, "y": 0.0},
+        )
+        self.assertIn({"x": 2.0, "y": 1.0}, points)
+        self.assertEqual(len(points), 3)
 
     def test_shape_bitmap_fill_links_to_external_texture_dictionary_image(self):
         # RECT: Nbits=1 and four zero coordinates, byte-aligned.
