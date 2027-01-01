@@ -148,7 +148,7 @@ class GfxBlipAssetInspectorTests(unittest.TestCase):
         self.assertEqual(rows[1]["export_character_ids"], [11])
         self.assertEqual(rows[3]["export_character_ids"], [])
         self.assertTrue(report["native_sprite_id_mapping_established"])
-        self.assertTrue(report["native_sprite_id_mapping_source"].startswith("https://"))
+        self.assertEqual(report["native_sprite_id_mapping_source"], "ordered Blips.as source array")
 
     def test_malformed_tag_length_is_rejected(self):
         malformed = b"GFX" + bytes([10]) + struct.pack("<I", 15) + b"\0" + struct.pack("<HH", 0, 1) + struct.pack("<HI", (1009 << 6) | 63, 100)
