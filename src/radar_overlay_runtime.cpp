@@ -93,8 +93,8 @@ void OnPresent(void* opaque) noexcept{
  bool layoutBuilt=false;
  if(useExpandedRadar) {
   // User-provided expanded bigmap bounds: x=-.003975, y=.022,
-  // w=.364, h=.460416666. Anchor to the complete radar area, not the
-  // narrower/right-shifted bigmap_mask; keep the artwork circular.
+  // w=.364, h=.460416666. Apply the small left/down alignment correction
+  // from the latest in-game observation; keep the artwork circular.
   layoutBuilt=radar::BuildExpandedRadarArtworkLayout(
    vp.Width,vp.Height,-.003975,.022,.364,.460416666,outerRadius,artworkLayout);
  } else {

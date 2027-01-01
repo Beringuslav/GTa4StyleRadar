@@ -482,10 +482,11 @@ int main()
                     expectedDiameter),
                     "expanded radar uses the larger complete bigmap bounds while remaining circular");
                 Check(NearlyEqual(layout.centerX / viewport[0],
-                    bigmapX + bigmapWidth * 0.5) &&
+                    bigmapX + bigmapWidth * 0.5 + kExpandedRadarHorizontalOffsetRatio) &&
                     NearlyEqual(layout.centerY / viewport[1],
-                    1.0 - bigmapY - bigmapHeight * 0.5),
-                    "expanded radar is centered on bigmap without the small-radar rightward correction");
+                    1.0 - bigmapY - bigmapHeight * 0.5 +
+                        kExpandedRadarVerticalOffsetRatio),
+                    "expanded radar applies the observed left/down alignment correction");
             }
         }
         RadarArtworkLayout unchanged{};

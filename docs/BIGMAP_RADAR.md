@@ -13,11 +13,12 @@ expanded gameplay radar artwork is anchored to the complete `bigmap`
 rectangle (`x=-.003975, y=.022, w=.364, h=.460416666`), rather than the
 narrower and right-shifted `bigmap_mask` rectangle. Its circular artwork
 diameter is fitted to the shorter of the `bigmap` bounds' pixel width and
-pixel height. The expanded layout does not apply the small-radar-only
-rightward correction. This keeps the disc round, larger, and centered over
-the expanded gameplay radar on standard and ultrawide displays. These
-frontend coordinates are the user-provided reference values and remain
-subject to verification against the exact installed game build.
+pixel height. A small expanded-only alignment correction moves the disc
+left by 0.018 of the viewport width and down by 0.012 of the viewport height,
+matching the latest in-game placement report. The artwork remains circular;
+the small-radar geometry is unchanged. These frontend coordinates are the
+user-provided reference values and remain subject to verification against
+the exact installed game build.
 
 Only the live gameplay HUD radar changes. The pause-menu `pausemap` and
 `pausemap_mask` entries are not read or modified. Existing small and large
