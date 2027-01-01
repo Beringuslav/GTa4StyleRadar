@@ -145,6 +145,7 @@ if(BUILD_TESTING)
         tests/radar_blip_pool_probe_tests.cpp
         src/radar_blip_pool_probe.cpp
         src/pattern_scan.cpp
+        src/build_identity.cpp
     )
     target_include_directories(GTa4StyleRadarBlipPoolProbeTests PRIVATE include)
     target_compile_features(GTa4StyleRadarBlipPoolProbeTests PRIVATE cxx_std_17)
