@@ -206,13 +206,16 @@ void RunRadarStateSampler() {
       BlipSnapshot snapshot{};
       const bool complete=CollectAllBlips(g_api,blipSpriteCatalogCount,snapshot);
       if(now-lastBlipSnapshotDiagnostic>=5000) {
-       char blipLine[384]{};
+       const auto outOfCatalogCount=static_cast<unsigned long long>(
+        std::count_if(snapshot.entries.begin(),snapshot.entries.end(),
+         [](const BlipSnapshotEntry& entry){return !entry.spriteIdInCatalog;}));
+       char blipLine[448]{};
        std::snprintf(blipLine,sizeof(blipLine),
-        "[GTa4StyleRadar] blip_snapshot status=%s enumeration=%s catalog_sprite_count=%d active_blip_count=%d collected_blip_count=%llu catalog_source=loaded_minimap_gfx_helper\r\n",
+        "[GTa4StyleRadar] blip_snapshot status=%s enumeration=%s catalog_sprite_count=%d active_blip_count=%d collected_blip_count=%llu out_of_catalog_sprite_count=%llu catalog_source=loaded_minimap_gfx_helper\r\n",
         BlipSnapshotStatusName(snapshot.status),
         BlipSnapshotEnumerationMethodName(snapshot.enumerationMethod),
         blipSpriteCatalogCount,snapshot.expectedActiveBlipCount,
-        static_cast<unsigned long long>(snapshot.entries.size()));
+        static_cast<unsigned long long>(snapshot.entries.size()),outOfCatalogCount);
        AppendRuntimeLog(g_owner,blipLine);
        lastBlipSnapshotDiagnostic=now;
       }
