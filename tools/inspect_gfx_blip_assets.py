@@ -1039,7 +1039,7 @@ def inspect_gfx_bytes(
         "external_images": images,
         "shape_definition_count": len(shape_inventory),
         "shape_inventory": shape_inventory,
-        "shape_usage_scope": "root and nested per-frame display-list snapshots, placement updates, removals, frame labels, and nested sprite ancestry are traced; individual placement matrices are decoded but not composed across ancestors; color transforms, mask inheritance, and texture UV extraction remain unimplemented",
+        "shape_usage_scope": "root and nested per-frame display-list snapshots, placement updates, removals, frame labels, and nested sprite ancestry are traced; local placement matrices are decoded and composed through nested sprite ancestors and root-timeline placements; bitmap fill records expose referenced bitmap/texture IDs and bitmap matrices; color transforms, mask inheritance, exact atlas UV extraction, and complete renderer-state reconstruction remain unimplemented",
         "root_timeline_character_instances": root_timeline_children,
         "root_timeline_frames": root_timeline_frames,
         "root_timeline_events": root_timeline_events,
