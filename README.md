@@ -4,7 +4,7 @@ A GTA V Legacy PC mod project to develop a circular radar/minimap inspired by th
 
 ## Inspiration
 
-GTa4StyleRadar is inspired by the circular radar concept seen during GTA V's early-to-mid development period (approximately 2008–2012). The project revisits that early visual direction as a fan-made HUD modification; it is not intended to reproduce or claim access to Rockstar's original development assets or implementation. See the [early-development footage](https://www.youtube.com/watch?v=E5tZ2jAZmQ4) and the [community discussion and reference](https://www.reddit.com/r/GTA6unmoderated/comments/1vtfxai/this_is_how_gta_v_looked_in_beta_stage_around/).
+GTa4StyleRadar is inspired by the circular radar concept seen during GTA V's early-to-mid development period (approximately 2008–2012). The project revisits that early visual direction as a fan-made HUD modification; it is not intended to reproduce or claim access to Rockstar's original development assets or implementation. See the [early-development footage](https://www.youtube.com/watch?v=E5tZ2jAZmQ4) and the [community discussion and reference](https://gtaforums.com/topic/678397-the-gta-v-beta-hunt/#comments).
 
 ## Goal
 
