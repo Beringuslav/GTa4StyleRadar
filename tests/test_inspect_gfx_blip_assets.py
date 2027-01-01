@@ -322,8 +322,8 @@ class GfxBlipAssetInspectorTests(unittest.TestCase):
         # Set fillStyle1=1, move to (0,0), draw a one-twip horizontal edge,
         # then terminate the shape records.
         shape_records = pack_bits(
-            "000101" + "00001" + "0" + "1"
-            + "11" + "0000" + "1" + "01" + "00"
+            "000101" + "00001" + "00"
+            + "111" + "0000" + "1" + "01" + "00"
             + "000000"
         )
         shape_payload = (
@@ -513,9 +513,9 @@ class GfxBlipAssetInspectorTests(unittest.TestCase):
         def packed_cxform_with_alpha():
             def bits(value, count):
                 return [(value >> shift) & 1 for shift in range(count - 1, -1, -1)]
-            values = [1, 1] + bits(9, 4)
+            values = [1, 1] + bits(10, 4)
             for value in [256, 128, 0, 256, 1, -2, 3, 4]:
-                values += bits(value & 0x1FF, 9)
+                values += bits(value & 0x3FF, 10)
             values += [0] * ((8 - len(values) % 8) % 8)
             packed = bytearray()
             for offset in range(0, len(values), 8):
