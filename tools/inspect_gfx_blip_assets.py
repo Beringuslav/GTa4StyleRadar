@@ -179,6 +179,10 @@ def inspect_gfx_bytes(
             occurrences[name] += 1
             array.append({
                 "array_index": index,
+                # The GTA V Blips.getListOfBlips array is ordered by native
+                # sprite ID: its zero-based position is the ID used by
+                # GET_FIRST_BLIP_INFO_ID / GET_NEXT_BLIP_INFO_ID.
+                "native_sprite_id": index,
                 "symbol_name": name,
                 "occurrence": occurrences[name],
                 "export_character_ids": export_by_name.get(name, []),
@@ -189,9 +193,13 @@ def inspect_gfx_bytes(
     referenced = {x["file_name"].lower() for x in atlas_refs}
     tracked = {x.lower() for x in repo_files}
     warnings = [
-        "Blips.as is an ordered symbol-name inventory; it does not explicitly assign native sprite IDs.",
         "This report does not extract atlas UV rectangles or establish the engine's blip rendering path.",
     ]
+    if array is None:
+        warnings.insert(
+            0,
+            "No Blips.as source was supplied; native sprite IDs cannot be enumerated from this report.",
+        )
     if "blips_texturesheet.dds" in referenced and "blips_texturesheet_ng_3.dds" in tracked:
         warnings.append(
             "GFX names blips_texturesheet.dds while the repository contains "
@@ -212,7 +220,11 @@ def inspect_gfx_bytes(
         "unmatched_gfx_atlas_references": sorted(referenced - tracked),
         "unreferenced_repository_atlas_files": sorted(tracked - referenced),
         "blips_as_array": array,
-        "native_sprite_id_mapping_established": False,
+        "native_sprite_id_mapping_established": array is not None,
+        "native_sprite_id_mapping_source": (
+            "https://forum.cfx.re/t/how-to-how-to-extract-all-blip-sprite-images-from-minimap-gfx/5372195"
+            if array is not None else None
+        ),
         "uv_mapping_extracted": False,
         "warnings": warnings,
     }

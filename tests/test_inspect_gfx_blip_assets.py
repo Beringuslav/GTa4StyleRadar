@@ -78,11 +78,13 @@ class GfxBlipAssetInspectorTests(unittest.TestCase):
             "radar_higher", "radar_empty", "radar_empty", "radar_mp_crew", "radar_empty"
         ])
         self.assertEqual([x["array_index"] for x in rows], [0, 1, 2, 3, 4])
+        self.assertEqual([x["native_sprite_id"] for x in rows], [0, 1, 2, 3, 4])
         self.assertEqual([x["occurrence"] for x in rows], [1, 1, 2, 1, 3])
         self.assertEqual(rows[0]["export_character_ids"], [10])
         self.assertEqual(rows[1]["export_character_ids"], [11])
         self.assertEqual(rows[3]["export_character_ids"], [])
-        self.assertFalse(report["native_sprite_id_mapping_established"])
+        self.assertTrue(report["native_sprite_id_mapping_established"])
+        self.assertTrue(report["native_sprite_id_mapping_source"].startswith("https://"))
 
     def test_malformed_tag_length_is_rejected(self):
         malformed = b"GFX" + bytes([10]) + struct.pack("<I", 15) + b"\0" + struct.pack("<HH", 0, 1) + struct.pack("<HI", (1009 << 6) | 63, 100)
