@@ -129,7 +129,7 @@ The native ASI is built with CMake and Visual Studio (MSVC), targeting Windows x
 
 - Target: GTA V Legacy for PC, with multi-build support as the compatibility goal.
 - GTA V Enhanced is not currently a target.
-- Intended compatibility target: supported GTA V Legacy builds, including older builds required by Liberty City Preservation Project.
+- Intended compatibility target: supported GTA V Legacy builds.
 - Compatibility is not yet verified for any gameplay hook or across all Legacy builds. Executable-specific hooks require independently validated compatibility profiles; unknown or unverified builds remain fail-safe with those hooks disabled. See [BUILD_COMPATIBILITY.md](docs/BUILD_COMPATIBILITY.md).
 - Script Hook V version numbers are not used as an allowlist or compatibility gate. The project attempts the runtime probe whenever the required module and API exports are available; actual compatibility is determined by runtime capability and behavior, not by version labels. Script Hook V is not assumed to expose the internal radar renderer.
 - FiveM/Cfx-only APIs are research references, not project dependencies unless independently verified for single-player ASI use.
