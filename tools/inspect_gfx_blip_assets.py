@@ -186,6 +186,83 @@ def _placement_matrix(code: int, payload: bytes) -> dict | None:
     return None
 
 
+def _read_rect(data: bytes, pos: int) -> tuple[dict, int]:
+    bit_offset = pos * 8
+    count, bit_offset = _read_bits(data, bit_offset, 5)
+    x_min, bit_offset = _read_signed_bits(data, bit_offset, count)
+    x_max, bit_offset = _read_signed_bits(data, bit_offset, count)
+    y_min, bit_offset = _read_signed_bits(data, bit_offset, count)
+    y_max, bit_offset = _read_signed_bits(data, bit_offset, count)
+    return ({
+        "x_min_twips": x_min,
+        "x_max_twips": x_max,
+        "y_min_twips": y_min,
+        "y_max_twips": y_max,
+    }, (bit_offset + 7) // 8)
+
+
+def _shape_bitmap_fills(code: int, payload: bytes) -> list[dict] | None:
+    """Read bitmap FILLSTYLE records from DefineShape/2/3/4."""
+    if code not in (2, 22, 32, 83):
+        return None
+    if len(payload) < 3:
+        raise GfxParseError("truncated DefineShape record")
+    pos = 2
+    _, pos = _read_rect(payload, pos)
+    if code == 83:
+        _, pos = _read_rect(payload, pos)
+        if pos >= len(payload):
+            raise GfxParseError("truncated DefineShape4 flags")
+        pos += 1
+
+    if pos >= len(payload):
+        raise GfxParseError("missing ShapeWithStyle fill-style array")
+    count = payload[pos]
+    pos += 1
+    if count == 0xFF and code >= 22:
+        if pos + 2 > len(payload):
+            raise GfxParseError("truncated extended fill-style count")
+        count = struct.unpack_from("<H", payload, pos)[0]
+        pos += 2
+
+    color_size = 4 if code in (32, 83) else 3
+    fills = []
+    for fill_index in range(count):
+        if pos >= len(payload):
+            raise GfxParseError("truncated fill-style entry")
+        fill_type = payload[pos]
+        pos += 1
+        if fill_type == 0x00:
+            pos += color_size
+        elif fill_type in (0x10, 0x12, 0x13):
+            _, pos = _read_matrix(payload, pos)
+            if pos >= len(payload):
+                raise GfxParseError("truncated gradient fill")
+            gradient_header = payload[pos]
+            pos += 1
+            gradient_count = gradient_header & 0x0F
+            pos += gradient_count * (1 + color_size)
+            if fill_type == 0x13:
+                pos += 2
+        elif fill_type in (0x40, 0x41, 0x42, 0x43):
+            if pos + 2 > len(payload):
+                raise GfxParseError("truncated bitmap fill character ID")
+            bitmap_id = struct.unpack_from("<H", payload, pos)[0]
+            pos += 2
+            matrix, pos = _read_matrix(payload, pos)
+            fills.append({
+                "fill_index": fill_index,
+                "fill_type": fill_type,
+                "bitmap_character_id": bitmap_id,
+                "bitmap_matrix": matrix,
+            })
+        else:
+            raise GfxParseError(f"unsupported fill-style type 0x{fill_type:02X}")
+        if pos > len(payload):
+            raise GfxParseError("fill-style data exceeds DefineShape payload")
+    return fills
+
+
 def _placement_depth(code: int, payload: bytes) -> int | None:
     if code == 4 and len(payload) >= 4:
         return struct.unpack_from("<H", payload, 2)[0]
@@ -673,6 +750,7 @@ def inspect_gfx_bytes(
     counts = Counter(code for code, _, _ in parsed)
     exports, classes, images = [], [], []
     sprites, definitions = {}, {}
+    bitmap_fills_by_shape, shape_fill_errors = {}, {}
     root_timeline_children, root_timeline_frames, root_timeline_events = _timeline(parsed)
 
     for code, payload, _ in parsed:
@@ -687,13 +765,32 @@ def inspect_gfx_bytes(
             sprites[item["character_id"]] = item
             definitions[item["character_id"]] = "sprite"
         elif code in (2, 22, 32, 46, 83, 84) and len(payload) >= 2:
-            definitions[struct.unpack_from("<H", payload, 0)[0]] = "shape"
+            shape_id = struct.unpack_from("<H", payload, 0)[0]
+            definitions[shape_id] = "shape"
+            try:
+                fills = _shape_bitmap_fills(code, payload)
+                if fills is not None:
+                    bitmap_fills_by_shape[shape_id] = fills
+            except GfxParseError as exc:
+                shape_fill_errors[shape_id] = str(exc)
         elif code in (6, 20, 21, 35, 36, 90) and len(payload) >= 2:
             definitions[struct.unpack_from("<H", payload, 0)[0]] = "bitmap"
 
     export_by_name = defaultdict(list)
     for item in exports:
         export_by_name[item["name"]].append(item["character_id"])
+
+    external_images_by_id = {item["texture_id"]: item for item in images}
+    for fills in bitmap_fills_by_shape.values():
+        for fill in fills:
+            bitmap_id = fill["bitmap_character_id"]
+            if bitmap_id in external_images_by_id:
+                fill["bitmap_resource_kind"] = "external_image"
+                fill["external_image"] = external_images_by_id[bitmap_id]
+            elif definitions.get(bitmap_id) == "bitmap":
+                fill["bitmap_resource_kind"] = "embedded_bitmap"
+            else:
+                fill["bitmap_resource_kind"] = "unresolved"
 
     radar_symbols = []
     for item in exports:
@@ -918,6 +1015,8 @@ def inspect_gfx_bytes(
             "export_names": exported_names_by_id.get(character_id, []),
             "direct_sprite_instances": direct_shape_parents.get(character_id, []),
             "nested_sprite_paths": nested_paths,
+            "bitmap_fills": bitmap_fills_by_shape.get(character_id, []),
+            "bitmap_fill_parse_error": shape_fill_errors.get(character_id),
             "root_timeline_instances": root_timeline_direct_shapes_by_id.get(character_id, []),
             "root_timeline_nested_paths": root_timeline_nested_paths_by_shape.get(character_id, []),
         })

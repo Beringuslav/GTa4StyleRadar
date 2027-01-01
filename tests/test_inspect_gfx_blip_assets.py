@@ -308,6 +308,34 @@ class GfxBlipAssetInspectorTests(unittest.TestCase):
             -2.0,
         )
 
+    def test_shape_bitmap_fill_links_to_external_texture_dictionary_image(self):
+        # RECT: Nbits=1 and four zero coordinates, byte-aligned.
+        zero_rect = bytes([0x08, 0x00])
+        # MATRIX identity: no scale, no rotation, zero translation.
+        identity_matrix = b"\\0"
+        fill_styles = bytes([1, 0x40]) + struct.pack("<H", 3) + identity_matrix
+        shape_payload = struct.pack("<H", 12) + zero_rect + fill_styles
+        external_image = (
+            struct.pack("<IHHH", 3, 1, 1024, 1024)
+            + bytes([3]) + b"foo"
+            + bytes([9]) + b"sheet.dds"
+        )
+        report = inspect_gfx_bytes(gfx([
+            tag(2, shape_payload),
+            tag(1009, external_image),
+            tag(0, b""),
+        ]))
+        shape_entry = next(
+            item for item in report["shape_inventory"]
+            if item["character_id"] == 12
+        )
+        self.assertEqual(len(shape_entry["bitmap_fills"]), 1)
+        fill = shape_entry["bitmap_fills"][0]
+        self.assertEqual(fill["bitmap_character_id"], 3)
+        self.assertEqual(fill["bitmap_resource_kind"], "external_image")
+        self.assertEqual(fill["external_image"]["file_name"], "sheet.dds")
+        self.assertEqual(fill["bitmap_matrix"]["scale_x"], 1.0)
+
     def test_sprite_timeline_tracks_frame_labels_and_removed_shapes(self):
         def place_object2(character_id, depth):
             return tag(26, bytes([0x06]) + struct.pack("<HH", depth, character_id))
