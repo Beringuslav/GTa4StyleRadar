@@ -75,7 +75,7 @@ namespace gt4sr::runtime
         stateAddress_ = 0;
         status_ = BigMapStateStatus::NotInitialized;
 
-        constexpr std::uint8_t signatureBytes[] = {
+        static constexpr std::uint8_t signatureBytes[] = {
             0x33, 0xC0, 0x0F, 0x57, 0xC0, 0x00, 0x0D
         };
         constexpr BytePatternView signature{

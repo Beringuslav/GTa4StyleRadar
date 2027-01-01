@@ -105,7 +105,7 @@ void RunRadarStateSampler() {
  const BigMapStateStatus bigMapResolution=bigMapReader.Initialize();
  char bigMapInitLine[256]{};
  std::snprintf(bigMapInitLine,sizeof(bigMapInitLine),
-  "[GTa4StyleRadar] bigmap_state_source=IS_BIGMAP_ACTIVE_expandedRadar_pointer status=%s signature=33_C0_0F_57_C0_wildcard_0D\\r\\n",
+  "[GTa4StyleRadar] bigmap_state_source=IS_BIGMAP_ACTIVE_expandedRadar_pointer status=%s signature=33_C0_0F_57_C0_wildcard_0D\r\n",
   BigMapStateStatusName(bigMapResolution));
  AppendRuntimeLog(g_owner,bigMapInitLine);
  SpecialAbilityMeterReader abilityMeterReader;
