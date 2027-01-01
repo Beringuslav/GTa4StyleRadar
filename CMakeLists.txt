@@ -231,6 +231,10 @@ add_custom_command(TARGET GTa4StyleRadar POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
         "${CMAKE_CURRENT_SOURCE_DIR}/assets/minimap.gfx"
         "$<TARGET_FILE_DIR:GTa4StyleRadar>/game-assets/scaleform_minimap/minimap.gfx"
+    COMMAND ${Python3_EXECUTABLE}
+        "${CMAKE_CURRENT_SOURCE_DIR}/tools/patch_minimap_gfx_asset_catalog.py"
+        --input "${CMAKE_CURRENT_SOURCE_DIR}/assets/minimap.gfx"
+        --output "$<TARGET_FILE_DIR:GTa4StyleRadar>/game-assets/scaleform_minimap/minimap.gfx"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
         "${CMAKE_CURRENT_SOURCE_DIR}/assets/radarmasksm.png"
         "$<TARGET_FILE_DIR:GTa4StyleRadar>/game-assets/graphics_ytd/radarmasksm.png"
