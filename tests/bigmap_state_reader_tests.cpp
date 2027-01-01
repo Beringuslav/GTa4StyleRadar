@@ -52,10 +52,10 @@ int main()
         instructionAddress, target),
         "null instruction bytes are rejected");
 
-    constexpr std::uint8_t signatureBytes[] = {
+    static constexpr std::uint8_t signatureBytes[] = {
         0x33, 0xC0, 0x0F, 0x57, 0xC0, 0x42, 0x0D
     };
-    constexpr gt4sr::runtime::BytePatternView signature{
+    static constexpr gt4sr::runtime::BytePatternView signature{
         signatureBytes, "xxxxx?x", sizeof(signatureBytes)
     };
     std::array<std::uint8_t, 24> code{};
