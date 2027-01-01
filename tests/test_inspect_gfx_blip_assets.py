@@ -27,7 +27,71 @@ def gfx(tags):
     return b"GFX" + bytes([10]) + struct.pack("<I", 8 + len(body)) + body
 
 
+def action(code, payload=b""):
+    if len(payload) < 0xFFFF:
+        return bytes([code]) + struct.pack("<H", len(payload)) + payload
+    raise ValueError("test action too large")
+
+
+def do_init_action(actions, sprite_id=1503):
+    return tag(59, struct.pack("<H", sprite_id) + actions)
+
+
+def blips_bytecode(names):
+    constants = ["_global", "com", "Object", "rockstargames", "gtav",
+                 "constants", "Blips", "prototype", "getListOfBlips",
+                 "Array", "push"]
+    for name in names:
+        if name not in constants:
+            constants.append(name)
+    pool = struct.pack("<H", len(constants)) + b"".join(
+        name.encode("latin-1") + b"\0" for name in constants
+    )
+    pool_action = action(0x88, pool)
+    indexes = {name: index for index, name in enumerate(constants)}
+    push_values = b"".join(
+        action(0x96, bytes([8, indexes[name]])) for name in names
+    )
+    function_header = (
+        b"\0" + struct.pack("<H", 0) + bytes([1, 0, 0])
+        + struct.pack("<H", len(push_values) + 1)
+    )
+    function_action = action(0x8E, function_header) + push_values + b"\0"
+    return pool_action + function_action + b"\0"
+
+
 class GfxBlipAssetInspectorTests(unittest.TestCase):
+    def test_compiled_blips_array_extracts_native_ids_and_preserves_duplicates(self):
+        names = ["radar_higher", "radar_empty", "radar_empty", "radar_mp_crew"]
+        report = inspect_gfx_bytes(gfx([
+            do_init_action(blips_bytecode(names)),
+            tag(0, b""),
+        ]))
+        rows = report["blips_as_array"]
+        self.assertEqual([x["symbol_name"] for x in rows], names)
+        self.assertEqual([x["native_sprite_id"] for x in rows], [0, 1, 2, 3])
+        self.assertEqual([x["occurrence"] for x in rows], [1, 1, 2, 1])
+        self.assertTrue(report["native_sprite_id_mapping_established"])
+        self.assertEqual(
+            report["native_sprite_id_mapping_source"],
+            "compiled Blips.getListOfBlips ActionScript bytecode",
+        )
+
+    def test_real_modified_minimap_gfx_has_full_compiled_blips_array(self):
+        gfx_path = Path(__file__).resolve().parents[1] / "assets" / "minimap.gfx"
+        report = inspect_gfx_bytes(gfx_path.read_bytes())
+        rows = report["blips_as_array"]
+        self.assertIsNotNone(rows)
+        self.assertEqual(len(rows), 726)
+        self.assertEqual(
+            [x["symbol_name"] for x in rows[:3]],
+            ["radar_higher", "radar_level", "radar_lower"],
+        )
+        self.assertEqual(rows[-1]["symbol_name"], "radar_weapon_alien")
+        self.assertEqual(sum(x["symbol_name"] == "radar_empty" for x in rows), 5)
+        self.assertEqual(sum(x["symbol_name"] == "radar_mp_crew" for x in rows), 2)
+        self.assertTrue(report["native_sprite_id_mapping_established"])
+
     def test_external_atlas_names_and_third_atlas_mismatch_are_reported(self):
         report = inspect_gfx_bytes(gfx([
             tag(1009, external_image(3, "blips_texturesheet_NG_2", "blips_texturesheet_NG_2.dds")),

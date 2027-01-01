@@ -127,6 +127,155 @@ def _blips_as_names(source: str) -> list[str]:
     ]
 
 
+
+
+def _constant_pool(payload: bytes) -> list[str]:
+    if len(payload) < 2:
+        raise GfxParseError("truncated ActionScript constant pool")
+    count = struct.unpack_from("<H", payload, 0)[0]
+    pos, values = 2, []
+    for _ in range(count):
+        value, pos = _c_string(payload, pos, len(payload))
+        values.append(value)
+    if pos != len(payload):
+        raise GfxParseError("unexpected bytes after ActionScript constant pool")
+    return values
+
+
+def _push_radar_strings(payload: bytes, pool: list[str]) -> list[str]:
+    pos, values = 0, []
+    while pos < len(payload):
+        value_type = payload[pos]
+        pos += 1
+        if value_type == 0:
+            value, pos = _c_string(payload, pos, len(payload))
+        elif value_type == 8:
+            if pos + 1 > len(payload):
+                raise GfxParseError("truncated ActionPush CONSTANT8")
+            index = payload[pos]
+            pos += 1
+            value = pool[index] if index < len(pool) else ""
+        elif value_type == 9:
+            if pos + 2 > len(payload):
+                raise GfxParseError("truncated ActionPush CONSTANT16")
+            index = struct.unpack_from("<H", payload, pos)[0]
+            pos += 2
+            value = pool[index] if index < len(pool) else ""
+        elif value_type == 1:
+            pos += 4
+            value = ""
+        elif value_type in (2, 3):
+            value = ""
+        elif value_type in (4, 5):
+            pos += 1
+            value = ""
+        elif value_type == 6:
+            pos += 8
+            value = ""
+        elif value_type == 7:
+            pos += 4
+            value = ""
+        else:
+            raise GfxParseError(f"unknown ActionPush value type {value_type}")
+        if pos > len(payload):
+            raise GfxParseError("ActionPush value overruns its record")
+        if value.startswith("radar_"):
+            values.append(value)
+    return values
+
+
+def _function_body_header(action_code: int, payload: bytes) -> int:
+    pos = 0
+    _, pos = _c_string(payload, pos, len(payload))
+    if pos + 2 > len(payload):
+        raise GfxParseError("truncated ActionDefineFunction parameter count")
+    parameter_count = struct.unpack_from("<H", payload, pos)[0]
+    pos += 2
+    if action_code == 0x8E:
+        if pos + 3 > len(payload):
+            raise GfxParseError("truncated ActionDefineFunction2 flags")
+        pos += 3
+        for _ in range(parameter_count):
+            if pos + 1 > len(payload):
+                raise GfxParseError("truncated ActionDefineFunction2 parameter")
+            pos += 1
+            _, pos = _c_string(payload, pos, len(payload))
+    else:
+        for _ in range(parameter_count):
+            _, pos = _c_string(payload, pos, len(payload))
+    if pos + 2 != len(payload):
+        raise GfxParseError("invalid ActionScript function header size")
+    return struct.unpack_from("<H", payload, pos)[0]
+
+
+def _collect_function_radar_strings(
+    actions: bytes, inherited_pool: list[str] | None = None, depth: int = 0
+) -> list[str]:
+    if depth > 16:
+        raise GfxParseError("ActionScript function nesting exceeds safety limit")
+    pool = list(inherited_pool or [])
+    pos, values, action_count = 0, [], 0
+    while pos < len(actions):
+        code = actions[pos]
+        pos += 1
+        if code == 0:
+            break
+        if code >= 0x80:
+            if pos + 2 > len(actions):
+                raise GfxParseError("truncated ActionScript action header")
+            length = struct.unpack_from("<H", actions, pos)[0]
+            pos += 2
+            end = pos + length
+            if end > len(actions):
+                raise GfxParseError("ActionScript action overruns its block")
+            payload = actions[pos:end]
+            pos = end
+        else:
+            payload = b""
+
+        action_count += 1
+        if action_count > 100000:
+            raise GfxParseError("ActionScript action count exceeds safety limit")
+
+        if code == 0x88:
+            pool = _constant_pool(payload)
+        elif code == 0x96:
+            values.extend(_push_radar_strings(payload, pool))
+        elif code in (0x8E, 0x9B):
+            body_size = _function_body_header(code, payload)
+            body_end = pos + body_size
+            if body_end > len(actions):
+                raise GfxParseError("ActionScript function body overruns its block")
+            values.extend(_collect_function_radar_strings(
+                actions[pos:body_end], pool, depth + 1
+            ))
+            pos = body_end
+    return values
+
+
+def _extract_blips_array_from_gfx(parsed_tags) -> list[str] | None:
+    candidates = []
+    for code, payload, _ in parsed_tags:
+        if code != 59 or len(payload) < 3:
+            continue
+        action_data = payload[2:]
+        if not action_data or action_data[0] != 0x88:
+            continue
+        pool_length = struct.unpack_from("<H", action_data, 1)[0]
+        pool_end = 3 + pool_length
+        if pool_end > len(action_data):
+            raise GfxParseError("Blips DoInitAction constant pool is truncated")
+        pool = _constant_pool(action_data[3:pool_end])
+        if not {"Blips", "getListOfBlips", "radar_higher"}.issubset(pool):
+            continue
+        names = _collect_function_radar_strings(action_data, [])
+        if names:
+            candidates.append(names)
+    if len(candidates) == 1:
+        return candidates[0]
+    return None
+
+
 def inspect_gfx_bytes(
     data: bytes,
     *,
@@ -171,17 +320,19 @@ def inspect_gfx_bytes(
             entry["children"] = sprites[item["character_id"]]["children"]
         radar_symbols.append(entry)
 
+    blip_names = (
+        _blips_as_names(blips_as_source)
+        if blips_as_source is not None
+        else _extract_blips_array_from_gfx(parsed)
+    )
     array = None
-    if blips_as_source is not None:
+    if blip_names:
         occurrences = Counter()
         array = []
-        for index, name in enumerate(_blips_as_names(blips_as_source)):
+        for index, name in enumerate(blip_names):
             occurrences[name] += 1
             array.append({
                 "array_index": index,
-                # The GTA V Blips.getListOfBlips array is ordered by native
-                # sprite ID: its zero-based position is the ID used by
-                # GET_FIRST_BLIP_INFO_ID / GET_NEXT_BLIP_INFO_ID.
                 "native_sprite_id": index,
                 "symbol_name": name,
                 "occurrence": occurrences[name],
@@ -198,7 +349,7 @@ def inspect_gfx_bytes(
     if array is None:
         warnings.insert(
             0,
-            "No Blips.as source was supplied; native sprite IDs cannot be enumerated from this report.",
+            "A unique Blips.getListOfBlips bytecode array was not found; native sprite IDs cannot be enumerated from this report.",
         )
     if "blips_texturesheet.dds" in referenced and "blips_texturesheet_ng_3.dds" in tracked:
         warnings.append(
@@ -222,8 +373,9 @@ def inspect_gfx_bytes(
         "blips_as_array": array,
         "native_sprite_id_mapping_established": array is not None,
         "native_sprite_id_mapping_source": (
-            "https://forum.cfx.re/t/how-to-how-to-extract-all-blip-sprite-images-from-minimap-gfx/5372195"
-            if array is not None else None
+            "compiled Blips.getListOfBlips ActionScript bytecode"
+            if array is not None and blips_as_source is None
+            else ("ordered Blips.as source array" if array is not None else None)
         ),
         "uv_mapping_extracted": False,
         "warnings": warnings,
