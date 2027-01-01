@@ -23,6 +23,8 @@ namespace
     constexpr std::uint64_t kGetBlipRotation = 0x003E92BA477F9D7FULL;
     constexpr std::uint64_t kGetBlipInfoIdDisplay = 0x1E314167F701DC3BULL;
     constexpr std::uint64_t kGetBlipInfoIdType = 0xBE9B0959FFD0779BULL;
+    constexpr std::uint64_t kGetBlipInfoIdEntityIndex = 0x4BA4E2553AFEDC2CULL;
+    constexpr std::uint64_t kGetBlipInfoIdPickupIndex = 0x9B6786E4C03DD382ULL;
     constexpr std::uint64_t kIsBlipFlashing = 0xA5E41FD83AD6CEF0ULL;
     constexpr std::uint64_t kIsBlipOnMinimap = 0xE41CA53051197A27ULL;
     constexpr std::uint64_t kIsBlipShortRange = 0xDA5F8727EB75B926ULL;
@@ -32,13 +34,13 @@ namespace
     struct MockBlip
     {
         std::int32_t handle, sprite, colour, hudColour, alpha, rotation;
-        std::int32_t display, type, bucket;
+        std::int32_t display, type, bucket, entityHandle, pickupHandle;
         ScriptHookVApi::Vector3 position;
     };
     const std::array<MockBlip, 3> kBlips{{
-        { 101, 650, 5, 12, 255, 90, 2, 4, 0, { 123.5f, -456.25f, 32.0f } },
-        { 202, 650, 42, 42, 160, 180, 4, 4, 0, { -10.0f, 20.0f, 5.0f } },
-        { 303, 900, 99, 99, 100, 270, 8, 1, 1, { 5.0f, 6.0f, 7.0f } }
+        { 101, 650, 5, 12, 255, 90, 2, 4, 0, 0, 0, { 123.5f, -456.25f, 32.0f } },
+        { 202, 650, 42, 42, 160, 180, 4, 4, 0, 456, 0, { -10.0f, 20.0f, 5.0f } },
+        { 303, 900, 99, 99, 100, 270, 8, 1, 1, 0, 789, { 5.0f, 6.0f, 7.0f } }
     }};
     std::uint64_t g_hash = 0;
     std::vector<std::uint64_t> g_arguments;
@@ -120,6 +122,12 @@ namespace
         case kGetBlipRotation: g_result[0] = FindBlip(static_cast<int>(arg))->rotation; break;
         case kGetBlipInfoIdDisplay: g_result[0] = FindBlip(static_cast<int>(arg))->display; break;
         case kGetBlipInfoIdType: g_result[0] = FindBlip(static_cast<int>(arg))->type; break;
+        case kGetBlipInfoIdEntityIndex:
+            g_result[0] = FindBlip(static_cast<int>(arg))->entityHandle;
+            break;
+        case kGetBlipInfoIdPickupIndex:
+            g_result[0] = FindBlip(static_cast<int>(arg))->pickupHandle;
+            break;
         case kIsBlipFlashing: g_result[0] = static_cast<int>(arg) == 202 ? 1 : 0; break;
         case kIsBlipOnMinimap: g_result[0] = static_cast<int>(arg) != 303 ? 1 : 0; break;
         case kIsBlipShortRange: g_result[0] = static_cast<int>(arg) == 303 ? 1 : 0; break;
@@ -200,6 +208,10 @@ int main()
         snapshot.entries[1].handle == 202 &&
         snapshot.entries[2].handle == 303,
         "global iterator preserves the native active-blip iteration order");
+    Check(snapshot.entries[0].attachedEntityHandle == 0 &&
+        snapshot.entries[1].attachedEntityHandle == 456 &&
+        snapshot.entries[2].attachedPickupHandle == 789,
+        "entity-attached and pickup-attached blip references are captured separately");
     Check(g_lastGlobalIterator == kGlobalIteratorToken,
         "global iterator token is passed unchanged to GET_FIRST/NEXT_BLIP_INFO_ID");
     Check(snapshot.entries[0].spriteIdInCatalog &&

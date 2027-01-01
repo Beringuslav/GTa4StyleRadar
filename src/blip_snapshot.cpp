@@ -23,6 +23,8 @@ namespace gt4sr::runtime
         constexpr std::uint64_t kGetBlipRotation = 0x003E92BA477F9D7FULL;
         constexpr std::uint64_t kGetBlipInfoIdDisplay = 0x1E314167F701DC3BULL;
         constexpr std::uint64_t kGetBlipInfoIdType = 0xBE9B0959FFD0779BULL;
+        constexpr std::uint64_t kGetBlipInfoIdEntityIndex = 0x4BA4E2553AFEDC2CULL;
+        constexpr std::uint64_t kGetBlipInfoIdPickupIndex = 0x9B6786E4C03DD382ULL;
         constexpr std::uint64_t kIsBlipFlashing = 0xA5E41FD83AD6CEF0ULL;
         constexpr std::uint64_t kIsBlipOnMinimap = 0xE41CA53051197A27ULL;
         constexpr std::uint64_t kIsBlipShortRange = 0xDA5F8727EB75B926ULL;
@@ -59,6 +61,10 @@ namespace gt4sr::runtime
                 api.Invoke(kGetBlipInfoIdDisplay, { nativeHandle }));
             entry.type = static_cast<std::int32_t>(
                 api.Invoke(kGetBlipInfoIdType, { nativeHandle }));
+            entry.attachedEntityHandle = static_cast<std::int32_t>(
+                api.Invoke(kGetBlipInfoIdEntityIndex, { nativeHandle }));
+            entry.attachedPickupHandle = static_cast<std::int32_t>(
+                api.Invoke(kGetBlipInfoIdPickupIndex, { nativeHandle }));
             entry.worldPosition = api.InvokeVector3(
                 kGetBlipInfoIdCoord, { nativeHandle });
             entry.worldPositionValid = IsFinitePosition(entry.worldPosition);
