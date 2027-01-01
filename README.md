@@ -137,4 +137,14 @@ The native ASI is built with CMake and Visual Studio (MSVC), targeting Windows x
 
 ## License
 
-No license has been assigned yet. Do not assume the project is licensed for redistribution.
+Do whatever you want with it. You can mention me, but you don't have to.
+
+## Screenshot
+<img width="1920" height="1080" alt="1" src="https://github.com/user-attachments/assets/c2a48868-fcd1-4393-891e-e173feef5c64" />
+<img width="1920" height="1080" alt="2" src="https://github.com/user-attachments/assets/7a42ae63-c463-49a9-9e2e-a427d879c8cf" />
+<img width="1920" height="1080" alt="3" src="https://github.com/user-attachments/assets/32e2ec46-cbf9-4b44-b9e5-5ba9dea58dc4" />
+<img width="1920" height="1080" alt="4" src="https://github.com/user-attachments/assets/ba9eb354-2ec9-44f9-97ae-40be56540894" />
+
+
+
+
