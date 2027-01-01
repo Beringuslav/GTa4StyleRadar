@@ -98,11 +98,30 @@ class GfxBlipAssetInspectorTests(unittest.TestCase):
         pool = struct.pack("<H", len(constants)) + b"".join(
             value.encode("latin-1") + b"\0" for value in constants
         )
-        indexes = {value: index for index, value in enumerate(constants)}
-        pushes = b"".join(
-            action(0x96, bytes([8, indexes[value]])) for value in names
+        def function_record(parameters, body):
+            header = (
+                bytes([0]) + struct.pack("<H", len(parameters))
+                + b"".join(value.encode("latin-1") + bytes([0]) for value in parameters)
+                + struct.pack("<H", len(body))
+            )
+            return action(0x9B, header) + body
+
+        def push_string(value):
+            return action(0x96, bytes([0]) + value.encode("latin-1") + bytes([0]))
+
+        content_mask_body = (
+            push_string("TIMELINE") + bytes([0x4E])
+            + push_string("mapMask") + bytes([0x4E])
+            + push_string("CONTENT") + bytes([0x4E])
+            + push_string("setMask") + bytes([0x52, 0])
         )
-        mask_actions = action(0x88, pool) + pushes + b"\0"
+        set_mask_body = push_string("MINIMAP_MASK") + bytes([0x4F, 0])
+        mask_actions = (
+            action(0x88, pool)
+            + function_record([], content_mask_body)
+            + function_record(["maskMC"], set_mask_body)
+            + bytes([0])
+        )
 
         layer_sprite = struct.pack("<HH", 10, 1) + tag(
             26, bytes([0x06]) + struct.pack("<HH", 1, 9)
@@ -119,7 +138,7 @@ class GfxBlipAssetInspectorTests(unittest.TestCase):
             tag(39, layer_sprite),
             tag(39, container_sprite),
             tag(56, exports),
-            do_init_action(mask_actions, sprite_id=10),
+            do_init_action(mask_actions, sprite_id=1488),
             tag(0, b""),
         ]))
         self.assertEqual(report["blip_layer_character_ids"], [10])

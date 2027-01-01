@@ -536,7 +536,7 @@ def inspect_gfx_bytes(
                 "export_character_ids": export_by_name.get(name, []),
             })
 
-    action_strings, action_constant_strings = _collect_gfx_action_strings(parsed)
+    action_strings, action_constant_strings, minimap_functions = _collect_gfx_action_details(parsed)
     action_evidence = action_strings | action_constant_strings
     blip_layer_ids = export_by_name.get("blipLayer", [])
     blip_container_ids = export_by_name.get("blipContainer", [])
@@ -580,7 +580,7 @@ def inspect_gfx_bytes(
         "blip_layer_character_ids": blip_layer_ids,
         "blip_container_character_ids": blip_container_ids,
         "blip_container_contains_blip_layer": blip_container_contains_layer,
-        "minimap_content_mask_references_present": minimap_content_mask_pipeline,
+        "minimap_content_mask_references_present": minimap_content_mask_references,
         "minimap_content_mask_assignment_present": minimap_content_mask_assignment_present,
         "set_mask_parameter_assignment_present": set_mask_parameter_assignment_present,
         "minimap_content_mask_evidence": minimap_mask_evidence,
