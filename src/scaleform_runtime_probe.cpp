@@ -6,9 +6,6 @@
 #include "gt4sr/radar_overlay_visibility.hpp"
 #include "gt4sr/scaleform_native_calls.hpp"
 #include "gt4sr/special_ability_meter_reader.hpp"
-#include "gt4sr/radar_blip_pool_probe.hpp"
-#include "gt4sr/radar_blip_pool_memory_reader.hpp"
-#include "gt4sr/build_identity.hpp"
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -101,59 +98,7 @@ bool ReadHudColor(int index,radar::Rgba8& color) noexcept {
  color={std::uint8_t(r),std::uint8_t(g),std::uint8_t(b),std::uint8_t(a)};
  return true;
 }
-bool ResolveMainModuleBlipPoolProbe(
- RadarBlipPoolProbeResult& result) noexcept {
- PeImageIdentity identity{};
- PeSectionView textSection{};
- if(!ReadMainModuleIdentity(identity)||
-  !ReadMainModuleSection(".text",textSection)) {
-  result={};
-  result.status=RadarBlipPoolProbeStatus::InvalidInput;
-  return false;
- }
- HMODULE mainModule=GetModuleHandleW(nullptr);
- if(mainModule==nullptr) {
-  result={};
-  result.status=RadarBlipPoolProbeStatus::InvalidInput;
-  return false;
- }
- return ResolveRadarBlipPoolBindings(
-  textSection.data,textSection.size,
-  reinterpret_cast<std::uintptr_t>(textSection.data),
-  reinterpret_cast<std::uintptr_t>(mainModule),
-  identity.sizeOfImage,result);
-}
-bool ReadCurrentProcessMemory(
- std::uintptr_t address,void* destination,std::size_t size,void*) noexcept {
- SIZE_T bytesRead=0;
- return ReadProcessMemory(GetCurrentProcess(),
-  reinterpret_cast<const void*>(address),destination,size,&bytesRead)!=0&&
-  bytesRead==size;
-}
-void LogRadarBlipPoolProbe(HMODULE owner,
- const RadarBlipPoolProbeResult& result) noexcept {
- char line[640]{};
- std::snprintf(line,sizeof(line),
-  "[GTa4StyleRadar] radar_blip_pool_probe status=%s pool_global=0x%llX capacity_global=0x%llX first_index_global=0x%llX north_handle_global=0x%llX center_handle_global=0x%llX matches=%llu,%llu,%llu,%llu,%llu\\r\\n",
-  RadarBlipPoolProbeStatusName(result.status),
-  static_cast<unsigned long long>(result.bindings.poolPointerGlobal),
-  static_cast<unsigned long long>(result.bindings.possibleCountGlobal),
-  static_cast<unsigned long long>(result.bindings.firstBlipIndexGlobal),
-  static_cast<unsigned long long>(result.bindings.northBlipHandleGlobal),
-  static_cast<unsigned long long>(result.bindings.centerBlipHandleGlobal),
-  static_cast<unsigned long long>(result.matchCounts[0]),
-  static_cast<unsigned long long>(result.matchCounts[1]),
-  static_cast<unsigned long long>(result.matchCounts[2]),
-  static_cast<unsigned long long>(result.matchCounts[3]),
-  static_cast<unsigned long long>(result.matchCounts[4]));
- AppendRuntimeLog(owner,line);
-}
 void RunRadarStateSampler() {
- RadarBlipPoolProbeResult blipPoolProbe{};
- ResolveMainModuleBlipPoolProbe(blipPoolProbe);
- LogRadarBlipPoolProbe(g_owner,blipPoolProbe);
- RadarBlipPoolMemorySnapshot blipPoolMemory{};
- ULONGLONG lastBlipPoolSample=0,lastBlipPoolDiagnostic=0;
  SpecialAbilityMeterReader abilityMeterReader;
  radar::Rgba8 green{},blue{},lightBlue{},yellow{},red{};
  bool paletteReady=false;
@@ -205,43 +150,6 @@ void RunRadarStateSampler() {
    paletteLogged=true;
   }
   const bool gameplayContext=IsGameplayRadarContext();
-  if(gameplayContext&&blipPoolProbe.IsReady()&&now-lastBlipPoolSample>=1000) {
-   ReadRadarBlipPoolMemory(blipPoolProbe.bindings,
-    &ReadCurrentProcessMemory,nullptr,blipPoolMemory);
-   lastBlipPoolSample=now;
-  } else if(!blipPoolProbe.IsReady()) {
-   blipPoolMemory={};
-   blipPoolMemory.status=RadarBlipPoolMemoryStatus::InvalidBindings;
-  }
-  if(gameplayContext&&now-lastBlipPoolDiagnostic>=5000) {
-   std::size_t nativeValidHandles=0;
-   std::size_t spriteMismatches=0;
-   if(blipPoolMemory.IsComplete()) {
-    for(const auto& entry:blipPoolMemory.entries) {
-     if(entry.handle!=0&&g_api.Invoke(0xA6DB27D19ECBB7DAULL,
-       {static_cast<std::uint64_t>(entry.handle)})!=0) {
-      ++nativeValidHandles;
-      const auto nativeSprite=static_cast<std::int32_t>(
-       g_api.Invoke(0x1FC877464A04FC4FULL,
-        {static_cast<std::uint64_t>(entry.handle)}));
-      if(nativeSprite!=entry.spriteId)++spriteMismatches;
-     }
-    }
-   }
-   char poolLine[448]{};
-   std::snprintf(poolLine,sizeof(poolLine),
-    "[GTa4StyleRadar] radar_blip_pool_memory status=%s capacity=%d non_null_slots=%llu native_valid_handles=%llu sprite_mismatches=%llu first_index=%d north_handle=0x%08X center_handle=0x%08X rendering=not_yet_implemented\\r\\n",
-    RadarBlipPoolMemoryStatusName(blipPoolMemory.status),
-    blipPoolMemory.capacity,
-    static_cast<unsigned long long>(blipPoolMemory.nonNullSlotCount),
-    static_cast<unsigned long long>(nativeValidHandles),
-    static_cast<unsigned long long>(spriteMismatches),
-    blipPoolMemory.firstBlipIndex,
-    blipPoolMemory.northBlipHandle,
-    blipPoolMemory.centerBlipHandle);
-   AppendRuntimeLog(g_owner,poolLine);
-   lastBlipPoolDiagnostic=now;
-  }
   if(now-lastRadarContextDiagnostic>=1000) {
    const auto pauseState=g_api.Invoke(kPause,{});
    const auto pauseMenuState=g_api.Invoke(kPauseMenuState,{});
