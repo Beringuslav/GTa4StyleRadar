@@ -61,6 +61,13 @@ namespace gt4sr::runtime
         std::uint16_t revision,
         std::size_t& offset) noexcept;
 
+    bool SelectBlipScaleYOffset(
+        std::uint16_t major,
+        std::uint16_t minor,
+        std::uint16_t build,
+        std::uint16_t revision,
+        std::size_t& offset) noexcept;
+
     // Reads a handle-validated entry from the game's radar blip pool.
     // All reads are guarded by VirtualQuery and ReadProcessMemory; failure
     // leaves values invalid and never falls back to guessed values.
@@ -75,6 +82,7 @@ namespace gt4sr::runtime
 
         BlipPoolLayout layout_{};
         std::size_t priorityOffset_ = 0;
+        std::size_t scaleYOffset_ = 0x50;
         bool initialized_ = false;
         BlipPoolReaderStatus status_ = BlipPoolReaderStatus::NotAttempted;
     };

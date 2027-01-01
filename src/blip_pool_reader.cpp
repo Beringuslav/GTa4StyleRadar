@@ -271,6 +271,25 @@ namespace gt4sr::runtime
         return true;
     }
 
+    bool SelectBlipScaleYOffset(
+        std::uint16_t major,
+        std::uint16_t minor,
+        std::uint16_t build,
+        std::uint16_t revision,
+        std::size_t& offset) noexcept
+    {
+        offset = kScaleXOffset;
+        if (major != 1 || minor != 0)
+        {
+            return false;
+        }
+        if (build > 463 || (build == 463 && revision >= 1))
+        {
+            offset = kScaleYOffset;
+        }
+        return true;
+    }
+
     bool BlipPoolReader::Initialize() noexcept
     {
         if (initialized_)
@@ -299,6 +318,9 @@ namespace gt4sr::runtime
             SelectBlipPriorityOffset(
                 version.major, version.minor, version.build, version.revision,
                 priorityOffset_);
+            SelectBlipScaleYOffset(
+                version.major, version.minor, version.build, version.revision,
+                scaleYOffset_);
         }
         return true;
     }
@@ -392,7 +414,9 @@ namespace gt4sr::runtime
         }
 
         std::memcpy(&values.scaleX, fields, sizeof(values.scaleX));
-        std::memcpy(&values.scaleY, fields + (kScaleYOffset - kScaleXOffset),
+        std::memcpy(
+            &values.scaleY,
+            fields + (scaleYOffset_ - kScaleXOffset),
             sizeof(values.scaleY));
         values.scaleValid = std::isfinite(values.scaleX) &&
             std::isfinite(values.scaleY);

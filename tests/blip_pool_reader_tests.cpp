@@ -101,5 +101,19 @@ int main()
     Check(!SelectBlipPriorityOffset(2, 0, 1, 0, offset),
         "unknown executable major versions do not guess a priority offset");
 
+    std::size_t scaleOffset = 0;
+    Check(SelectBlipScaleYOffset(1, 0, 463, 0, scaleOffset) &&
+        scaleOffset == 0x50,
+        "pre-b463.1 builds use the scalar scale field for both axes");
+    Check(SelectBlipScaleYOffset(1, 0, 463, 1, scaleOffset) &&
+        scaleOffset == 0x54,
+        "b463.1 and later builds use the separate vertical scale field");
+    Check(SelectBlipScaleYOffset(1, 0, 944, 2, scaleOffset) &&
+        scaleOffset == 0x54,
+        "modern builds retain the separate vertical scale field");
+    Check(!SelectBlipScaleYOffset(2, 0, 1, 0, scaleOffset) &&
+        scaleOffset == 0x50,
+        "unknown executable versions safely fall back to scalar scale");
+
     return g_failures == 0 ? 0 : 1;
 }
