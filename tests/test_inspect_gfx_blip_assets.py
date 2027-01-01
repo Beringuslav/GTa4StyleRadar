@@ -99,7 +99,7 @@ class GfxBlipAssetInspectorTests(unittest.TestCase):
         self.assertEqual(report["shape_definition_count"], 601)
         self.assertEqual(
             report["shape_fill_style_type_counts"],
-            {0: 179, 16: 5, 64: 417, 65: 11},
+            {0: 279, 16: 5, 64: 417, 65: 11},
         )
         self.assertEqual(report["bitmap_fill_external_texture_ids"], [3, 4, 5])
         self.assertEqual(

@@ -486,7 +486,7 @@ Scaleform custom tag 1009 contains these three external blip texture references:
 | 4 | `blips_texturesheet_NG` | `blips_texturesheet_NG.dds` | 1024 × 1024 |
 | 5 | `blips_texturesheet` | `blips_texturesheet.dds` | 512 × 256 |
 
-The compiled shape-fill inventory confirms that **all three external texture IDs are referenced by bitmap fills**, not merely declared. In the current modified GFX, the bitmap-fill references are distributed across IDs 3, 4 and 5 (154, 254 and 8 references respectively). The shape inventory also contains 179 solid fills, 5 linear gradients, 417 repeating bitmap fills and 11 clipped bitmap fills. These counts describe the current checked-in GFX asset, not a fixed limit for future game assets or add-on blips.
+The compiled shape-fill inventory confirms that **all three external texture IDs are referenced by bitmap fills**, not merely declared. In the current modified GFX, the bitmap-fill references are distributed across IDs 3, 4 and 5 (154, 254 and 8 references respectively). The shape inventory also contains 279 solid fills, 5 linear gradients, 417 repeating bitmap fills and 11 clipped bitmap fills. These counts describe the current checked-in GFX asset, not a fixed limit for future game assets or add-on blips.
 
 The repository's third extracted DDS is named `blips_texturesheet_ng_3.dds` and its DDS header is 1024 × 512. The modified GFX instead names its third external image `blips_texturesheet.dds` and declares 512 × 256. The relationship between these names/dimensions is **not established**. Do not silently rename, alias, omit, or substitute either resource. The three repository DDS files remain preserved as analysis references only; they are not included in the release package and are not runtime dependencies.
 
