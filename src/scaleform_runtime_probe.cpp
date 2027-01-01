@@ -195,7 +195,9 @@ void RunRadarStateSampler() {
    AppendRuntimeLog(g_owner,movieLine);
    lastMinimapMovieDiagnostic=now;
   }
-  if(gameplayContext&&minimapMovieLoaded) {
+  if(gameplayContext&&minimapMovieLoaded&&minimapMovieHandleFromNamedLookup) {
+   // Query only the already-loaded movie found by name. A separately requested
+   // Scaleform instance is not proven to be the game's active HUD movie.
    ScaleformNativeCalls blipCatalogCalls(g_api);
    if(blipCatalogReturnHandle>0) {
     int catalogCount=0;
@@ -232,7 +234,7 @@ void RunRadarStateSampler() {
      }
     }
    }
-   if(blipCatalogReturnHandle==0&&now-lastBlipCatalogRequest>=1000) {
+   if(blipCatalogReturnHandle==0&&now-lastBlipCatalogRequest>=5000) {
     int returnHandle=0;
     if(blipCatalogCalls.CallNoArgsReturning(
        g_minimapScaleformHandle,"GET_ASSET_ARRAY_COUNT",returnHandle)&&returnHandle>0) {
@@ -248,6 +250,8 @@ void RunRadarStateSampler() {
     }
    }
   } else {
+   // Do not inspect a requested-but-unidentified movie instance, or retain
+   // a pending result after the game-owned named lookup is unavailable.
    blipCatalogReturnHandle=0;
   }
   bool visible=false;
