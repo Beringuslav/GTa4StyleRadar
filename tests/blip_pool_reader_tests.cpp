@@ -93,11 +93,11 @@ int main()
 
     std::size_t offset = 0;
     Check(SelectBlipPriorityOffset(1, 0, 944, 2, offset) && offset == 0x5D,
-        "modern Legacy builds use the validated priority field offset");
+        "modern file versions select the research-derived priority field offset");
     Check(SelectBlipPriorityOffset(1, 0, 463, 1, offset) && offset == 0x5B,
-        "intermediate builds use their version-specific priority field offset");
+        "intermediate file versions select their research-derived priority offset");
     Check(SelectBlipPriorityOffset(1, 0, 463, 0, offset) && offset == 0x57,
-        "older supported builds use the legacy priority field offset");
+        "older file versions select the research-derived priority offset");
     Check(!SelectBlipPriorityOffset(2, 0, 1, 0, offset),
         "unknown executable major versions do not guess a priority offset");
 
