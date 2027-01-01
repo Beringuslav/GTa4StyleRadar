@@ -15,6 +15,8 @@ namespace gt4sr::runtime
         std::int32_t hudColourId = -1;
         std::int32_t alpha = -1;
         std::int32_t rotation = 0;
+        // Placeholder only; no public GET_BLIP_SCALE native exists.
+        // Consumers must check scaleValid before using this field.
         float scale = 1.0f;
         bool scaleValid = false;
         std::int32_t displayId = -1;
