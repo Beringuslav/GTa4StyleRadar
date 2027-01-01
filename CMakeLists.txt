@@ -211,7 +211,10 @@ add_custom_command(TARGET GTa4StyleRadar POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
         "${CMAKE_CURRENT_SOURCE_DIR}/assets/radarringback.png"
         "$<TARGET_FILE_DIR:GTa4StyleRadar>/radardisc/radarringback.png"
-    COMMENT "Packaging default INI and both radar artwork layers beside the ASI"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${CMAKE_CURRENT_SOURCE_DIR}/assets/gta5_blips"
+        "$<TARGET_FILE_DIR:GTa4StyleRadar>/gta5_blips"
+    COMMENT "Packaging default INI, radar artwork, and all original GTA V blip atlases beside the ASI"
     VERBATIM
 )
 

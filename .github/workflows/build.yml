@@ -57,7 +57,36 @@ jobs:
             }
           }
 
-      - name: Upload ASI and default INI
+      - name: Verify packaged GTA V blip atlases
+        shell: pwsh
+        run: |
+          $atlases = @(
+            "blips_texturesheet_ng.dds",
+            "blips_texturesheet_ng_2.dds",
+            "blips_texturesheet_ng_3.dds"
+          )
+          foreach ($name in $atlases) {
+            $source = Join-Path "assets/gta5_blips" $name
+            $packaged = Join-Path "build/Release/gta5_blips" $name
+            foreach ($path in @($source, $packaged)) {
+              if (!(Test-Path -LiteralPath $path -PathType Leaf)) {
+                throw "Required original GTA V blip atlas is missing: $path"
+              }
+            }
+            $bytes = [IO.File]::ReadAllBytes($source)
+            if ($bytes.Length -lt 128 -or
+                [Text.Encoding]::ASCII.GetString($bytes, 0, 4) -ne "DDS " -or
+                [Text.Encoding]::ASCII.GetString($bytes, 84, 4) -ne "DXT5") {
+              throw "Invalid or unsupported DDS/DXT5 atlas: $source"
+            }
+            $sourceHash = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash
+            $packagedHash = (Get-FileHash -LiteralPath $packaged -Algorithm SHA256).Hash
+            if ($sourceHash -ne $packagedHash) {
+              throw "Packaged atlas differs from its original source: $name"
+            }
+          }
+
+      - name: Upload ASI, INI, radar artwork, and GTA V blip atlases
         uses: actions/upload-artifact@v4
         with:
           name: GTa4StyleRadar-x64
@@ -65,4 +94,5 @@ jobs:
             build/Release/GTa4StyleRadar.asi
             build/Release/GTa4StyleRadar.ini
             build/Release/radardisc/
+            build/Release/gta5_blips/
           if-no-files-found: error

@@ -76,6 +76,14 @@ Here, `X:\GTA 5` is an example path. Back up the archive; prefer editing the `mo
 
 Do not modify `minimap_main_map.gfx`, `pausemap`, `pausemap_mask`, or any pause-menu map asset. These two masks are required gameplay preparation, but do not by themselves implement runtime clipping of map imagery, blips or GPS. Do not redistribute a modified Rockstar archive.
 
+## Original GTA V blip atlases
+
+The repository tracks all three original GTA V DDS blip sheets in `assets/gta5_blips/`. The build package copies them unchanged to `gta5_blips/` beside the ASI and CI verifies that each packaged file is byte-identical to its source.
+
+All three sheets are in scope, including artwork associated with GTA Online. Some mods port Online content into Story Mode / Single Player and continue to reference those original Online blips there. GTa4StyleRadar must not filter atlas entries by game mode or assume that Online-origin sprites are unavailable in Single Player.
+
+**Important status:** this is asset preservation and packaging only. The current ASI does not yet load or render the blip atlases, and the original sprite-ID-to-atlas/UV mapping plus the standalone game's blip submission/clipping path remain unverified. No blip-rendering support is claimed until those mechanisms are established without replacing the game's original blip lifecycle, positioning, labels, colours, alpha, scaling, rotation, off-screen indicators or GPS behavior.
+
 ## Inspect a target minimap Scaleform
 
 The repository includes a read-only inspector for ActionScript exported from the target game's `minimap.gfx`. Those ActionScript exports are research inputs, separate from the manually installable modified gameplay movie at [`assets/minimap.gfx`](assets/minimap.gfx). The inspector does not edit or generate that GFX and does not prove runtime compatibility.
