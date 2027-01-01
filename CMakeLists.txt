@@ -19,6 +19,7 @@ add_library(GTa4StyleRadar SHARED
     src/build_identity.cpp
     src/pattern_scan.cpp
     src/bigmap_state_reader.cpp
+    src/minimap_component_controller.cpp
     src/special_ability_meter_reader.cpp
     src/radar_mask_policy.cpp
     src/runtime_diagnostics.cpp

@@ -19,6 +19,7 @@ struct ScaleformProbeStatus {
  bool probeEnableDecisionResolved=false;
  bool probeEnabled=false;
 };
+void PublishRadarViewportSize(std::uint32_t width, std::uint32_t height) noexcept;
 bool RegisterScaleformProbe(HMODULE owner) noexcept;
 void UnregisterScaleformProbe(HMODULE owner) noexcept;
 void SetScaleformProbeEnabled(bool enabled) noexcept;

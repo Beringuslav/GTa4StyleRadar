@@ -4,6 +4,7 @@
 #include "gt4sr/ring_geometry.hpp"
 #include "gt4sr/radar_overlay_visibility.hpp"
 #include "gt4sr/radar_meter_color.hpp"
+#include "gt4sr/scaleform_runtime_probe.hpp"
 #include <Windows.h>
 #include <dxgi.h>
 #include <wrl/client.h>
@@ -55,6 +56,7 @@ void OnPresent(void* opaque) noexcept{
  renderSucceeded.store(false,std::memory_order_release);
  auto* chain=static_cast<IDXGISwapChain*>(opaque); DXGI_SWAP_CHAIN_DESC sd{};
  if(FAILED(chain->GetDesc(&sd))||!sd.OutputWindow||!sd.BufferDesc.Width||!sd.BufferDesc.Height)return;
+ PublishRadarViewportSize(sd.BufferDesc.Width,sd.BufferDesc.Height);
  ComPtr<ID3D11Device> device;
  if(FAILED(chain->GetDevice(__uuidof(ID3D11Device),reinterpret_cast<void**>(device.GetAddressOf())))||!device)return;
  if(rendererDevice.Get()!=device.Get()){

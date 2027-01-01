@@ -1,5 +1,6 @@
 #include "gt4sr/ring_geometry.hpp"
 #include "gt4sr/radar_layout.hpp"
+#include "gt4sr/minimap_component_controller.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -493,6 +494,52 @@ int main()
             1920.0, 1080.0, bigmapX, bigmapY,
             bigmapWidth, bigmapHeight, 0.0, unchanged),
             "expanded radar rejects an invalid alpha radius");
+    }
+
+
+    // Expanded bigmap component layout: shrink only the map rectangle while
+    // preserving its pixel-space aspect ratio and centering it on the fixed disc.
+    {
+        constexpr double viewportWidth = 1920.0;
+        constexpr double viewportHeight = 1080.0;
+        constexpr double originalPosX = -0.003975;
+        constexpr double originalPosY = 0.022;
+        constexpr double originalSizeX = 0.364;
+        constexpr double originalSizeY = 0.460416666;
+        constexpr double discCenterX = 248.625;
+        constexpr double discCenterY = 820.575;
+        constexpr double discRadius = 248.625;
+        MinimapComponentLayout layout{};
+        Check(BuildExpandedBigmapComponentLayout(
+            viewportWidth, viewportHeight, originalPosX, originalPosY,
+            originalSizeX, originalSizeY, discCenterX, discCenterY,
+            discRadius, layout),
+            "expanded bigmap component layout builds from valid frontend and disc geometry");
+        if (layout.sizeX > 0.0 && layout.sizeY > 0.0)
+        {
+            const double originalPixelRatio =
+                (originalSizeX * viewportWidth) / (originalSizeY * viewportHeight);
+            const double reducedPixelRatio =
+                (layout.sizeX * viewportWidth) / (layout.sizeY * viewportHeight);
+            const double mapDiagonal = std::hypot(
+                layout.sizeX * viewportWidth, layout.sizeY * viewportHeight);
+            Check(NearlyEqual(originalPixelRatio, reducedPixelRatio),
+                "expanded bigmap component preserves its physical aspect ratio");
+            Check(NearlyEqual(mapDiagonal, discRadius * 2.0),
+                "expanded bigmap component fits its diagonal to the fixed circular disc");
+            Check(NearlyEqual((layout.posX + layout.sizeX * 0.5) * viewportWidth,
+                    discCenterX) &&
+                  NearlyEqual((1.0 - layout.posY - layout.sizeY * 0.5) * viewportHeight,
+                    discCenterY),
+                "expanded bigmap component is centered on the unchanged radar disc");
+            Check(layout.sizeX < originalSizeX && layout.sizeY < originalSizeY,
+                "expanded bigmap component is reduced without changing its proportions");
+        }
+        MinimapComponentLayout invalid{};
+        Check(!BuildExpandedBigmapComponentLayout(
+            viewportWidth, viewportHeight, originalPosX, originalPosY,
+            originalSizeX, originalSizeY, discCenterX, discCenterY, 0.0, invalid),
+            "expanded bigmap component rejects a zero-sized disc");
     }
 
     if (failures != 0)

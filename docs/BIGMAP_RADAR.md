@@ -32,3 +32,22 @@ The signature comes from Cfx's extra-native implementation of
 Because the standalone GTA V executable may differ from the Cfx-supported
 builds, the memory resolver is deliberately fail-closed and must be confirmed
 in the user's in-game log and test.
+
+
+## Native bigmap component adjustment
+
+The expanded gameplay map is adjusted by the ASI itself, without ScriptHookVDotNet,
+FiveM, or another runtime dependency. It resolves the game's frontend minimap
+component array using a bounded x64 signature scan, validates the .data target
+and expected component names, then updates only the bigmap entry while the
+expanded-radar state exposed by IS_BIGMAP_ACTIVE is true. The bigmap map
+rectangle is uniformly reduced in pixel space so its diagonal fits the unchanged
+circular disc, preserving its physical aspect ratio and centering it on the disc.
+
+The controller reads and records bigmap_mask and bigmap_blur for runtime
+diagnostics but does not modify either entry. It also never modifies minimap,
+minimap_mask, minimap_blur, or pausemap. When the expanded state ends, the
+original bigmap position and size are restored. If the signature, memory range,
+or component validation fails, the controller makes no changes. The signature
+and component-array layout are adapted from the public Cfx implementation and
+must still be verified against the installed GTA V Legacy executable.
