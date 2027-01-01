@@ -144,4 +144,35 @@ namespace gt4sr::runtime
         return value;
     }
 
+    ScriptHookVApi::Vector3 ScriptHookVApi::InvokeVector3(
+        std::uint64_t hash,
+        std::initializer_list<std::uint64_t> arguments) const noexcept
+    {
+        Vector3 value{};
+        if (nativeInit == nullptr || nativePush64 == nullptr || nativeCall == nullptr)
+        {
+            return value;
+        }
+
+        nativeInit(hash);
+        for (const std::uint64_t argument : arguments)
+        {
+            nativePush64(argument);
+        }
+
+        const PUINT64 result = nativeCall();
+        if (result == nullptr)
+        {
+            return value;
+        }
+
+        const std::uint32_t xBits = static_cast<std::uint32_t>(result[0]);
+        const std::uint32_t yBits = static_cast<std::uint32_t>(result[1]);
+        const std::uint32_t zBits = static_cast<std::uint32_t>(result[2]);
+        std::memcpy(&value.x, &xBits, sizeof(value.x));
+        std::memcpy(&value.y, &yBits, sizeof(value.y));
+        std::memcpy(&value.z, &zBits, sizeof(value.z));
+        return value;
+    }
+
 }

@@ -82,7 +82,9 @@ The repository tracks all three original GTA V DDS blip sheets in `assets/gta5_b
 
 All three sheets are in scope, including artwork associated with GTA Online. Some mods port Online content into Story Mode / Single Player and continue to reference those original Online blips there. GTa4StyleRadar must not filter atlas entries by game mode or assume that Online-origin sprites are unavailable in Single Player.
 
-**Important status:** this is asset preservation and packaging only. The current ASI does not yet load or render the blip atlases, and the original sprite-ID-to-atlas/UV mapping plus the standalone game's blip submission/clipping path remain unverified. No blip-rendering support is claimed until those mechanisms are established without replacing the game's original blip lifecycle, positioning, labels, colours, alpha, scaling, rotation, off-screen indicators or GPS behavior.
+**Current progress:** the Script Hook V runtime now enumerates the complete active-blip iterator rather than scanning a fixed sprite list. It records each live handle's sprite ID, world position, colour, alpha, rotation, display mode and attachment type. This is designed to include blips created dynamically by scripts and mods, including Online-origin sprite IDs used in Story Mode. The inventory is sampled once per second and reported in `GTa4StyleRadar.log`.
+
+**Important limitation:** the current ASI does not yet draw these snapshots or load the blip atlases into the renderer. Sprite-to-atlas/UV mapping, native scale and label capture, external custom texture support, complete marker geometry, and the standalone gameplay blip/GPS clipping path remain unverified. Custom Blips is therefore a required compatibility case, not yet a visually verified supported mod.
 
 ## Inspect a target minimap Scaleform
 

@@ -24,6 +24,13 @@ namespace gt4sr::runtime
         using NativeInitFn = void (*)(UINT64);
         using NativePush64Fn = void (*)(UINT64);
         using NativeCallFn = PUINT64 (*)();
+
+        struct Vector3
+        {
+            float x = 0.0f;
+            float y = 0.0f;
+            float z = 0.0f;
+        };
         using PresentCallback = void (*)(void*);
         using PresentCallbackRegistrationFn = void (*)(PresentCallback);
 
@@ -51,6 +58,9 @@ namespace gt4sr::runtime
             std::uint64_t hash,
             std::initializer_list<std::uint64_t> arguments) const noexcept;
         float InvokeFloat(
+            std::uint64_t hash,
+            std::initializer_list<std::uint64_t> arguments) const noexcept;
+        Vector3 InvokeVector3(
             std::uint64_t hash,
             std::initializer_list<std::uint64_t> arguments) const noexcept;
     };

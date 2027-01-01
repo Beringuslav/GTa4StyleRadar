@@ -50,6 +50,14 @@ All three original DDS files are tracked under `assets/gta5_blips/` and are copi
 
 The atlas-to-sprite mapping remains an evidence task: identify the original definitions that associate each live GTA V blip sprite ID with the correct sheet and UV rectangle, then establish how the original game submits those sprites. Do not assume that a native sprite ID is itself a texture index or that atlas order corresponds to sprite IDs.
 
+### Dynamic blip inventory (first runtime integration step)
+
+The Script Hook V script thread now has a native-backed snapshot collector for the complete active-blip iterator. It uses `GET_NUMBER_OF_ACTIVE_BLIPS`, `GET_WAYPOINT_BLIP_ENUM_ID`, `GET_FIRST_BLIP_INFO_ID`, and `GET_NEXT_BLIP_INFO_ID` rather than iterating a hand-maintained sprite list. For each enumerated handle it reads the native sprite ID, world coordinates, colour, alpha, rotation, display mode, and attachment type. The collector does not filter by Story Mode / Online origin and does not impose a sprite-ID allowlist; it therefore has a path to observe script-created blips such as those created by Custom Blips.
+
+The runtime currently samples this inventory once per second while the gameplay radar context is active and records the reported/collected counts and completeness in `GTa4StyleRadar.log`. A dedicated unit test covers multiple blips, including an out-of-range sprite ID (650), and verifies that the iterator order and native metadata are retained.
+
+**This is data discovery, not visual support yet.** The current renderer does not draw the collected snapshots. Native scale retrieval, label text resolution, custom texture registration, sprite-to-atlas/UV mapping, complete marker geometry, and the original gameplay blip/GPS clipping path remain separate tasks. Do not claim that Custom Blips is already visually supported until those are implemented and verified in game.
+
 **All three sheets are in scope.** Do not classify any sheet or sprite as unusable merely because it is associated with GTA Online. Mods can port Online content into Story Mode / Single Player and then use those original Online blips there. The mapping and eventual runtime path must therefore retain Story Mode, Online-origin, and shared entries without a mode-based allowlist. The game/mod's actual live sprite reference and verified atlas metadata—not an assumption about the current game mode—must determine which original artwork is used.
 
 This resource inventory does not authorize manually enumerating and repositioning blips. Preserve Rockstar's live blip lifecycle, filtering, priority, position/projection, sprite, colour, alpha, scale, rotation, off-screen indicators, and GPS behavior. The preferred solution remains a verified narrow integration with the original gameplay radar rendering and clipping path; any atlas-based rendering experiment must prove that it preserves those semantics and leaves the pause-menu map untouched.
