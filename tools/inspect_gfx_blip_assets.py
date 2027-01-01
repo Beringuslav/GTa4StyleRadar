@@ -793,7 +793,46 @@ def inspect_gfx_bytes(
                     "depth": child["depth"],
                 })
 
-    def shape_paths_from_sprite(sprite_id: int, path: list[dict], ancestors: set[int]):
+    def identity_matrix():
+        return {
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "rotate_skew_0": 0.0,
+            "rotate_skew_1": 0.0,
+            "translate_x_twips": 0,
+            "translate_y_twips": 0,
+            "translate_x_pixels": 0.0,
+            "translate_y_pixels": 0.0,
+        }
+
+    def compose_matrices(parent: dict | None, local: dict | None):
+        parent = parent or identity_matrix()
+        local = local or identity_matrix()
+        pa, pc = parent["scale_x"], parent["rotate_skew_0"]
+        pb, pd = parent["rotate_skew_1"], parent["scale_y"]
+        la, lc = local["scale_x"], local["rotate_skew_0"]
+        lb, ld = local["rotate_skew_1"], local["scale_y"]
+        tx = pa * local["translate_x_twips"] + pc * local["translate_y_twips"] + parent["translate_x_twips"]
+        ty = pb * local["translate_x_twips"] + pd * local["translate_y_twips"] + parent["translate_y_twips"]
+        tx_twips = round(tx)
+        ty_twips = round(ty)
+        return {
+            "scale_x": pa * la + pc * lb,
+            "scale_y": pb * lc + pd * ld,
+            "rotate_skew_0": pa * lc + pc * ld,
+            "rotate_skew_1": pb * la + pd * lb,
+            "translate_x_twips": tx_twips,
+            "translate_y_twips": ty_twips,
+            "translate_x_pixels": tx_twips / 20.0,
+            "translate_y_pixels": ty_twips / 20.0,
+        }
+
+    def shape_paths_from_sprite(
+        sprite_id: int,
+        path: list[dict],
+        ancestors: set[int],
+        parent_matrix: dict | None = None,
+    ):
         """Walk active per-frame DefineSprite display lists without looping on cycles."""
         if sprite_id in ancestors:
             return
@@ -804,6 +843,7 @@ def inspect_gfx_bytes(
         for frame in sprite["timeline_frames"]:
             for child in frame["display_list"]:
                 child_id = child["character_id"]
+                world_matrix = compose_matrices(parent_matrix, child["matrix"])
                 step = {
                     "sprite_character_id": sprite_id,
                     "sprite_export_names": exported_names_by_id.get(sprite_id, []),
@@ -814,12 +854,15 @@ def inspect_gfx_bytes(
                     "character_kind": definitions.get(child_id, "external_or_unresolved"),
                     "updates": child["updates"],
                     "matrix": child["matrix"],
+                    "world_matrix": world_matrix,
                 }
                 next_path = path + [step]
                 if definitions.get(child_id) == "shape":
                     yield next_path
                 elif child_id in sprites:
-                    yield from shape_paths_from_sprite(child_id, next_path, next_ancestors)
+                    yield from shape_paths_from_sprite(
+                        child_id, next_path, next_ancestors, world_matrix
+                    )
 
     root_timeline_nested_paths_by_shape = defaultdict(list)
     root_timeline_direct_shapes_by_id = defaultdict(list)
@@ -831,16 +874,21 @@ def inspect_gfx_bytes(
                     "frame_index": root_frame["frame_index"],
                     "depth": child["depth"],
                     "matrix": child["matrix"],
+                    "world_matrix": compose_matrices(None, child["matrix"]),
                 })
             elif child_id in sprites:
+                root_matrix = compose_matrices(None, child["matrix"])
                 root_step = {
                     "root_timeline_frame_index": root_frame["frame_index"],
                     "depth": child["depth"],
                     "character_id": child_id,
                     "character_export_names": exported_names_by_id.get(child_id, []),
                     "matrix": child["matrix"],
+                    "world_matrix": root_matrix,
                 }
-                for nested_path in shape_paths_from_sprite(child_id, [], set()):
+                for nested_path in shape_paths_from_sprite(
+                    child_id, [], set(), root_matrix
+                ):
                     root_timeline_nested_paths_by_shape[
                         nested_path[-1]["character_id"]
                     ].append({

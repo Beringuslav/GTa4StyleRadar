@@ -503,7 +503,7 @@ This audit does not decode atlas UV rectangles, prove which game-side renderer c
 
 ## Expanded shape/timeline inventory (2027-01-01)
 
-The read-only inspector now snapshots the root timeline and each parsed `DefineSprite` display list at every `ShowFrame`. It records frame labels, character placements, update-only placement tags, and removals, then follows nested sprites to identify which shape definitions are reachable from the root timeline. Static and morph-shape definitions are both included. These paths preserve frame indices and display-list depths, and decode each placement's local Scaleform matrix (scale, skew/rotation terms, and translation in twips/pixels). Ancestor matrices are not yet composed; colour transforms, mask inheritance, and atlas UVs remain unresolved, and a placement path is not proof that a symbol is visible in every game state.
+The read-only inspector now snapshots the root timeline and each parsed `DefineSprite` display list at every `ShowFrame`. It records frame labels, character placements, update-only placement tags, and removals, then follows nested sprites to identify which shape definitions are reachable from the root timeline. Static and morph-shape definitions are both included. These paths preserve frame indices and display-list depths, and decode each placement's local Scaleform matrix (scale, skew/rotation terms, and translation in twips/pixels). Local matrices are now composed along each nested sprite path and from the root-timeline placement; colour transforms, mask inheritance, and atlas UVs remain unresolved, and a placement path is not proof that a symbol is visible in every game state.
 
 ## Compiled modified-GFX blip and mask structure — binary audit
 

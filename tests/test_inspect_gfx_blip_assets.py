@@ -255,8 +255,8 @@ class GfxBlipAssetInspectorTests(unittest.TestCase):
         report = inspect_gfx_bytes(gfx([
             shape,
             sprite(11, 12, 4, translation_matrix(200, -100)),
-            sprite(10, 11, 2),
-            tag(26, bytes([0x06]) + struct.pack("<HH", 1, 10)),
+            sprite(10, 11, 2, translation_matrix(100, 40)),
+            place_object2(10, 1, translation_matrix(40, 20)),
             tag(1, b""),
             tag(0, b""),
         ]))
@@ -285,12 +285,28 @@ class GfxBlipAssetInspectorTests(unittest.TestCase):
             nested[0]["placement_path"][-1]["matrix"]["translate_y_pixels"],
             -5.0,
         )
+        self.assertAlmostEqual(
+            nested[0]["placement_path"][-1]["world_matrix"]["translate_x_pixels"],
+            15.0,
+        )
+        self.assertAlmostEqual(
+            nested[0]["placement_path"][-1]["world_matrix"]["translate_y_pixels"],
+            -3.0,
+        )
         root_paths = [
             item for item in shape_entry["root_timeline_nested_paths"]
             if item["root_sprite_character_id"] == 10
         ]
         self.assertEqual(len(root_paths), 1)
         self.assertEqual(root_paths[0]["root_timeline_frame_index"], 1)
+        self.assertAlmostEqual(
+            root_paths[0]["placement_path"][-1]["world_matrix"]["translate_x_pixels"],
+            17.0,
+        )
+        self.assertAlmostEqual(
+            root_paths[0]["placement_path"][-1]["world_matrix"]["translate_y_pixels"],
+            -2.0,
+        )
 
     def test_sprite_timeline_tracks_frame_labels_and_removed_shapes(self):
         def place_object2(character_id, depth):
