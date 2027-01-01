@@ -92,6 +92,57 @@ class GfxBlipAssetInspectorTests(unittest.TestCase):
         self.assertEqual(sum(x["symbol_name"] == "radar_mp_crew" for x in rows), 2)
         self.assertTrue(report["native_sprite_id_mapping_established"])
 
+    def test_blip_container_and_minimap_mask_path_are_reported(self):
+        names = ["CONTENT", "mapMask", "setMask", "SET_MASK", "MINIMAP_MASK"]
+        constants = ["MaskProbe"] + names
+        pool = struct.pack("<H", len(constants)) + b"".join(
+            value.encode("latin-1") + b"\\0" for value in constants
+        )
+        indexes = {value: index for index, value in enumerate(constants)}
+        pushes = b"".join(
+            action(0x96, bytes([8, indexes[value]])) for value in names
+        )
+        mask_actions = action(0x88, pool) + pushes + b"\\0"
+
+        layer_sprite = struct.pack("<HH", 10, 1) + tag(
+            26, bytes([0x06]) + struct.pack("<HH", 1, 9)
+        ) + tag(1, b"") + tag(0, b"")
+        container_sprite = struct.pack("<HH", 11, 1) + tag(
+            26, bytes([0x06]) + struct.pack("<HH", 1, 10)
+        ) + tag(1, b"") + tag(0, b"")
+        exports = (
+            struct.pack("<H", 2)
+            + struct.pack("<H", 10) + b"blipLayer\\0"
+            + struct.pack("<H", 11) + b"blipContainer\\0"
+        )
+        report = inspect_gfx_bytes(gfx([
+            tag(39, layer_sprite),
+            tag(39, container_sprite),
+            tag(56, exports),
+            do_init_action(mask_actions, sprite_id=10),
+            tag(0, b""),
+        ]))
+        self.assertEqual(report["blip_layer_character_ids"], [10])
+        self.assertEqual(report["blip_container_character_ids"], [11])
+        self.assertTrue(report["blip_container_contains_blip_layer"])
+        self.assertTrue(report["minimap_content_mask_pipeline_present"])
+        self.assertEqual(
+            report["minimap_content_mask_evidence"],
+            ["CONTENT", "MINIMAP_MASK", "SET_MASK", "mapMask", "setMask"],
+        )
+
+    def test_real_modified_minimap_gfx_keeps_original_blip_and_mask_pipeline(self):
+        gfx_path = Path(__file__).resolve().parents[1] / "assets" / "minimap.gfx"
+        report = inspect_gfx_bytes(gfx_path.read_bytes())
+        self.assertEqual(report["blip_layer_character_ids"], [124])
+        self.assertEqual(report["blip_container_character_ids"], [125])
+        self.assertTrue(report["blip_container_contains_blip_layer"])
+        self.assertTrue(report["minimap_content_mask_pipeline_present"])
+        self.assertEqual(
+            report["minimap_content_mask_evidence"],
+            ["CONTENT", "MINIMAP_MASK", "SET_MASK", "mapMask", "setMask"],
+        )
+
     def test_external_atlas_names_and_third_atlas_mismatch_are_reported(self):
         report = inspect_gfx_bytes(gfx([
             tag(1009, external_image(3, "blips_texturesheet_NG_2", "blips_texturesheet_NG_2.dds")),

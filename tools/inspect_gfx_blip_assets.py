@@ -142,46 +142,140 @@ def _constant_pool(payload: bytes) -> list[str]:
     return values
 
 
-def _push_radar_strings(payload: bytes, pool: list[str]) -> list[str]:
+def _push_action_strings(payload: bytes, pool: list[str]) -> list[str]:
     pos, values = 0, []
     while pos < len(payload):
         value_type = payload[pos]
         pos += 1
         if value_type == 0:
             value, pos = _c_string(payload, pos, len(payload))
+            values.append(value)
         elif value_type == 8:
             if pos + 1 > len(payload):
                 raise GfxParseError("truncated ActionPush CONSTANT8")
             index = payload[pos]
             pos += 1
-            value = pool[index] if index < len(pool) else ""
+            if index < len(pool):
+                values.append(pool[index])
         elif value_type == 9:
             if pos + 2 > len(payload):
                 raise GfxParseError("truncated ActionPush CONSTANT16")
             index = struct.unpack_from("<H", payload, pos)[0]
             pos += 2
-            value = pool[index] if index < len(pool) else ""
+            if index < len(pool):
+                values.append(pool[index])
         elif value_type == 1:
             pos += 4
-            value = ""
         elif value_type in (2, 3):
-            value = ""
+            pass
         elif value_type in (4, 5):
             pos += 1
-            value = ""
         elif value_type == 6:
             pos += 8
-            value = ""
         elif value_type == 7:
             pos += 4
-            value = ""
         else:
             raise GfxParseError(f"unknown ActionPush value type {value_type}")
         if pos > len(payload):
             raise GfxParseError("ActionPush value overruns its record")
-        if value.startswith("radar_"):
-            values.append(value)
     return values
+
+
+def _push_radar_strings(payload: bytes, pool: list[str]) -> list[str]:
+    return [
+        value for value in _push_action_strings(payload, pool)
+        if value.startswith("radar_")
+    ]
+
+
+def _collect_function_strings(
+    actions: bytes, inherited_pool: list[str] | None = None, depth: int = 0
+) -> tuple[list[str], list[str]]:
+    if depth > 16:
+        raise GfxParseError("ActionScript function nesting exceeds safety limit")
+    pool = list(inherited_pool or [])
+    values, constant_values, action_count = [], [], 0
+    pos = 0
+    while pos < len(actions):
+        code = actions[pos]
+        pos += 1
+        if code == 0:
+            break
+        if code >= 0x80:
+            if pos + 2 > len(actions):
+                raise GfxParseError("truncated ActionScript action header")
+            length = struct.unpack_from("<H", actions, pos)[0]
+            pos += 2
+            end = pos + length
+            if end > len(actions):
+                raise GfxParseError("ActionScript action overruns its block")
+            payload = actions[pos:end]
+            pos = end
+        else:
+            payload = b""
+
+        action_count += 1
+        if action_count > 100000:
+            raise GfxParseError("ActionScript action count exceeds safety limit")
+
+        if code == 0x88:
+            pool = _constant_pool(payload)
+            constant_values.extend(pool)
+        elif code == 0x96:
+            values.extend(_push_action_strings(payload, pool))
+        elif code in (0x8E, 0x9B):
+            body_size = _function_body_header(code, payload)
+            body_end = pos + body_size
+            if body_end > len(actions):
+                raise GfxParseError("ActionScript function body overruns its block")
+            nested_values, nested_constants = _collect_function_strings(
+                actions[pos:body_end], pool, depth + 1
+            )
+            values.extend(nested_values)
+            constant_values.extend(nested_constants)
+            pos = body_end
+    return values, constant_values
+
+
+def _nested_tags(payload: bytes, start: int = 0):
+    pos = start
+    while pos + 2 <= len(payload):
+        offset = pos
+        head = struct.unpack_from("<H", payload, pos)[0]
+        pos += 2
+        code, length = head >> 6, head & 0x3F
+        if length == 0x3F:
+            if pos + 4 > len(payload):
+                raise GfxParseError("truncated nested tag length")
+            length = struct.unpack_from("<I", payload, pos)[0]
+            pos += 4
+        end = pos + length
+        if end > len(payload):
+            raise GfxParseError(f"nested tag {code} at {offset} overruns its parent")
+        yield code, payload[pos:end], offset
+        pos = end
+        if code == 0:
+            return
+
+
+def _collect_gfx_action_strings(parsed_tags) -> tuple[set[str], set[str]]:
+    action_strings, constant_strings = set(), set()
+
+    def visit(tags):
+        for code, payload, _ in tags:
+            if code == 12:
+                values, constants = _collect_function_strings(payload)
+                action_strings.update(values)
+                constant_strings.update(constants)
+            elif code == 59 and len(payload) >= 2:
+                values, constants = _collect_function_strings(payload[2:])
+                action_strings.update(values)
+                constant_strings.update(constants)
+            elif code == 39 and len(payload) >= 4:
+                visit(list(_nested_tags(payload, 4)))
+
+    visit(parsed_tags)
+    return action_strings, constant_strings
 
 
 def _function_body_header(action_code: int, payload: bytes) -> int:
@@ -339,12 +433,27 @@ def inspect_gfx_bytes(
                 "export_character_ids": export_by_name.get(name, []),
             })
 
+    action_strings, action_constant_strings = _collect_gfx_action_strings(parsed)
+    action_evidence = action_strings | action_constant_strings
+    blip_layer_ids = export_by_name.get("blipLayer", [])
+    blip_container_ids = export_by_name.get("blipContainer", [])
+    blip_container_contains_layer = any(
+        any(child["character_id"] in blip_layer_ids for child in sprites.get(container_id, {}).get("children", []))
+        for container_id in blip_container_ids
+    )
+    minimap_content_mask_pipeline = {
+        "CONTENT", "mapMask", "setMask", "SET_MASK", "MINIMAP_MASK"
+    }.issubset(action_evidence)
+    minimap_mask_evidence = sorted(
+        action_evidence & {"CONTENT", "mapMask", "setMask", "SET_MASK", "MINIMAP_MASK"}
+    )
+
     atlas_refs = [x for x in images if "blips_texturesheet" in x["file_name"].lower()]
     repo_files = sorted(atlas_files or [])
     referenced = {x["file_name"].lower() for x in atlas_refs}
     tracked = {x.lower() for x in repo_files}
     warnings = [
-        "This report does not extract atlas UV rectangles or establish the engine's blip rendering path.",
+        "This report does not extract atlas UV rectangles or fully decode the engine-to-Scaleform blip handoff.",
     ]
     if array is None:
         warnings.insert(
@@ -365,6 +474,11 @@ def inspect_gfx_bytes(
         "symbol_class_count": len(classes),
         "radar_symbol_count": len(radar_symbols),
         "radar_symbols": radar_symbols,
+        "blip_layer_character_ids": blip_layer_ids,
+        "blip_container_character_ids": blip_container_ids,
+        "blip_container_contains_blip_layer": blip_container_contains_layer,
+        "minimap_content_mask_pipeline_present": minimap_content_mask_pipeline,
+        "minimap_content_mask_evidence": minimap_mask_evidence,
         "external_images": images,
         "blip_atlas_references": atlas_refs,
         "repository_atlas_files": repo_files,
