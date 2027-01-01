@@ -234,7 +234,7 @@ class GfxBlipAssetInspectorTests(unittest.TestCase):
             payload += tag(1, b"") + tag(0, b"")
             return tag(39, payload)
 
-        shape = tag(2, struct.pack("<H", 12) + b"\\0" * 8)
+        shape = tag(2, struct.pack("<H", 12) + b"\0" * 8)
         report = inspect_gfx_bytes(gfx([
             shape,
             sprite(11, 12, 4),
@@ -280,7 +280,7 @@ class GfxBlipAssetInspectorTests(unittest.TestCase):
         sprite_payload += tag(0, b"")
         root_place = place_object2(20, 1)
         report = inspect_gfx_bytes(gfx([
-            tag(2, struct.pack("<H", 12) + b"\\0" * 8),
+            tag(2, struct.pack("<H", 12) + b"\0" * 8),
             tag(39, sprite_payload),
             root_place,
             tag(1, b""),
