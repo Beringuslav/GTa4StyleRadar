@@ -454,6 +454,40 @@ int main()
             "ultrawide width does not enlarge the circular radar artwork");
     }
 
+    // Expanded gameplay radar geometry must stay circular even though the
+    // frontend bigmap_mask rectangle is substantially taller than it is wide.
+    {
+        constexpr double outerAlpha = 0.9609375;
+        const double viewports[][2] = {
+            {1920.0, 1080.0}, {2560.0, 1440.0},
+            {3440.0, 1440.0}, {5120.0, 1440.0}
+        };
+        for (const auto& viewport : viewports)
+        {
+            RadarArtworkLayout layout{};
+            const bool built = BuildExpandedRadarArtworkLayout(
+                viewport[0], viewport[1], .145, .015, .176, .395,
+                outerAlpha, layout);
+            Check(built, "expanded radar layout builds for standard and ultrawide viewports");
+            if (built)
+            {
+                const double expectedDiameter = std::min(
+                    .176 * viewport[0], .395 * viewport[1]);
+                Check(NearlyEqual(layout.radius * 2.0 * outerAlpha,
+                    expectedDiameter),
+                    "expanded radar uses the shorter pixel-space mask dimension");
+                Check(NearlyEqual(layout.centerX / viewport[0],
+                    .233 + kRadarArtworkHorizontalOffsetRatio) &&
+                    NearlyEqual(layout.centerY / viewport[1], .7875),
+                    "expanded radar is centered in bigmap_mask bounds");
+            }
+        }
+        RadarArtworkLayout unchanged{};
+        Check(!BuildExpandedRadarArtworkLayout(
+            1920.0, 1080.0, .145, .015, .176, .395, 0.0, unchanged),
+            "expanded radar rejects an invalid alpha radius");
+    }
+
     if (failures != 0)
     {
         std::cerr << failures << " ring geometry test(s) failed.\n";

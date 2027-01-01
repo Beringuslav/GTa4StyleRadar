@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cmath>
+#include <algorithm>
 
 namespace gt4sr::radar
 {
@@ -40,6 +41,43 @@ namespace gt4sr::radar
         candidate.centerY = (1.0 - maskY - maskHeight * 0.5) * viewportHeight;
         candidate.radius = viewportHeight * kGta4HdRadarHeightRatio * 0.5 /
             measuredOuterAlphaRadius;
+
+        if (!std::isfinite(candidate.centerX) ||
+            !std::isfinite(candidate.centerY) ||
+            !std::isfinite(candidate.radius) || candidate.radius <= 0.0)
+            return false;
+
+        output = candidate;
+        return true;
+    }
+    // Expanded gameplay radar: fit a true pixel-space circle inside the
+    // bigmap_mask rectangle. The shorter physical dimension controls size,
+    // so non-square frontend bounds never stretch the artwork.
+    inline bool BuildExpandedRadarArtworkLayout(
+        double viewportWidth, double viewportHeight,
+        double maskX, double maskY, double maskWidth, double maskHeight,
+        double measuredOuterAlphaRadius, RadarArtworkLayout& output) noexcept
+    {
+        if (!std::isfinite(viewportWidth) || !std::isfinite(viewportHeight) ||
+            !std::isfinite(maskX) || !std::isfinite(maskY) ||
+            !std::isfinite(maskWidth) || !std::isfinite(maskHeight) ||
+            !std::isfinite(measuredOuterAlphaRadius) ||
+            viewportWidth <= 0.0 || viewportHeight <= 0.0 ||
+            maskWidth <= 0.0 || maskHeight <= 0.0 ||
+            measuredOuterAlphaRadius <= 0.0 || measuredOuterAlphaRadius > 1.0)
+            return false;
+
+        const double boundsWidth = maskWidth * viewportWidth;
+        const double boundsHeight = maskHeight * viewportHeight;
+        const double circleDiameter = std::min(boundsWidth, boundsHeight);
+        if (!std::isfinite(circleDiameter) || circleDiameter <= 0.0)
+            return false;
+
+        RadarArtworkLayout candidate{};
+        candidate.centerX = (maskX + maskWidth * 0.5 +
+            kRadarArtworkHorizontalOffsetRatio) * viewportWidth;
+        candidate.centerY = (1.0 - maskY - maskHeight * 0.5) * viewportHeight;
+        candidate.radius = circleDiameter * 0.5 / measuredOuterAlphaRadius;
 
         if (!std::isfinite(candidate.centerX) ||
             !std::isfinite(candidate.centerY) ||

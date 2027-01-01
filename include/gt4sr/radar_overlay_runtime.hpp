@@ -26,6 +26,7 @@ namespace gt4sr::runtime {
   const radar::Rgba8& abilityColor,const radar::Rgba8& separatorColor,
   const radar::Rgba8& healthTroughColor,const radar::Rgba8& armorTroughColor,
   const radar::Rgba8& thirdTroughColor,bool underwaterContext,
+  bool bigMapActive,bool bigMapStateValid,
   const radar::Rgba8& airWarningColor) noexcept;
  void SetRadarWaveEffectEnabled(bool enabled) noexcept;
 void SetRadarOverlayMaskImage(assets::Rgba8Image&& image, bool hasDiscArtwork) noexcept;

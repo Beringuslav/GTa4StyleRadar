@@ -18,6 +18,7 @@ add_library(GTa4StyleRadar SHARED
     src/circular_clip_geometry.cpp
     src/build_identity.cpp
     src/pattern_scan.cpp
+    src/bigmap_state_reader.cpp
     src/special_ability_meter_reader.cpp
     src/radar_mask_policy.cpp
     src/runtime_diagnostics.cpp
@@ -93,6 +94,7 @@ if(BUILD_TESTING)
         src/scaleform_native_calls.cpp
         src/build_identity.cpp
         src/pattern_scan.cpp
+        src/bigmap_state_reader.cpp
         src/special_ability_meter_reader.cpp
         src/radar_asset_paths.cpp
         src/radar_texture_asset.cpp
@@ -218,6 +220,17 @@ if(BUILD_TESTING)
     target_compile_definitions(GTa4StyleRadarD3D11ReadbackTests PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
     target_link_libraries(GTa4StyleRadarD3D11ReadbackTests PRIVATE d3d11 dxgi)
     add_test(NAME GTa4StyleRadar.D3D11PixelReadback COMMAND GTa4StyleRadarD3D11ReadbackTests)
+
+    add_executable(GTa4StyleRadarBigMapStateTests
+        tests/bigmap_state_reader_tests.cpp
+        src/bigmap_state_reader.cpp
+        src/pattern_scan.cpp
+        src/build_identity.cpp
+    )
+    target_include_directories(GTa4StyleRadarBigMapStateTests PRIVATE include)
+    target_link_libraries(GTa4StyleRadarBigMapStateTests PRIVATE Version)
+    target_compile_features(GTa4StyleRadarBigMapStateTests PRIVATE cxx_std_17)
+    add_test(NAME GTa4StyleRadar.BigMapState COMMAND GTa4StyleRadarBigMapStateTests)
 endif()
 target_compile_definitions(GTa4StyleRadar PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
 

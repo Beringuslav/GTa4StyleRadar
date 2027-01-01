@@ -17,6 +17,7 @@ namespace gt4sr::runtime {
 namespace {
 using Microsoft::WRL::ComPtr;
 std::atomic<bool> registrationRequested{false},callbackInvoked{false},visible{false},waveEffectEnabled{true},discArtworkAvailable{false};
+std::atomic<bool> bigMapActive{false},bigMapStateValid{false};
 std::atomic<bool> alphaMaskUsable{false},alphaRingGeometryMeasured{false};
 std::atomic<bool> rendererInitializationAttempted{false},rendererInitialized{false};
 std::atomic<bool> ringGeometryValid{false},renderPlanValid{false},renderAttempted{false},renderSucceeded{false};
@@ -42,6 +43,8 @@ void OnPresent(void* opaque) noexcept{
  const std::uint64_t publishedAt=statePublishedAtMs.load(std::memory_order_acquire);
  const bool stateFresh=IsOverlayStateFresh(nowMs,publishedAt,kMaximumOverlayStateAgeMs);
  const bool gameplayVisible=visible.load(std::memory_order_acquire);
+ const bool useExpandedRadar=bigMapStateValid.load(std::memory_order_acquire)&&
+  bigMapActive.load(std::memory_order_acquire);
  const bool hasDiscArtwork=discArtworkAvailable.load(std::memory_order_acquire);
  if(!ShouldRenderMaskedOverlay(stateFresh,gameplayVisible,hasDiscArtwork)||!opaque) {
   return;
@@ -82,16 +85,23 @@ void OnPresent(void* opaque) noexcept{
  if(FAILED(device->CreateRenderTargetView(back.Get(),nullptr,target.GetAddressOf()))||!target)return;
  UINT n=1;D3D11_VIEWPORT vp{};context->RSGetViewports(&n,&vp);
  if(n!=1||!std::isfinite(vp.Width)||!std::isfinite(vp.Height)||vp.Width<=0||vp.Height<=0)return;
- // User-provided gameplay minimap_mask: align L/B, pos .020/.032, size .111/.159.
- constexpr double x=.020,y=.032,w=.111,h=.159;
+ // Keep separate frontend anchors for the two gameplay HUD radar states.
+ // The pause-menu map is deliberately not part of this selection.
  const double innerRadius=innerRadiusRatio.load(std::memory_order_acquire);
  const double outerRadius=outerRadiusRatio.load(std::memory_order_acquire);
  radar::RadarArtworkLayout artworkLayout{};
- // Keep GTA V's native minimap anchor, but size the circular GTA IV-style
- // artwork from the HD HUD_RADAR height ratio. This is height-normalized so
- // ultrawide viewports do not inflate the circle from their wider mask bounds.
- if(!radar::BuildGta4HdRadarArtworkLayout(
-     vp.Width,vp.Height,x,y,w,h,outerRadius,artworkLayout))return;
+ bool layoutBuilt=false;
+ if(useExpandedRadar) {
+  // User-provided bigmap_mask bounds: x=.145, y=.015, w=.176, h=.395.
+  // Fit a circle to the shorter pixel dimension; never stretch the disc.
+  layoutBuilt=radar::BuildExpandedRadarArtworkLayout(
+   vp.Width,vp.Height,.145,.015,.176,.395,outerRadius,artworkLayout);
+ } else {
+  // User-provided minimap_mask bounds: x=.020, y=.032, w=.111, h=.159.
+  layoutBuilt=radar::BuildGta4HdRadarArtworkLayout(
+   vp.Width,vp.Height,.020,.032,.111,.159,outerRadius,artworkLayout);
+ }
+ if(!layoutBuilt)return;
  const double cx=artworkLayout.centerX,cy=artworkLayout.centerY;
  const double radius=artworkLayout.radius;
  if(!std::isfinite(innerRadius)||!std::isfinite(outerRadius)||
@@ -168,10 +178,12 @@ void UnregisterRadarOverlayCallback(const ScriptHookVApi& api) noexcept{
  alphaRingGeometryMeasured.store(false,std::memory_order_release);
  innerRadiusRatio.store(0.0,std::memory_order_release);
  outerRadiusRatio.store(0.0,std::memory_order_release);
+ bigMapActive.store(false,std::memory_order_release);
+ bigMapStateValid.store(false,std::memory_order_release);
  visible.store(false,std::memory_order_release);
  statePublishedAtMs.store(0,std::memory_order_release);
 }
-void PublishRadarOverlayState(bool show,double h,double a,double third,const radar::Rgba8& hc,const radar::Rgba8& ac,const radar::Rgba8& yc,const radar::Rgba8& oc,const radar::Rgba8& htc,const radar::Rgba8& atc,const radar::Rgba8& ttc,bool isUnderwater,const radar::Rgba8& airWarning) noexcept{
+void PublishRadarOverlayState(bool show,double h,double a,double third,const radar::Rgba8& hc,const radar::Rgba8& ac,const radar::Rgba8& yc,const radar::Rgba8& oc,const radar::Rgba8& htc,const radar::Rgba8& atc,const radar::Rgba8& ttc,bool isUnderwater,bool isBigMap,bool isBigMapStateValid,const radar::Rgba8& airWarning) noexcept{
  const auto ratio=[](double v) noexcept -> std::uint32_t{return std::isfinite(v)?std::uint32_t(std::lround(std::clamp(v,0.0,1.0)*10000.0)):0;};
  healthRatio.store(ratio(h),std::memory_order_relaxed);armorRatio.store(ratio(a),std::memory_order_relaxed);thirdSegmentRatio.store(ratio(third),std::memory_order_relaxed);
  healthColor.store(Pack(hc),std::memory_order_relaxed);armorColor.store(Pack(ac),std::memory_order_relaxed);
@@ -181,6 +193,8 @@ void PublishRadarOverlayState(bool show,double h,double a,double third,const rad
  armorTroughColor.store(Pack(atc),std::memory_order_relaxed);
  thirdTroughColor.store(Pack(ttc),std::memory_order_relaxed);
  underwaterMeterActive.store(isUnderwater,std::memory_order_release);
+ bigMapActive.store(isBigMap,std::memory_order_release);
+ bigMapStateValid.store(isBigMapStateValid,std::memory_order_release);
  statePublishedAtMs.store(GetTickCount64(),std::memory_order_release);
  visible.store(show,std::memory_order_release);
 }

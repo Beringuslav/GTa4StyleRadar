@@ -7,6 +7,7 @@
 #include "gt4sr/scaleform_native_calls.hpp"
 #include "gt4sr/special_ability_meter_reader.hpp"
 #include "gt4sr/blip_snapshot.hpp"
+#include "gt4sr/bigmap_state_reader.hpp"
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -100,6 +101,13 @@ bool ReadHudColor(int index,radar::Rgba8& color) noexcept {
  return true;
 }
 void RunRadarStateSampler() {
+ BigMapStateReader bigMapReader;
+ const BigMapStateStatus bigMapResolution=bigMapReader.Initialize();
+ char bigMapInitLine[256]{};
+ std::snprintf(bigMapInitLine,sizeof(bigMapInitLine),
+  "[GTa4StyleRadar] bigmap_state_source=IS_BIGMAP_ACTIVE_expandedRadar_pointer status=%s signature=33_C0_0F_57_C0_wildcard_0D\\r\\n",
+  BigMapStateStatusName(bigMapResolution));
+ AppendRuntimeLog(g_owner,bigMapInitLine);
  SpecialAbilityMeterReader abilityMeterReader;
  radar::Rgba8 radarHealth{},radarArmor{},radarDamage{},lightBlue{},yellow{};
  radar::Rgba8 darkGreen{},darkBlue{},darkYellow{},darkRed{};
@@ -136,6 +144,8 @@ void RunRadarStateSampler() {
    callbackInvocationLogged=true;
   }
   const ULONGLONG now=GetTickCount64();
+  bool bigMapActive=false;
+  const bool bigMapStateValid=bigMapReader.Read(bigMapActive);
   if(now-lastPaletteSample>=250) {
    paletteReady=ReadHudColor(25,radarHealth)&&ReadHudColor(26,radarArmor)&&
     ReadHudColor(27,radarDamage)&&ReadHudColor(10,lightBlue)&&
@@ -170,14 +180,15 @@ void RunRadarStateSampler() {
    const auto playerPed=g_api.Invoke(kGetPlayerPed,{playerId});
    char contextLine[384]{};
    std::snprintf(contextLine,sizeof(contextLine),
-    "[GTa4StyleRadar] startup_radar_context pause=%llu pause_menu_state=%llu radar_hidden=%llu minimap_rendering=%llu gameplay_context=%u player_ped_available=%u movie_request_attempted=%u movie_request_accepted=%u movie_handle=%d movie_loaded=%u\\r\\n",
+    "[GTa4StyleRadar] startup_radar_context pause=%llu pause_menu_state=%llu radar_hidden=%llu minimap_rendering=%llu gameplay_context=%u player_ped_available=%u movie_request_attempted=%u movie_request_accepted=%u movie_handle=%d movie_loaded=%u bigmap_state_valid=%u bigmap_active=%u\\r\\n",
     static_cast<unsigned long long>(pauseState),
     static_cast<unsigned long long>(pauseMenuState),
     static_cast<unsigned long long>(radarHidden),
     static_cast<unsigned long long>(minimapRendering),
     gameplayContext?1U:0U,playerPed!=0?1U:0U,
     minimapMovieRequestAttempted?1U:0U,minimapMovieRequestAccepted?1U:0U,
-    g_minimapScaleformHandle,minimapMovieLoaded?1U:0U);
+    g_minimapScaleformHandle,minimapMovieLoaded?1U:0U,
+    bigMapStateValid?1U:0U,bigMapActive?1U:0U);
    AppendRuntimeLog(g_owner,contextLine);
    lastRadarContextDiagnostic=now;
   }
@@ -402,7 +413,8 @@ void RunRadarStateSampler() {
     }
    }
 PublishRadarOverlayState(visible,h,a,third,healthColor,radarArmor,thirdColor,separator,
- healthTrough,darkBlue,thirdTrough,underwaterContext,radarDamage);
+ healthTrough,darkBlue,thirdTrough,underwaterContext,
+ bigMapActive,bigMapStateValid,radarDamage);
    if(now-lastMeterDiagnostic>=5000) {
     const double abilityReaderValue=abilityReaderValid?third:0.0;
     char meterLine[512]{};
