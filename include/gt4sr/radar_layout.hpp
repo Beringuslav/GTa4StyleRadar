@@ -53,7 +53,6 @@ namespace gt4sr::radar
     // Expanded gameplay radar: anchor and size the disc from the complete
     // bigmap rectangle, then apply small alignment corrections based on the
     // observed in-game placement. The artwork remains a true pixel-space circle.
-    inline constexpr double kExpandedRadarHorizontalOffsetRatio = -0.038;
     inline constexpr double kExpandedRadarVerticalOffsetRatio = 0.012;
     inline bool BuildExpandedRadarArtworkLayout(
         double viewportWidth, double viewportHeight,
@@ -76,11 +75,12 @@ namespace gt4sr::radar
             return false;
 
         RadarArtworkLayout candidate{};
-        candidate.centerX = (maskX + maskWidth * 0.5 +
-            kExpandedRadarHorizontalOffsetRatio) * viewportWidth;
+        candidate.radius = circleDiameter * 0.5 / measuredOuterAlphaRadius;
+        // The visible expanded map reaches the left edge of the viewport.
+        // Anchor the disc's leftmost pixel to that same edge at every aspect ratio.
+        candidate.centerX = candidate.radius;
         candidate.centerY = (1.0 - maskY - maskHeight * 0.5 +
             kExpandedRadarVerticalOffsetRatio) * viewportHeight;
-        candidate.radius = circleDiameter * 0.5 / measuredOuterAlphaRadius;
 
         if (!std::isfinite(candidate.centerX) ||
             !std::isfinite(candidate.centerY) ||

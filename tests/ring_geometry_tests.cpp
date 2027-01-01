@@ -481,17 +481,11 @@ int main()
                 Check(NearlyEqual(layout.radius * 2.0 * outerAlpha,
                     expectedDiameter),
                     "expanded radar uses the larger complete bigmap bounds while remaining circular");
-                Check(NearlyEqual(layout.centerX / viewport[0],
-                    bigmapX + bigmapWidth * 0.5 + kExpandedRadarHorizontalOffsetRatio) &&
+                Check(NearlyEqual(layout.centerX - layout.radius, 0.0) &&
                     NearlyEqual(layout.centerY / viewport[1],
                     1.0 - bigmapY - bigmapHeight * 0.5 +
                         kExpandedRadarVerticalOffsetRatio),
-                    "expanded radar applies the stronger left/down alignment correction");
-                if (NearlyEqual(viewport[0], 1920.0) &&
-                    NearlyEqual(viewport[1], 1080.0))
-                    Check(layout.centerX - layout.radius > 0.0 &&
-                        layout.centerX - layout.radius < 20.0,
-                        "expanded disc moves left to cover the exposed bigmap edge without leaving the Full HD screen");
+                    "expanded disc's left edge touches the viewport edge while retaining its vertical alignment");
             }
         }
         RadarArtworkLayout unchanged{};

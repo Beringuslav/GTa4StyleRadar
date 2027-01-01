@@ -13,9 +13,10 @@ expanded gameplay radar artwork is anchored to the complete `bigmap`
 rectangle (`x=-.003975, y=.022, w=.364, h=.460416666`), rather than the
 narrower and right-shifted `bigmap_mask` rectangle. Its circular artwork
 diameter is fitted to the shorter of the `bigmap` bounds' pixel width and
-pixel height. A small expanded-only alignment correction moves the disc
-left by 0.038 of the viewport width and down by 0.012 of the viewport height,
-incorporating the latest request to cover the exposed left side of the bigmap. The artwork remains circular;
+pixel height. The disc is anchored by its leftmost edge to the left edge of the visible
+viewport (x=0), so no uncovered strip remains between the circular artwork
+and the visible bigmap edge. Its vertical alignment is adjusted down by
+0.012 of the viewport height. The artwork remains circular;
 the small-radar geometry is unchanged. These frontend coordinates are the
 user-provided reference values and remain subject to verification against
 the exact installed game build.
