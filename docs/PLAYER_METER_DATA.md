@@ -88,28 +88,25 @@ The current experimental runtime calls `GET_PLAYER_UNDERWATER_TIME_REMAINING` wh
 
 The land ability path is a read-only internal structure read, not a documented native scalar getter. If the resolver cannot establish one unambiguous layout or validate the pointer and fields, the ability segment remains empty rather than synthesizing a percentage. Underwater oxygen uses the separate per-dive native remaining-time ratio. Both paths remain experimental and require validation across supported Legacy builds.
 
-## HUD palette colour retrieval — candidate, not yet verified
+## HUD palette colour retrieval
 
-The public GTA V native catalog lists the read operation:
+The runtime reads the live GTA V palette through the read-only `GET_HUD_COLOUR` native (`0x7C9C91AB74A0360F`). It does not parse `hudcolor.dat` itself and does not replace the game's palette.
 
-| Native | Hash | Signature | Purpose |
-|---|---|---|---|
-| `GET_HUD_COLOUR` | `0x7C9C91AB74A0360F` | `void GET_HUD_COLOUR(int hudColorIndex, int* r, int* g, int* b, int* a)` | Reads RGBA channels for a HUD palette index |
-
-Public HUD palette references identify these potentially relevant entries:
-
-| Index | Palette name | Publicly documented meaning |
+| Index | Palette entry | Runtime use |
 |---:|---|---|
-| 12 | `HUD_COLOUR_YELLOW` | Yellow; possible ability-bar colour candidate |
-| 25 | `HUD_COLOUR_RADAR_HEALTH` | Radar health |
-| 26 | `HUD_COLOUR_RADAR_ARMOUR` | Radar armor; public palette aliases the standard blue |
-| 27 | `HUD_COLOUR_RADAR_DAMAGE` | Radar damage / red warning candidate |
+| 25 | `HUD_COLOUR_RADAR_HEALTH` | Normal Health fill |
+| 26 | `HUD_COLOUR_RADAR_ARMOUR` | Armour fill |
+| 27 | `HUD_COLOUR_RADAR_DAMAGE` | Low-Health and low-Oxygen warning fill |
+| 12 | `HUD_COLOUR_YELLOW` | Special Ability fill |
+| 10 | `HUD_COLOUR_BLUELIGHT` | Oxygen fill |
+| 20 | `HUD_COLOUR_GREENDARK` | Empty Health track |
+| 11 | `HUD_COLOUR_BLUEDARK` | Empty Armour track and normal Oxygen track |
+| 14 | `HUD_COLOUR_YELLOWDARK` | Empty Special Ability track |
+| 8 | `HUD_COLOUR_REDDARK` | Empty track while Health or Oxygen is in its warning state |
 
-These indices are research leads, not approved hard-coded runtime values. The public palette table is associated with Cfx/FiveM documentation and does not prove that every standalone Legacy build uses the same mapping or that the minimap movie reads these exact entries. The actual target `minimap.gfx` and the standalone native behavior must be checked before using any index.
+These are palette indices, not hard-coded RGB values. The Script Hook V script thread samples the colours and publishes a thread-safe snapshot to the D3D11 renderer; the Present callback never calls game natives. This allows palette edits/replacements that affect `GET_HUD_COLOUR` to flow into the radial meters. The standalone Legacy build still requires in-game confirmation that its returned values reflect the user's `hudcolor.dat` edits.
 
-Potential read-only approach: call `GET_HUD_COLOUR` for the verified index and use the returned RGBA values for the ring. This may also respect palette replacements, but that behavior must be tested. For low health, verify whether the original movie switches to `HUD_COLOUR_RADAR_DAMAGE` or uses another colour path. For the ability segment, verify the exact yellow index from the target movie rather than assuming index 12.
-
-Do not call `REPLACE_HUD_COLOUR` or `REPLACE_HUD_COLOUR_WITH_RGBA` to obtain colours; those operations change the game's HUD palette and are not read operations. Do not hard-code the published RGB values into the ASI.
+Do not call `REPLACE_HUD_COLOUR` or `REPLACE_HUD_COLOUR_WITH_RGBA` to obtain colours; those operations change the game's HUD palette and are not read operations. Do not hard-code published RGB values into the ASI.
 
 ## Scaleform value methods
 
@@ -220,8 +217,15 @@ References:
 The runtime health ratio accounts for the player-ped 100-point base. The documented GET_ENTITY_HEALTH native reports player values in a 0-200 range, while ordinary peds use 100-200. The ring therefore uses (health - 100) / (maxHealth - 100) for the player ped, clamped to 0-1. Dividing raw health by max health would leave a half-full meter at the player's 100-point death boundary. This normalization remains subject to visual comparison with the original HUD bar in-game.
 
 
-## Empty meter troughs — what the ActionScript establishes
+## Empty meter troughs
 
-The extracted minimap ActionScript sample used for structural comparison applies the same live HUD colour to each active fill and its corresponding trough: health/healthTrough, armour/armourTrough, ability/abilityTrough, and air/airTrough. The low-health branch switches both the health fill and health trough to the red health-warning colour. This means the empty track is not established as a separate darker HUD palette index by the ActionScript.
+The D3D11 ring renderer draws the empty portion of each of the three segments explicitly. Each segment now receives its own dark HUD-palette counterpart instead of sharing one hard-coded dark-green colour:
 
-The darker appearance of an empty trough is therefore likely supplied by the vector symbol's own fill/alpha or display transform, which is stored in the GFX shape data rather than in the ActionScript call. The exact base alpha and compositing of the target Legacy symbols have not yet been extracted. Do not invent separate dark RGB values or apply an arbitrary percentage to the active colour. A matching empty track can be implemented only after the target symbol's vector alpha/transform is measured or the rendered trough is sampled with a verified target-layout capture.
+- Health: dark green; switches to dark red with the low-health warning.
+- Armour: dark blue.
+- Special Ability: dark yellow.
+- Oxygen, while it temporarily occupies the third segment: dark blue; switches to dark red below the existing 33% warning threshold.
+
+The dark colours are sampled with `GET_HUD_COLOUR` on the Script Hook V thread and passed to the renderer with the active colours. This keeps the Present callback free of game-native calls. The empty tracks remain visible independently of the fill ratio and use the same warning-state transition as their corresponding fill where applicable.
+
+The external ActionScript sample used for structural research applies live colours to its original trough clips; the ASI-owned D3D11 ring is a separate presentation layer and intentionally uses the darker palette variants requested for this mod. The exact visual balance still needs an in-game check on the target GTA V Legacy build.

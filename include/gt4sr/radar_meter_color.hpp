@@ -31,6 +31,28 @@ namespace gt4sr::radar
             : normalColor;
     }
 
+    // Keep the empty health track paired with the same warning state as its fill.
+    inline Rgba8 SelectHealthMeterTroughColor(
+        double normalizedHealth,
+        const Rgba8& normalDarkColor,
+        const Rgba8& lowHealthDarkColor) noexcept
+    {
+        return std::isfinite(normalizedHealth) && normalizedHealth <= 0.25
+            ? lowHealthDarkColor
+            : normalDarkColor;
+    }
+
+    // The oxygen trough follows the original 33% low-air warning transition.
+    inline Rgba8 SelectAirMeterTroughColor(
+        double normalizedAir,
+        const Rgba8& normalDarkColor,
+        const Rgba8& lowAirDarkColor) noexcept
+    {
+        return std::isfinite(normalizedAir) && normalizedAir < 0.33
+            ? lowAirDarkColor
+            : normalDarkColor;
+    }
+
     // Normalize remaining breath against the value observed when this dive
     // began. This adapts to the player's current breath capacity without a
     // hard-coded maximum duration.

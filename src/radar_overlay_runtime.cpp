@@ -21,7 +21,7 @@ std::atomic<bool> alphaMaskUsable{false},alphaRingGeometryMeasured{false};
 std::atomic<bool> rendererInitializationAttempted{false},rendererInitialized{false};
 std::atomic<bool> ringGeometryValid{false},renderPlanValid{false},renderAttempted{false},renderSucceeded{false};
 std::atomic<std::uint64_t> lastRenderAttemptAtMs{0};
-std::atomic<std::uint32_t> healthRatio{0},armorRatio{0},thirdSegmentRatio{0},healthColor{0},armorColor{0},abilityColor{0},separatorColor{0},airWarningColor{0};
+std::atomic<std::uint32_t> healthRatio{0},armorRatio{0},thirdSegmentRatio{0},healthColor{0},armorColor{0},abilityColor{0},separatorColor{0},airWarningColor{0},healthTroughColor{0},armorTroughColor{0},thirdTroughColor{0};
 std::atomic<bool> underwaterMeterActive{false};
 std::atomic<std::uint64_t> statePublishedAtMs{0};
 radar::D3D11RingRenderer renderer;
@@ -119,19 +119,18 @@ void OnPresent(void* opaque) noexcept{
  renderPlanValid.store(planValid,std::memory_order_release);
  if(!planValid)return;
  radar::D3D11RingRenderStyle style{};
- const radar::Rgba8 originalHealthColor=Unpack(healthColor.load());
- // Keep the requested GTA4-style green health fill; preserve the native
- // alpha supplied by the game's HUD palette.
  style.meterColors={
-  radar::Rgba8{53,173,77,originalHealthColor.a},
-  Unpack(armorColor.load()),
+  Unpack(healthColor.load(std::memory_order_relaxed)),
+  Unpack(armorColor.load(std::memory_order_relaxed)),
   renderedThirdColor
  };
- // Trough and fill are constrained by the annular alpha-derived geometry.
+ // Each empty track uses its own dark HUD-palette counterpart. The third
+ // track changes between dark yellow (ability) and dark blue (oxygen), and
+ // follows the dark-red warning state when the corresponding fill is red.
  style.emptyMeterColors={
-  radar::Rgba8{13,47,25,255},
-  radar::Rgba8{13,47,25,255},
-  radar::Rgba8{13,47,25,255}
+  Unpack(healthTroughColor.load(std::memory_order_relaxed)),
+  Unpack(armorTroughColor.load(std::memory_order_relaxed)),
+  Unpack(thirdTroughColor.load(std::memory_order_relaxed))
  };
  style.separatorColor=Unpack(separatorColor.load());
  style.discTint={255,255,255,255};
@@ -172,12 +171,15 @@ void UnregisterRadarOverlayCallback(const ScriptHookVApi& api) noexcept{
  visible.store(false,std::memory_order_release);
  statePublishedAtMs.store(0,std::memory_order_release);
 }
-void PublishRadarOverlayState(bool show,double h,double a,double third,const radar::Rgba8& hc,const radar::Rgba8& ac,const radar::Rgba8& yc,const radar::Rgba8& oc,bool isUnderwater,const radar::Rgba8& airWarning) noexcept{
+void PublishRadarOverlayState(bool show,double h,double a,double third,const radar::Rgba8& hc,const radar::Rgba8& ac,const radar::Rgba8& yc,const radar::Rgba8& oc,const radar::Rgba8& htc,const radar::Rgba8& atc,const radar::Rgba8& ttc,bool isUnderwater,const radar::Rgba8& airWarning) noexcept{
  const auto ratio=[](double v) noexcept -> std::uint32_t{return std::isfinite(v)?std::uint32_t(std::lround(std::clamp(v,0.0,1.0)*10000.0)):0;};
  healthRatio.store(ratio(h),std::memory_order_relaxed);armorRatio.store(ratio(a),std::memory_order_relaxed);thirdSegmentRatio.store(ratio(third),std::memory_order_relaxed);
  healthColor.store(Pack(hc),std::memory_order_relaxed);armorColor.store(Pack(ac),std::memory_order_relaxed);
  abilityColor.store(Pack(yc),std::memory_order_relaxed);separatorColor.store(Pack(oc),std::memory_order_relaxed);
  airWarningColor.store(Pack(airWarning),std::memory_order_relaxed);
+ healthTroughColor.store(Pack(htc),std::memory_order_relaxed);
+ armorTroughColor.store(Pack(atc),std::memory_order_relaxed);
+ thirdTroughColor.store(Pack(ttc),std::memory_order_relaxed);
  underwaterMeterActive.store(isUnderwater,std::memory_order_release);
  statePublishedAtMs.store(GetTickCount64(),std::memory_order_release);
  visible.store(show,std::memory_order_release);

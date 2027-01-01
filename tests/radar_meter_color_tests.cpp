@@ -27,12 +27,18 @@ int main()
 {
     using gt4sr::radar::Rgba8;
     using gt4sr::radar::SelectHealthMeterColor;
+    using gt4sr::radar::SelectHealthMeterTroughColor;
+    using gt4sr::radar::SelectAirMeterTroughColor;
     using gt4sr::radar::NormalizeRemainingMeterToBaseline;
 
     constexpr Rgba8 green{ 80, 220, 100, 255 };
     constexpr Rgba8 red{ 230, 35, 25, 255 };
     constexpr Rgba8 lightBlue{ 80, 170, 240, 255 };
     constexpr Rgba8 airWarningRed{ 230, 35, 25, 255 };
+    constexpr Rgba8 darkGreen{ 20, 40, 0, 255 };
+    constexpr Rgba8 darkBlue{ 20, 55, 80, 255 };
+    constexpr Rgba8 darkYellow{ 80, 48, 0, 255 };
+    constexpr Rgba8 darkRed{ 70, 8, 8, 255 };
 
     return Check(Equal(SelectHealthMeterColor(0.25, green, red), red),
         "25 percent uses the original low-health red threshold") &&
@@ -58,6 +64,19 @@ int main()
             std::numeric_limits<double>::quiet_NaN(), lightBlue, airWarningRed),
             lightBlue),
             "non-finite air fails safe to the normal colour") &&
+        Check(Equal(SelectHealthMeterTroughColor(1.0, darkGreen, darkRed), darkGreen),
+            "health empty track uses its dark green counterpart") &&
+        Check(Equal(SelectHealthMeterTroughColor(0.25, darkGreen, darkRed), darkRed),
+            "low-health empty track switches to dark red with its fill") &&
+        Check(Equal(SelectHealthMeterTroughColor(
+            std::numeric_limits<double>::quiet_NaN(), darkGreen, darkRed), darkGreen),
+            "non-finite health keeps the normal dark trough") &&
+        Check(Equal(SelectAirMeterTroughColor(0.33, darkBlue, darkRed), darkBlue),
+            "oxygen empty track uses dark blue at the warning boundary") &&
+        Check(Equal(SelectAirMeterTroughColor(0.3299, darkBlue, darkRed), darkRed),
+            "low-oxygen empty track switches to dark red with its fill") &&
+        Check(Equal(SelectAirMeterTroughColor(1.0, darkYellow, darkRed), darkYellow),
+            "special-ability empty track uses dark yellow") &&
         Check(NormalizeRemainingMeterToBaseline(40.0, 40.0) == 1.0,
             "dive-start remaining breath begins at a full normalized meter") &&
         Check(std::abs(NormalizeRemainingMeterToBaseline(20.0, 40.0) - 0.5) < 1e-9,

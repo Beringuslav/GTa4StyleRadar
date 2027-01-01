@@ -101,11 +101,12 @@ bool ReadHudColor(int index,radar::Rgba8& color) noexcept {
 }
 void RunRadarStateSampler() {
  SpecialAbilityMeterReader abilityMeterReader;
- radar::Rgba8 green{},blue{},lightBlue{},yellow{},red{};
+ radar::Rgba8 radarHealth{},radarArmor{},radarDamage{},lightBlue{},yellow{};
+ radar::Rgba8 darkGreen{},darkBlue{},darkYellow{},darkRed{};
  bool paletteReady=false;
  const radar::Rgba8 separator{0,0,0,255};
  double h=0.0,a=0.0,third=0.0;
- radar::Rgba8 healthColor{},thirdColor{};
+ radar::Rgba8 healthColor{},thirdColor{},healthTrough{},thirdTrough{};
  ULONGLONG lastMeterSample=0,lastPaletteSample=0;
  bool logged=false,callbackInvocationLogged=false,visibilityLogged=false,paletteLogged=false;
  ULONGLONG lastMeterDiagnostic=0;
@@ -136,20 +137,26 @@ void RunRadarStateSampler() {
   }
   const ULONGLONG now=GetTickCount64();
   if(now-lastPaletteSample>=250) {
-   paletteReady=ReadHudColor(18,green)&&ReadHudColor(9,blue)&&
-    ReadHudColor(10,lightBlue)&&ReadHudColor(12,yellow)&&
-    ReadHudColor(6,red);
+   paletteReady=ReadHudColor(25,radarHealth)&&ReadHudColor(26,radarArmor)&&
+    ReadHudColor(27,radarDamage)&&ReadHudColor(10,lightBlue)&&
+    ReadHudColor(12,yellow)&&ReadHudColor(20,darkGreen)&&
+    ReadHudColor(11,darkBlue)&&ReadHudColor(14,darkYellow)&&
+    ReadHudColor(8,darkRed);
    lastPaletteSample=now;
   }
   if(paletteReady&&!paletteLogged) {
    char paletteLine[512]{};
    std::snprintf(paletteLine,sizeof(paletteLine),
-    "[GTa4StyleRadar] hud_palette=GET_HUD_COLOUR health_green=%u,%u,%u,%u armor_blue=%u,%u,%u,%u air_light_blue=%u,%u,%u,%u ability_yellow=%u,%u,%u,%u low_air_red=%u,%u,%u,%u\r\n",
-    unsigned(green.r),unsigned(green.g),unsigned(green.b),unsigned(green.a),
-    unsigned(blue.r),unsigned(blue.g),unsigned(blue.b),unsigned(blue.a),
-    unsigned(lightBlue.r),unsigned(lightBlue.g),unsigned(lightBlue.b),unsigned(lightBlue.a),
+    "[GTa4StyleRadar] hud_palette=GET_HUD_COLOUR radar_health=%u,%u,%u,%u radar_armour=%u,%u,%u,%u radar_damage=%u,%u,%u,%u ability_yellow=%u,%u,%u,%u air_light_blue=%u,%u,%u,%u trough_dark_green=%u,%u,%u,%u trough_dark_blue=%u,%u,%u,%u trough_dark_yellow=%u,%u,%u,%u trough_dark_red=%u,%u,%u,%u\r\n",
+    unsigned(radarHealth.r),unsigned(radarHealth.g),unsigned(radarHealth.b),unsigned(radarHealth.a),
+    unsigned(radarArmor.r),unsigned(radarArmor.g),unsigned(radarArmor.b),unsigned(radarArmor.a),
+    unsigned(radarDamage.r),unsigned(radarDamage.g),unsigned(radarDamage.b),unsigned(radarDamage.a),
     unsigned(yellow.r),unsigned(yellow.g),unsigned(yellow.b),unsigned(yellow.a),
-    unsigned(red.r),unsigned(red.g),unsigned(red.b),unsigned(red.a));
+    unsigned(lightBlue.r),unsigned(lightBlue.g),unsigned(lightBlue.b),unsigned(lightBlue.a),
+    unsigned(darkGreen.r),unsigned(darkGreen.g),unsigned(darkGreen.b),unsigned(darkGreen.a),
+    unsigned(darkBlue.r),unsigned(darkBlue.g),unsigned(darkBlue.b),unsigned(darkBlue.a),
+    unsigned(darkYellow.r),unsigned(darkYellow.g),unsigned(darkYellow.b),unsigned(darkYellow.a),
+    unsigned(darkRed.r),unsigned(darkRed.g),unsigned(darkRed.b),unsigned(darkRed.a));
    AppendRuntimeLog(g_owner,paletteLine);
    paletteLogged=true;
   }
@@ -270,7 +277,8 @@ void RunRadarStateSampler() {
          std::isfinite(maxArmor)&&maxHealth>100.0) {
        h=std::clamp((health-100.0)/(maxHealth-100.0),0.0,1.0);
        a=maxArmor>0.0?std::clamp(armor/maxArmor,0.0,1.0):0.0;
-       healthColor=radar::SelectHealthMeterColor(h,green,red);
+       healthColor=radar::SelectHealthMeterColor(h,radarHealth,radarDamage);
+       healthTrough=radar::SelectHealthMeterTroughColor(h,darkGreen,darkRed);
       }
      }
     underwaterContext=g_api.Invoke(kIsPedSwimmingUnderWater,{ped})!=0;
@@ -294,6 +302,9 @@ void RunRadarStateSampler() {
     if(underwaterContext)abilityReaderValid=false;
     underwaterContextPrevious=underwaterContext;
     thirdColor=underwaterContext?lightBlue:yellow;
+    thirdTrough=underwaterContext
+     ?radar::SelectAirMeterTroughColor(third,darkBlue,darkRed)
+     :darkYellow;
    } else {
     underwaterContext=false;
     underwaterContextPrevious=false;
@@ -390,7 +401,8 @@ void RunRadarStateSampler() {
      lastAppliedUnderwater=false;
     }
    }
-PublishRadarOverlayState(visible,h,a,third,healthColor,blue,thirdColor,separator,underwaterContext,red);
+PublishRadarOverlayState(visible,h,a,third,healthColor,radarArmor,thirdColor,separator,
+ healthTrough,darkBlue,thirdTrough,underwaterContext,radarDamage);
    if(now-lastMeterDiagnostic>=5000) {
     const double abilityReaderValue=abilityReaderValid?third:0.0;
     char meterLine[512]{};
