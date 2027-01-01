@@ -52,7 +52,7 @@ int main(){
         "alternate TLAD radardisc dimensions remain 256 by 256")||
     !Check(alternateRadardisc.HasUsableAlphaMask(),
         "alternate TLAD radardisc has a usable alpha mask")) return 1;
- // TLAD artwork is accepted as an RGBA asset here. Its alpha is not assumed\n // to contain the two concentric contours used by the canonical meter mask.\n gt4sr::assets::Rgba8Image blackRgb=ring; for(std::size_t i=0;i<blackRgb.pixels.size();i+=4){blackRgb.pixels[i]=0;blackRgb.pixels[i+1]=0;blackRgb.pixels[i+2]=0;}
+ // TLAD is validated as an RGBA artwork asset, not as the canonical meter mask.\n gt4sr::assets::Rgba8Image blackRgb=ring; for(std::size_t i=0;i<blackRgb.pixels.size();i+=4){blackRgb.pixels[i]=0;blackRgb.pixels[i+1]=0;blackRgb.pixels[i+2]=0;}
  double inner2=0.0,outer2=0.0;
  if(!Check(blackRgb.TryMeasureAlphaRingBandRatios(inner2,outer2)&&inner2==inner&&outer2==outer,"RGB values do not affect measured geometry")) return 1;
  gt4sr::assets::Rgba8Image invalid;
