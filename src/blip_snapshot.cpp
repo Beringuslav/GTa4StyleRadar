@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <utility>
 
 namespace gt4sr::runtime
 {
@@ -61,7 +60,7 @@ namespace gt4sr::runtime
         case BlipSnapshotStatus::NotAttempted: return "not_attempted";
         case BlipSnapshotStatus::Ready: return "ready";
         case BlipSnapshotStatus::ScriptHookVUnavailable: return "scripthookv_unavailable";
-        case BlipSnapshotStatus::InvalidActiveCount: return "invalid_active_count";
+        case BlipSnapshotStatus::InvalidSpriteId: return "invalid_sprite_id";
         case BlipSnapshotStatus::EnumerationIncomplete: return "enumeration_incomplete";
         default: return "unknown";
         }
@@ -81,7 +80,7 @@ namespace gt4sr::runtime
         }
         if (spriteId < 0)
         {
-            snapshot.status = BlipSnapshotStatus::InvalidActiveCount;
+            snapshot.status = BlipSnapshotStatus::InvalidSpriteId;
             return false;
         }
 
@@ -112,7 +111,13 @@ namespace gt4sr::runtime
                     return false;
                 }
 
-                snapshot.entries.push_back(ReadBlip(api, handle));
+                BlipSnapshotEntry entry = ReadBlip(api, handle);
+                if (entry.spriteId != spriteId)
+                {
+                    snapshot.status = BlipSnapshotStatus::EnumerationIncomplete;
+                    return false;
+                }
+                snapshot.entries.push_back(entry);
                 handle = static_cast<std::int32_t>(
                     api.Invoke(kGetNextBlipInfoId, {
                         static_cast<std::uint32_t>(spriteId) }));

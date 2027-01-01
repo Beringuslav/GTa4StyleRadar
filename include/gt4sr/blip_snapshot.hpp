@@ -25,7 +25,7 @@ namespace gt4sr::runtime
         NotAttempted,
         Ready,
         ScriptHookVUnavailable,
-        InvalidActiveCount,
+        InvalidSpriteId,
         EnumerationIncomplete
     };
 

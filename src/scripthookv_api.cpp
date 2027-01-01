@@ -166,12 +166,10 @@ namespace gt4sr::runtime
             return value;
         }
 
-        const std::uint32_t xBits = static_cast<std::uint32_t>(result[0]);
-        const std::uint32_t yBits = static_cast<std::uint32_t>(result[1]);
-        const std::uint32_t zBits = static_cast<std::uint32_t>(result[2]);
-        std::memcpy(&value.x, &xBits, sizeof(value.x));
-        std::memcpy(&value.y, &yBits, sizeof(value.y));
-        std::memcpy(&value.z, &zBits, sizeof(value.z));
+        // Script Hook V returns native structs as contiguous bytes in its
+        // result slots. Vector3 is three adjacent floats, not one float
+        // per 64-bit slot.
+        std::memcpy(&value, result, sizeof(value));
         return value;
     }
 

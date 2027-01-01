@@ -49,13 +49,6 @@ namespace
         g_arguments.push_back(value);
     }
 
-    std::uint64_t FloatBits(float value)
-    {
-        std::uint32_t bits = 0;
-        std::memcpy(&bits, &value, sizeof(bits));
-        return bits;
-    }
-
     PUINT64 MockNativeCall()
     {
         const std::uint64_t arg = g_arguments.empty() ? 0 : g_arguments[0];
@@ -71,7 +64,7 @@ namespace
             g_result[0] = (arg == 101 || arg == 202) ? 1 : 0;
             break;
         case kGetBlipSprite:
-            g_result[0] = arg == 101 ? 8 : 650;
+            g_result[0] = 650;
             break;
         case kGetBlipColour:
             g_result[0] = arg == 101 ? 5 : 42;
@@ -89,17 +82,11 @@ namespace
             g_result[0] = 4;
             break;
         case kGetBlipInfoIdCoord:
-            if (arg == 101)
             {
-                g_result[0] = FloatBits(123.5f);
-                g_result[1] = FloatBits(-456.25f);
-                g_result[2] = FloatBits(32.0f);
-            }
-            else
-            {
-                g_result[0] = FloatBits(-10.0f);
-                g_result[1] = FloatBits(20.0f);
-                g_result[2] = FloatBits(5.0f);
+                const ScriptHookVApi::Vector3 value = arg == 101
+                    ? ScriptHookVApi::Vector3{ 123.5f, -456.25f, 32.0f }
+                    : ScriptHookVApi::Vector3{ -10.0f, 20.0f, 5.0f };
+                std::memcpy(g_result.data(), &value, sizeof(value));
             }
             break;
         default:
@@ -131,7 +118,7 @@ int main()
     Check(CollectBlipsForSprite(api, 650, snapshot),
         "all active blips for an arbitrary sprite ID are collected");
     Check(snapshot.IsComplete(),
-        "snapshot count matches the game's active-blip count");
+        "the requested sprite query completes successfully");
     Check(snapshot.requestedSpriteId == 650 && snapshot.entries.size() == 2,
         "requested mod-selected sprite ID is retained without a fixed allowlist");
     Check(snapshot.entries[0].handle == 101 &&
@@ -159,7 +146,7 @@ int main()
         std::fabs(snapshot.entries[0].worldPosition.x - 123.5f) < 0.001f &&
         std::fabs(snapshot.entries[0].worldPosition.y + 456.25f) < 0.001f &&
         std::fabs(snapshot.entries[0].worldPosition.z - 32.0f) < 0.001f,
-        "Vector3 native results are decoded correctly");
+        "Vector3 native results are decoded from contiguous return bytes");
 
     Check(snapshot.entries.size() == 2 &&
         snapshot.entries[0].spriteId == 650 &&
