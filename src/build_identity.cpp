@@ -10,6 +10,8 @@
 #include <Windows.h>
 #include <winver.h>
 
+#include <vector>
+
 namespace
 {
     constexpr std::uint16_t kDosSignature = 0x5A4D;
@@ -104,7 +106,7 @@ namespace
 
 namespace gt4sr::runtime
 {
-    bool ReadMainModuleFileVersion(ExecutableFileVersion& version) noexcept
+    bool ReadMainModuleExecutableFileVersion(ExecutableFileVersion& version) noexcept
     {
         version = {};
         std::vector<wchar_t> modulePath(32768);

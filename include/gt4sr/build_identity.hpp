@@ -14,7 +14,7 @@ namespace gt4sr::runtime
         std::uint16_t revision = 0;
     };
 
-    bool ReadMainModuleFileVersion(ExecutableFileVersion& version) noexcept;
+    bool ReadMainModuleExecutableFileVersion(ExecutableFileVersion& version) noexcept;
 
     struct PeImageIdentity
     {

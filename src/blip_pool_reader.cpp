@@ -294,7 +294,7 @@ namespace gt4sr::runtime
         }
 
         ExecutableFileVersion version{};
-        if (ReadMainModuleFileVersion(version))
+        if (ReadMainModuleExecutableFileVersion(version))
         {
             SelectBlipPriorityOffset(
                 version.major, version.minor, version.build, version.revision,
