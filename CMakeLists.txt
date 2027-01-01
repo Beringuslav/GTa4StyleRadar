@@ -24,6 +24,7 @@ add_library(GTa4StyleRadar SHARED
     src/scripthookv_runtime_probe.cpp
     src/scripthookv_api.cpp
     src/blip_snapshot.cpp
+    src/blip_pool_reader.cpp
     src/scaleform_runtime_probe.cpp
     src/scaleform_native_calls.cpp
     src/radar_asset_paths.cpp
@@ -131,6 +132,17 @@ if(BUILD_TESTING)
     add_dependencies(GTa4StyleRadarScriptHookVApiTests GTa4StyleRadarScriptHookVApiFixture)
     target_compile_features(GTa4StyleRadarScriptHookVApiTests PRIVATE cxx_std_17)
     add_test(NAME GTa4StyleRadar.ScriptHookVApi COMMAND GTa4StyleRadarScriptHookVApiTests)
+
+    add_executable(GTa4StyleRadarBlipPoolReaderTests
+        tests/blip_pool_reader_tests.cpp
+        src/blip_pool_reader.cpp
+        src/pattern_scan.cpp
+        src/build_identity.cpp
+    )
+    target_include_directories(GTa4StyleRadarBlipPoolReaderTests PRIVATE include)
+    target_link_libraries(GTa4StyleRadarBlipPoolReaderTests PRIVATE Version)
+    target_compile_features(GTa4StyleRadarBlipPoolReaderTests PRIVATE cxx_std_17)
+    add_test(NAME GTa4StyleRadar.BlipPoolReader COMMAND GTa4StyleRadarBlipPoolReaderTests)
 
     add_executable(GTa4StyleRadarBlipSnapshotTests
         tests/blip_snapshot_tests.cpp

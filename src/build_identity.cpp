@@ -8,6 +8,7 @@
 #define NOMINMAX
 #endif
 #include <Windows.h>
+#include <winver.h>
 
 namespace
 {
@@ -103,6 +104,55 @@ namespace
 
 namespace gt4sr::runtime
 {
+    bool ReadMainModuleFileVersion(ExecutableFileVersion& version) noexcept
+    {
+        version = {};
+        std::vector<wchar_t> modulePath(32768);
+        const DWORD pathLength = GetModuleFileNameW(
+            nullptr, modulePath.data(), static_cast<DWORD>(modulePath.size()));
+        if (pathLength == 0 || pathLength >= modulePath.size())
+        {
+            return false;
+        }
+
+        DWORD ignored = 0;
+        const DWORD versionSize = GetFileVersionInfoSizeW(modulePath.data(), &ignored);
+        if (versionSize == 0)
+        {
+            return false;
+        }
+
+        std::vector<std::uint8_t> versionData(versionSize);
+        if (!GetFileVersionInfoW(
+            modulePath.data(), 0, versionSize, versionData.data()))
+        {
+            return false;
+        }
+
+        void* rawFixedInfo = nullptr;
+        UINT fixedInfoSize = 0;
+        if (!VerQueryValueW(
+            versionData.data(), L"\\",
+            &rawFixedInfo, &fixedInfoSize) ||
+            rawFixedInfo == nullptr ||
+            fixedInfoSize < sizeof(VS_FIXEDFILEINFO))
+        {
+            return false;
+        }
+
+        const auto* fixedInfo = static_cast<const VS_FIXEDFILEINFO*>(rawFixedInfo);
+        if (fixedInfo->dwSignature != VS_FFI_SIGNATURE)
+        {
+            return false;
+        }
+
+        version.major = HIWORD(fixedInfo->dwFileVersionMS);
+        version.minor = LOWORD(fixedInfo->dwFileVersionMS);
+        version.build = HIWORD(fixedInfo->dwFileVersionLS);
+        version.revision = LOWORD(fixedInfo->dwFileVersionLS);
+        return true;
+    }
+
     bool PeSectionView::IsExecutable() const noexcept
     {
         constexpr std::uint32_t imageScnMemExecute = 0x20000000;

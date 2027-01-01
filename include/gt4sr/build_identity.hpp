@@ -6,6 +6,16 @@
 
 namespace gt4sr::runtime
 {
+    struct ExecutableFileVersion
+    {
+        std::uint16_t major = 0;
+        std::uint16_t minor = 0;
+        std::uint16_t build = 0;
+        std::uint16_t revision = 0;
+    };
+
+    bool ReadMainModuleFileVersion(ExecutableFileVersion& version) noexcept;
+
     struct PeImageIdentity
     {
         std::uint16_t machine = 0;
