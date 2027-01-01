@@ -201,8 +201,107 @@ def _read_rect(data: bytes, pos: int) -> tuple[dict, int]:
     }, (bit_offset + 7) // 8)
 
 
+def _read_fill_style_entry(
+    code: int, payload: bytes, pos: int, fill_index: int, style_table_index: int
+) -> tuple[dict | None, int]:
+    color_size = 4 if code in (32, 83) else 3
+    if pos >= len(payload):
+        raise GfxParseError("truncated fill-style entry")
+    fill_type = payload[pos]
+    pos += 1
+    if fill_type == 0x00:
+        pos += color_size
+        result = None
+    elif fill_type in (0x10, 0x12, 0x13):
+        _, pos = _read_matrix(payload, pos)
+        if pos >= len(payload):
+            raise GfxParseError("truncated gradient fill")
+        gradient_header = payload[pos]
+        pos += 1
+        gradient_count = gradient_header & 0x0F
+        pos += gradient_count * (1 + color_size)
+        if fill_type == 0x13:
+            pos += 2
+        result = None
+    elif fill_type in (0x40, 0x41, 0x42, 0x43):
+        if pos + 2 > len(payload):
+            raise GfxParseError("truncated bitmap fill character ID")
+        bitmap_id = struct.unpack_from("<H", payload, pos)[0]
+        pos += 2
+        matrix, pos = _read_matrix(payload, pos)
+        result = {
+            "fill_index": fill_index,
+            "style_table_index": style_table_index,
+            "fill_type": fill_type,
+            "bitmap_character_id": bitmap_id,
+            "bitmap_matrix": matrix,
+        }
+    else:
+        raise GfxParseError(f"unsupported fill-style type 0x{fill_type:02X}")
+    if pos > len(payload):
+        raise GfxParseError("fill-style data exceeds DefineShape payload")
+    return result, pos
+
+
+def _read_fill_style_array(
+    code: int, payload: bytes, pos: int, style_table_index: int
+) -> tuple[list[dict], int]:
+    if pos >= len(payload):
+        raise GfxParseError("missing ShapeWithStyle fill-style array")
+    count = payload[pos]
+    pos += 1
+    if count == 0xFF and code >= 22:
+        if pos + 2 > len(payload):
+            raise GfxParseError("truncated extended fill-style count")
+        count = struct.unpack_from("<H", payload, pos)[0]
+        pos += 2
+    fills = []
+    for fill_index in range(count):
+        fill, pos = _read_fill_style_entry(
+            code, payload, pos, fill_index, style_table_index
+        )
+        if fill is not None:
+            fills.append(fill)
+    return fills, pos
+
+
+def _skip_line_style_array(code: int, payload: bytes, pos: int) -> int:
+    if pos >= len(payload):
+        raise GfxParseError("missing ShapeWithStyle line-style array")
+    count = payload[pos]
+    pos += 1
+    if count == 0xFF and code >= 22:
+        if pos + 2 > len(payload):
+            raise GfxParseError("truncated extended line-style count")
+        count = struct.unpack_from("<H", payload, pos)[0]
+        pos += 2
+    color_size = 4 if code in (32, 83) else 3
+    for _ in range(count):
+        if pos + 2 > len(payload):
+            raise GfxParseError("truncated line-style width")
+        pos += 2
+        if code == 83:
+            if pos + 2 > len(payload):
+                raise GfxParseError("truncated LineStyle2 flags")
+            flags = payload[pos]
+            join_style = (flags >> 4) & 0x03
+            has_fill = bool(flags & 0x08)
+            pos += 2
+            if has_fill:
+                _, pos = _read_fill_style_entry(code, payload, pos, 0, 0)
+            else:
+                pos += 4
+            if join_style == 2:
+                pos += 2
+        else:
+            pos += color_size
+        if pos > len(payload):
+            raise GfxParseError("line-style data exceeds DefineShape payload")
+    return pos
+
+
 def _shape_bitmap_fills(code: int, payload: bytes) -> list[dict] | None:
-    """Read bitmap FILLSTYLE records from DefineShape/2/3/4."""
+    """Read bitmap fills from initial and StateNewStyles fill-style arrays."""
     if code not in (2, 22, 32, 83):
         return None
     if len(payload) < 3:
@@ -215,53 +314,66 @@ def _shape_bitmap_fills(code: int, payload: bytes) -> list[dict] | None:
             raise GfxParseError("truncated DefineShape4 flags")
         pos += 1
 
-    if pos >= len(payload):
-        raise GfxParseError("missing ShapeWithStyle fill-style array")
-    count = payload[pos]
-    pos += 1
-    if count == 0xFF and code >= 22:
-        if pos + 2 > len(payload):
-            raise GfxParseError("truncated extended fill-style count")
-        count = struct.unpack_from("<H", payload, pos)[0]
-        pos += 2
+    fills, pos = _read_fill_style_array(code, payload, pos, 0)
+    pos = _skip_line_style_array(code, payload, pos)
+    bit_offset = pos * 8
+    num_fill_bits, bit_offset = _read_bits(payload, bit_offset, 4)
+    num_line_bits, bit_offset = _read_bits(payload, bit_offset, 4)
+    style_table_index = 0
+    record_count = 0
 
-    color_size = 4 if code in (32, 83) else 3
-    fills = []
-    for fill_index in range(count):
-        if pos >= len(payload):
-            raise GfxParseError("truncated fill-style entry")
-        fill_type = payload[pos]
-        pos += 1
-        if fill_type == 0x00:
-            pos += color_size
-        elif fill_type in (0x10, 0x12, 0x13):
-            _, pos = _read_matrix(payload, pos)
-            if pos >= len(payload):
-                raise GfxParseError("truncated gradient fill")
-            gradient_header = payload[pos]
-            pos += 1
-            gradient_count = gradient_header & 0x0F
-            pos += gradient_count * (1 + color_size)
-            if fill_type == 0x13:
-                pos += 2
-        elif fill_type in (0x40, 0x41, 0x42, 0x43):
-            if pos + 2 > len(payload):
-                raise GfxParseError("truncated bitmap fill character ID")
-            bitmap_id = struct.unpack_from("<H", payload, pos)[0]
-            pos += 2
-            matrix, pos = _read_matrix(payload, pos)
-            fills.append({
-                "fill_index": fill_index,
-                "fill_type": fill_type,
-                "bitmap_character_id": bitmap_id,
-                "bitmap_matrix": matrix,
-            })
+    while bit_offset < len(payload) * 8:
+        record_count += 1
+        if record_count > 1000000:
+            raise GfxParseError("shape record count exceeds safety limit")
+        type_flag, bit_offset = _read_bits(payload, bit_offset, 1)
+        if type_flag == 0:
+            state_new_styles, bit_offset = _read_bits(payload, bit_offset, 1)
+            state_line_style, bit_offset = _read_bits(payload, bit_offset, 1)
+            state_fill_style1, bit_offset = _read_bits(payload, bit_offset, 1)
+            state_fill_style0, bit_offset = _read_bits(payload, bit_offset, 1)
+            state_move_to, bit_offset = _read_bits(payload, bit_offset, 1)
+            if not any((state_new_styles, state_line_style, state_fill_style1,
+                        state_fill_style0, state_move_to)):
+                break
+            if state_move_to:
+                move_bits, bit_offset = _read_bits(payload, bit_offset, 5)
+                _, bit_offset = _read_signed_bits(payload, bit_offset, move_bits)
+                _, bit_offset = _read_signed_bits(payload, bit_offset, move_bits)
+            if state_fill_style0:
+                _, bit_offset = _read_bits(payload, bit_offset, num_fill_bits)
+            if state_fill_style1:
+                _, bit_offset = _read_bits(payload, bit_offset, num_fill_bits)
+            if state_line_style:
+                _, bit_offset = _read_bits(payload, bit_offset, num_line_bits)
+            if state_new_styles:
+                bit_offset = ((bit_offset + 7) // 8) * 8
+                style_pos = bit_offset // 8
+                style_table_index += 1
+                new_fills, style_pos = _read_fill_style_array(
+                    code, payload, style_pos, style_table_index
+                )
+                fills.extend(new_fills)
+                style_pos = _skip_line_style_array(code, payload, style_pos)
+                bit_offset = style_pos * 8
+                num_fill_bits, bit_offset = _read_bits(payload, bit_offset, 4)
+                num_line_bits, bit_offset = _read_bits(payload, bit_offset, 4)
         else:
-            raise GfxParseError(f"unsupported fill-style type 0x{fill_type:02X}")
-        if pos > len(payload):
-            raise GfxParseError("fill-style data exceeds DefineShape payload")
+            straight_flag, bit_offset = _read_bits(payload, bit_offset, 1)
+            num_bits, bit_offset = _read_bits(payload, bit_offset, 4)
+            num_bits += 2
+            if straight_flag:
+                general_line, bit_offset = _read_bits(payload, bit_offset, 1)
+                if general_line:
+                    _, bit_offset = _read_signed_bits(payload, bit_offset, num_bits)
+                    _, bit_offset = _read_signed_bits(payload, bit_offset, num_bits)
+                else:
+                    vertical_line, bit_offset = _read_bits(payload, bit_offset, 1)
+                    _, bit_offset = _read_signed_bits(payload, bit_offset, num_bits)
+            else:
+                for _ in range(4):
+                    _, bit_offset = _read_signed_bits(payload, bit_offset, num_bits)
     return fills
-
 
 def _placement_depth(code: int, payload: bytes) -> int | None:
     if code == 4 and len(payload) >= 4:

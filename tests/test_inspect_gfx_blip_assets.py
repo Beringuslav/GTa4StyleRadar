@@ -314,7 +314,11 @@ class GfxBlipAssetInspectorTests(unittest.TestCase):
         # MATRIX identity: no scale, no rotation, zero translation.
         identity_matrix = bytes([0])
         fill_styles = bytes([1, 0x40]) + struct.pack("<H", 3) + identity_matrix
-        shape_payload = struct.pack("<H", 12) + zero_rect + fill_styles
+        # Include the required empty line-style array and an EndShapeRecord.
+        shape_payload = (
+            struct.pack("<H", 12) + zero_rect + fill_styles
+            + bytes([0, 0, 0])
+        )
         external_image = (
             struct.pack("<IHHH", 3, 1, 1024, 1024)
             + bytes([3]) + b"foo"
@@ -335,6 +339,42 @@ class GfxBlipAssetInspectorTests(unittest.TestCase):
         self.assertEqual(fill["bitmap_resource_kind"], "external_image")
         self.assertEqual(fill["external_image"]["file_name"], "sheet.dds")
         self.assertEqual(fill["bitmap_matrix"]["scale_x"], 1.0)
+
+    def test_shape_bitmap_fill_links_added_by_state_new_styles(self):
+        zero_rect = bytes([0x08, 0x00])
+        identity_matrix = bytes([0])
+        # Initial fill/line arrays are empty; NumFillBits and NumLineBits are zero.
+        initial_styles = bytes([0, 0, 0])
+        # StateNewStyles record, byte alignment, then one bitmap fill style.
+        new_styles_record = bytes([0x40])
+        added_fill_styles = (
+            bytes([1, 0x40]) + struct.pack("<H", 3) + identity_matrix
+            + bytes([0, 0x10, 0x00])
+        )
+        shape_payload = (
+            struct.pack("<H", 12) + zero_rect + initial_styles
+            + new_styles_record + added_fill_styles
+        )
+        external_image = (
+            struct.pack("<IHHH", 3, 1, 1024, 1024)
+            + bytes([3]) + b"foo"
+            + bytes([9]) + b"sheet.dds"
+        )
+        report = inspect_gfx_bytes(gfx([
+            tag(2, shape_payload),
+            tag(1009, external_image),
+            tag(0, b""),
+        ]))
+        shape_entry = next(
+            item for item in report["shape_inventory"]
+            if item["character_id"] == 12
+        )
+        self.assertEqual(len(shape_entry["bitmap_fills"]), 1)
+        fill = shape_entry["bitmap_fills"][0]
+        self.assertEqual(fill["style_table_index"], 1)
+        self.assertEqual(fill["bitmap_character_id"], 3)
+        self.assertEqual(fill["bitmap_resource_kind"], "external_image")
+        self.assertEqual(fill["external_image"]["file_name"], "sheet.dds")
 
     def test_sprite_timeline_tracks_frame_labels_and_removed_shapes(self):
         def place_object2(character_id, depth):
