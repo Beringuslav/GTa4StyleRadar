@@ -486,7 +486,12 @@ int main()
                     NearlyEqual(layout.centerY / viewport[1],
                     1.0 - bigmapY - bigmapHeight * 0.5 +
                         kExpandedRadarVerticalOffsetRatio),
-                    "expanded radar applies the observed left/down alignment correction");
+                    "expanded radar applies the stronger left/down alignment correction");
+                if (NearlyEqual(viewport[0], 1920.0) &&
+                    NearlyEqual(viewport[1], 1080.0))
+                    Check(layout.centerX - layout.radius > 0.0 &&
+                        layout.centerX - layout.radius < 20.0,
+                        "expanded disc moves left to cover the exposed bigmap edge without leaving the Full HD screen");
             }
         }
         RadarArtworkLayout unchanged{};

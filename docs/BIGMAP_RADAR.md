@@ -14,8 +14,8 @@ rectangle (`x=-.003975, y=.022, w=.364, h=.460416666`), rather than the
 narrower and right-shifted `bigmap_mask` rectangle. Its circular artwork
 diameter is fitted to the shorter of the `bigmap` bounds' pixel width and
 pixel height. A small expanded-only alignment correction moves the disc
-left by 0.018 of the viewport width and down by 0.012 of the viewport height,
-matching the latest in-game placement report. The artwork remains circular;
+left by 0.038 of the viewport width and down by 0.012 of the viewport height,
+incorporating the latest request to cover the exposed left side of the bigmap. The artwork remains circular;
 the small-radar geometry is unchanged. These frontend coordinates are the
 user-provided reference values and remain subject to verification against
 the exact installed game build.

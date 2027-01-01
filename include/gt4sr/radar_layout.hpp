@@ -53,7 +53,7 @@ namespace gt4sr::radar
     // Expanded gameplay radar: anchor and size the disc from the complete
     // bigmap rectangle, then apply small alignment corrections based on the
     // observed in-game placement. The artwork remains a true pixel-space circle.
-    inline constexpr double kExpandedRadarHorizontalOffsetRatio = -0.018;
+    inline constexpr double kExpandedRadarHorizontalOffsetRatio = -0.038;
     inline constexpr double kExpandedRadarVerticalOffsetRatio = 0.012;
     inline bool BuildExpandedRadarArtworkLayout(
         double viewportWidth, double viewportHeight,
