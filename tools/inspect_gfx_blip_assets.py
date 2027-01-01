@@ -1513,6 +1513,33 @@ def inspect_gfx_bytes(
         for usage in shape["bitmap_fill_usage"]
         if "normalized_uv_bounds" in usage
     )
+    external_texture_reference_counts = {}
+    for fills in bitmap_fills_by_shape.values():
+        for fill in fills:
+            if fill.get("bitmap_resource_kind") == "external_image":
+                texture_id = fill["bitmap_character_id"]
+                external_texture_reference_counts[texture_id] = (
+                    external_texture_reference_counts.get(texture_id, 0) + 1
+                )
+    external_texture_usage = [
+        {
+            "texture_id": texture_id,
+            "file_name": external_images_by_id[texture_id]["file_name"],
+            "declared_width": external_images_by_id[texture_id]["declared_width"],
+            "declared_height": external_images_by_id[texture_id]["declared_height"],
+            "bitmap_fill_reference_count": reference_count,
+        }
+        for texture_id, reference_count in sorted(
+            external_texture_reference_counts.items()
+        )
+    ]
+    fill_style_type_counts = {}
+    for styles in shape_fill_styles_by_shape.values():
+        for style in styles:
+            fill_type = style["fill_type"]
+            fill_style_type_counts[fill_type] = (
+                fill_style_type_counts.get(fill_type, 0) + 1
+            )
 
     return {
         "gfx_version": data[3],
@@ -1566,6 +1593,14 @@ def inspect_gfx_bytes(
         ),
         "bitmap_fill_uv_mapping_count": bitmap_fill_uv_mapping_count,
         "uv_mapping_extracted": bitmap_fill_uv_mapping_count > 0,
+        "shape_fill_style_type_counts": fill_style_type_counts,
+        "bitmap_fill_external_texture_ids": sorted(
+            external_texture_reference_counts
+        ),
+        "bitmap_fill_external_texture_reference_counts": (
+            external_texture_reference_counts
+        ),
+        "bitmap_fill_external_texture_usage": external_texture_usage,
         "warnings": warnings,
     }
 
