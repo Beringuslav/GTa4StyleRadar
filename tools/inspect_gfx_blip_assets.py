@@ -202,7 +202,8 @@ def _read_rect(data: bytes, pos: int) -> tuple[dict, int]:
 
 
 def _read_fill_style_entry(
-    code: int, payload: bytes, pos: int, fill_index: int, style_table_index: int
+    code: int, payload: bytes, pos: int, fill_index: int, style_table_index: int,
+    global_fill_base: int = 0,
 ) -> tuple[dict | None, int]:
     color_size = 4 if code in (32, 83) else 3
     if pos >= len(payload):
@@ -232,6 +233,7 @@ def _read_fill_style_entry(
         result = {
             "fill_index": fill_index,
             "style_table_index": style_table_index,
+            "global_fill_index": global_fill_base + fill_index + 1,
             "fill_type": fill_type,
             "bitmap_character_id": bitmap_id,
             "bitmap_matrix": matrix,
@@ -244,8 +246,9 @@ def _read_fill_style_entry(
 
 
 def _read_fill_style_array(
-    code: int, payload: bytes, pos: int, style_table_index: int
-) -> tuple[list[dict], int]:
+    code: int, payload: bytes, pos: int, style_table_index: int,
+    global_fill_base: int = 0,
+) -> tuple[list[dict], int, int]:
     if pos >= len(payload):
         raise GfxParseError("missing ShapeWithStyle fill-style array")
     count = payload[pos]
@@ -258,11 +261,11 @@ def _read_fill_style_array(
     fills = []
     for fill_index in range(count):
         fill, pos = _read_fill_style_entry(
-            code, payload, pos, fill_index, style_table_index
+            code, payload, pos, fill_index, style_table_index, global_fill_base
         )
         if fill is not None:
             fills.append(fill)
-    return fills, pos
+    return fills, pos, count
 
 
 def _skip_line_style_array(code: int, payload: bytes, pos: int) -> int:
@@ -314,7 +317,7 @@ def _shape_bitmap_fills(code: int, payload: bytes) -> list[dict] | None:
             raise GfxParseError("truncated DefineShape4 flags")
         pos += 1
 
-    fills, pos = _read_fill_style_array(code, payload, pos, 0)
+    fills, pos, style_count = _read_fill_style_array(code, payload, pos, 0)
     pos = _skip_line_style_array(code, payload, pos)
     bit_offset = pos * 8
     num_fill_bits, bit_offset = _read_bits(payload, bit_offset, 4)
@@ -350,8 +353,8 @@ def _shape_bitmap_fills(code: int, payload: bytes) -> list[dict] | None:
                 bit_offset = ((bit_offset + 7) // 8) * 8
                 style_pos = bit_offset // 8
                 style_table_index += 1
-                new_fills, style_pos = _read_fill_style_array(
-                    code, payload, style_pos, style_table_index
+                new_fills, style_pos, _ = _read_fill_style_array(
+                    code, payload, style_pos, style_table_index, style_count
                 )
                 fills.extend(new_fills)
                 style_pos = _skip_line_style_array(code, payload, style_pos)
