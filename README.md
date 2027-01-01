@@ -29,52 +29,52 @@ The ASI must not patch or replace Scaleform movies at runtime. The repository in
 
 ## Required manual game-asset preparation before runtime testing
 
-Complete **both** operations below before any in-game runtime test. They prepare the gameplay HUD assets; the ASI does not perform either archive edit automatically or patch game archives at runtime. Keep backups of the original archives/files. Prefer the \`mods\` copies so the original game archives remain unchanged. Do not redistribute modified Rockstar archives.
+Complete **both** operations below before any in-game runtime test. They prepare the gameplay HUD assets; the ASI does not perform either archive edit automatically or patch game archives at runtime. Keep backups of the original archives/files. Prefer the `mods` copies so the original game archives remain unchanged. Do not redistribute modified Rockstar archives.
 
 ### 1. Install the modified gameplay minimap Scaleform
 
-The repository provides the modified gameplay Scaleform file at [\`assets/minimap.gfx\`](assets/minimap.gfx). It hides the original lower horizontal HUD bars. This is the intended and required way to remove those bars; do not add a second ASI mechanism to hide the same artwork. The file must be installed manually; the ASI does not patch or replace Scaleform movies at runtime.
+The repository provides the modified gameplay Scaleform file at [`assets/minimap.gfx`](assets/minimap.gfx). It hides the original lower horizontal HUD bars. This is the intended and required way to remove those bars; do not add a second ASI mechanism to hide the same artwork. The file must be installed manually; the ASI does not patch or replace Scaleform movies at runtime.
 
-With OpenIV and Edit Mode enabled, open \`scaleform_minimap.rpf\` and replace the existing \`minimap.gfx\` **inside** the archive. Use the path matching your installation:
+With OpenIV and Edit Mode enabled, open `scaleform_minimap.rpf` and replace the existing `minimap.gfx` **inside** the archive. Use the path matching your installation:
 
-**Using a \`mods\` folder:**
+**Using a `mods` folder:**
 
-\`\`\`text
+```text
 mods/update/update.rpf/x64/patch/data/cdimages/scaleform_minimap.rpf
-\`\`\`
+```
 
-**Using \`game-root\` files directly:**
+**Using `game-root` files directly:**
 
-\`\`\`text
+```text
 game-root/update/update.rpf/x64/patch/data/cdimages/scaleform_minimap.rpf
-\`\`\`
+```
 
-Do not place \`minimap.gfx\` beside the archive or in an extra folder inside it. Back up the original archive or file. These are alternative locations; use only the one matching your installation.
+Do not place `minimap.gfx` beside the archive or in an extra folder inside it. Back up the original archive or file. These are alternative locations; use only the one matching your installation.
 
-### 2. Replace the two gameplay radar masks in \`graphics.ytd\`
+### 2. Replace the two gameplay radar masks in `graphics.ytd`
 
-Both gameplay mask replacements are required: \`radarmasksm\` is used by the small gameplay radar and \`radarmasklg\` by the expanded gameplay radar. Replace only these two entries, using the matching images:
+Both gameplay mask replacements are required: `radarmasksm` is used by the small gameplay radar and `radarmasklg` by the expanded gameplay radar. Replace only these two entries, using the matching images:
 
-- \`radarmasksm\` ← \`assets/radarmasksm.png\` (small gameplay radar).
-- \`radarmasklg\` ← \`assets/radarmasklg.png\` (expanded gameplay radar).
+- `radarmasksm` ← `assets/radarmasksm.png` (small gameplay radar).
+- `radarmasklg` ← `assets/radarmasklg.png` (expanded gameplay radar).
 
 Use the archive location matching your installation:
 
 **With a mods folder (recommended):**
 
-\`\`\`text
+```text
 X:\GTA 5\mods\update\update.rpf\x64\textures\graphics.ytd
-\`\`\`
+```
 
 **Directly in the game archives (without a mods folder):**
 
-\`\`\`text
+```text
 X:\GTA 5\update\update.rpf\x64\textures\graphics.ytd
-\`\`\`
+```
 
-Here, \`X:\GTA 5\` is an example path. Back up the archive; prefer editing the \`mods\` copy. Do not replace the entire \`graphics.ytd\`; change only the two named entries and preserve every other texture. The PNGs are individual texture inputs, not a complete archive. The ASI does not perform these replacements.
+Here, `X:\GTA 5` is an example path. Back up the archive; prefer editing the `mods` copy. Do not replace the entire `graphics.ytd`; change only the two named entries and preserve every other texture. The PNGs are individual texture inputs, not a complete archive. The ASI does not perform these replacements.
 
-Do not modify \`minimap_main_map.gfx\`, \`pausemap\`, \`pausemap_mask\`, or any pause-menu map asset. These two masks are required gameplay preparation, but do not by themselves implement runtime clipping of map imagery, blips or GPS. Do not redistribute a modified Rockstar archive.
+Do not modify `minimap_main_map.gfx`, `pausemap`, `pausemap_mask`, or any pause-menu map asset. These two masks are required gameplay preparation, but do not by themselves implement runtime clipping of map imagery, blips or GPS. Do not redistribute a modified Rockstar archive.
 
 ## Inspect a target minimap Scaleform
 
