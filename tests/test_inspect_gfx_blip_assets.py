@@ -312,7 +312,7 @@ class GfxBlipAssetInspectorTests(unittest.TestCase):
         # RECT: Nbits=1 and four zero coordinates, byte-aligned.
         zero_rect = bytes([0x08, 0x00])
         # MATRIX identity: no scale, no rotation, zero translation.
-        identity_matrix = b"\\0"
+        identity_matrix = bytes([0])
         fill_styles = bytes([1, 0x40]) + struct.pack("<H", 3) + identity_matrix
         shape_payload = struct.pack("<H", 12) + zero_rect + fill_styles
         external_image = (
