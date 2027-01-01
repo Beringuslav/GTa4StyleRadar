@@ -112,8 +112,8 @@ class GfxBlipAssetInspectorTests(unittest.TestCase):
         ) + tag(1, b"") + tag(0, b"")
         exports = (
             struct.pack("<H", 2)
-            + struct.pack("<H", 10) + b"blipLayer\\0"
-            + struct.pack("<H", 11) + b"blipContainer\\0"
+            + struct.pack("<H", 10) + b"blipLayer" + bytes([0])
+            + struct.pack("<H", 11) + b"blipContainer" + bytes([0])
         )
         report = inspect_gfx_bytes(gfx([
             tag(39, layer_sprite),
