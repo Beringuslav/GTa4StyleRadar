@@ -28,6 +28,28 @@ Public minimap research identifies map tiles, roads, sea and terrain, player arr
 
 This is the content GTa4StyleRadar must preserve. Replacing it with a separately drawn map would risk losing original behavior and is not an acceptable shortcut.
 
+### Original GTA V blip texture atlases
+
+The user identified the original blip texture resources inside:
+
+`update/update.rpf/x64/patch/data/cdimages/scaleform_minimap.rpf/minimap.ytd`
+
+or the modded archive at:
+
+`mods/update/update.rpf/x64/patch/data/cdimages/scaleform_minimap.rpf/minimap.ytd`
+
+The three texture entries containing the original GTA V blip artwork are:
+
+- `blips_texturesheet_ng`
+- `blips_texturesheet_ng_2`
+- `blips_texturesheet_ng_3`
+
+These are texture sheets in the game's `minimap.ytd` dictionary, not separate per-icon image files. GTa4StyleRadar must use the original GTA V sheets; it must not substitute GTA IV/SA/VC artwork, create replacement icons, or split the sheets into a collection of hand-maintained individual icon assets.
+
+The atlas-to-sprite mapping remains an evidence task: identify the original definitions that associate each live GTA V blip sprite ID with the correct sheet and UV rectangle, then establish how the original game submits those sprites. Do not assume that a native sprite ID is itself a texture index or that atlas order corresponds to sprite IDs. The exact texture bytes and mapping metadata have not yet been inspected in this development environment, so no sheet dimensions, UV coordinates, or mapping are claimed as verified.
+
+This resource inventory does not authorize manually enumerating and repositioning blips. Preserve Rockstar's live blip lifecycle, filtering, priority, position/projection, sprite, colour, alpha, scale, rotation, off-screen indicators, and GPS behavior. The preferred solution remains a verified narrow integration with the original gameplay radar rendering and clipping path; any atlas-based rendering experiment must prove that it preserves those semantics and leaves the pause-menu map untouched.
+
 ### Minimap Scaleform presentation
 
 The minimap Scaleform movie (`minimap.gfx`) is reported to own UI elements around the map, including health, armor and special-ability bars; satnav turn arrow and distance panel; underwater air meter; and aircraft yoke and stall warning.
