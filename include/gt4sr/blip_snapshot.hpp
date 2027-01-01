@@ -21,9 +21,8 @@ namespace gt4sr::runtime
         bool scaleValid = false;
         std::int32_t displayId = -1;
         std::int32_t type = -1;
-        // Zero means no entity/pickup association for the corresponding native.
+        // Entity handle returned by GET_BLIP_INFO_ID_ENTITY_INDEX; zero means none.
         std::int32_t attachedEntityHandle = 0;
-        std::int32_t attachedPickupHandle = 0;
         ScriptHookVApi::Vector3 worldPosition{};
         bool worldPositionValid = false;
         bool spriteIdInCatalog = false;
