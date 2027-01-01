@@ -274,7 +274,7 @@ class GfxBlipAssetInspectorTests(unittest.TestCase):
         sprite_payload = struct.pack("<HH", 20, 2)
         sprite_payload += place_object2(12, 4)
         sprite_payload += tag(1, b"")
-        sprite_payload += tag(43, b"removed\\0")
+        sprite_payload += tag(43, b"removed\0")
         sprite_payload += tag(28, struct.pack("<H", 4))
         sprite_payload += tag(1, b"")
         sprite_payload += tag(0, b"")
