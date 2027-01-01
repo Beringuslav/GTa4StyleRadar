@@ -499,3 +499,18 @@ python tools/inspect_gfx_blip_assets.py assets/minimap.gfx --atlas-dir assets/gt
 ```
 
 This audit does not decode atlas UV rectangles, prove which game-side renderer consumes each image, or implement blip rendering. It records the actual names and symbol dependencies present in the user's modified GFX without inventing a native sprite-ID mapping.
+
+
+## Compiled modified-GFX blip and mask structure — binary audit
+
+This section is based on the repository's modified \`assets/minimap.gfx\` binary, not an original unmodified movie. The read-only inspector and its tests now record these structures:
+
+- The exported \`blipContainer\` symbol is character ID 125; its timeline contains \`blipLayer\` character ID 124.
+- The exported \`blipLayer\` symbol is character ID 124; its timeline contains child character ID 123.
+- The main minimap ActionScript bytecode contains references to \`CONTENT\`, \`mapMask\` and \`setMask\`.
+- The movie also retains the \`SET_MASK\` and \`MINIMAP_MASK\` identifiers. The source-level \`MINIMAP.as\` notes separately describe \`SET_MASK(maskMC)\` as storing the supplied clip in \`MINIMAP_MASK\`; this does not prove how the stored value is used.
+- The binary inspector verifies the above references and the \`blipContainer\` → \`blipLayer\` relationship after the release catalog patch.
+
+**Evidence boundary:** this confirms that the modified movie retains a blip display structure and mask-related ActionScript references. It does not prove that \`blipContainer\` is a child of \`CONTENT\`, identify the runtime source or geometry of \`mapMask\`, or establish that every icon, label and GPS element is clipped by that mask. The string \`mapMask\` is not currently identified as an exported symbol in the inspected movie's ExportAssets table. Do not equate \`mapMaskSquare\` or the \`radar_mask\` blip symbol with the gameplay mask without further evidence.
+
+The design consequence is to preserve the original blip containers, ordered \`Blips\` array, mask-related methods and external atlas references. Do not replace them with a separate D3D11 icon renderer or a guessed circular clip. The actual native-to-Scaleform handoff and active mask object remain under investigation.

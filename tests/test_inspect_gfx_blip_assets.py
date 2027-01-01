@@ -125,7 +125,7 @@ class GfxBlipAssetInspectorTests(unittest.TestCase):
         self.assertEqual(report["blip_layer_character_ids"], [10])
         self.assertEqual(report["blip_container_character_ids"], [11])
         self.assertTrue(report["blip_container_contains_blip_layer"])
-        self.assertTrue(report["minimap_content_mask_pipeline_present"])
+        self.assertTrue(report["minimap_content_mask_references_present"])
         self.assertEqual(
             report["minimap_content_mask_evidence"],
             ["CONTENT", "MINIMAP_MASK", "SET_MASK", "mapMask", "setMask"],
@@ -137,7 +137,7 @@ class GfxBlipAssetInspectorTests(unittest.TestCase):
         self.assertEqual(report["blip_layer_character_ids"], [124])
         self.assertEqual(report["blip_container_character_ids"], [125])
         self.assertTrue(report["blip_container_contains_blip_layer"])
-        self.assertTrue(report["minimap_content_mask_pipeline_present"])
+        self.assertTrue(report["minimap_content_mask_references_present"])
         self.assertEqual(
             report["minimap_content_mask_evidence"],
             ["CONTENT", "MINIMAP_MASK", "SET_MASK", "mapMask", "setMask"],

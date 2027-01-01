@@ -477,7 +477,7 @@ def inspect_gfx_bytes(
         "blip_layer_character_ids": blip_layer_ids,
         "blip_container_character_ids": blip_container_ids,
         "blip_container_contains_blip_layer": blip_container_contains_layer,
-        "minimap_content_mask_pipeline_present": minimap_content_mask_pipeline,
+        "minimap_content_mask_references_present": minimap_content_mask_pipeline,
         "minimap_content_mask_evidence": minimap_mask_evidence,
         "external_images": images,
         "blip_atlas_references": atlas_refs,
