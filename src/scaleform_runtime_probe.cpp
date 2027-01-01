@@ -8,7 +8,6 @@
 #include "gt4sr/special_ability_meter_reader.hpp"
 #include "gt4sr/blip_snapshot.hpp"
 #include "gt4sr/bigmap_state_reader.hpp"
-#include "gt4sr/minimap_component_controller.hpp"
 #include "gt4sr/radar_layout.hpp"
 #include <algorithm>
 #include <atomic>
@@ -106,10 +105,6 @@ bool ReadHudColor(int index,radar::Rgba8& color) noexcept {
 void RunRadarStateSampler() {
  BigMapStateReader bigMapReader;
  const BigMapStateStatus bigMapResolution=bigMapReader.Initialize();
- MinimapComponentController minimapComponents;
- ULONGLONG lastMinimapComponentResolve=0,lastMinimapComponentDiagnostic=0;
- bool minimapComponentStatusLogged=false;
- bool expandedMapGeometryLogged=false;
  char bigMapInitLine[256]{};
  std::snprintf(bigMapInitLine,sizeof(bigMapInitLine),
   "[GTa4StyleRadar] bigmap_state_source=IS_BIGMAP_ACTIVE_expandedRadar_pointer status=%s signature=33_C0_0F_57_C0_wildcard_0D\r\n",
@@ -153,50 +148,6 @@ void RunRadarStateSampler() {
   const ULONGLONG now=GetTickCount64();
   bool bigMapActive=false;
   const bool bigMapStateValid=bigMapReader.Read(bigMapActive);
-  if(!minimapComponents.IsAvailable()&&now-lastMinimapComponentResolve>=1000) {
-   minimapComponents.Initialize();
-   lastMinimapComponentResolve=now;
-  }
-  if(minimapComponents.IsAvailable()&&bigMapStateValid&&bigMapActive) {
-   const double viewportWidth=double(g_renderViewportWidth.load(std::memory_order_acquire));
-   const double viewportHeight=double(g_renderViewportHeight.load(std::memory_order_acquire));
-   const RadarOverlayAssetStatus assetStatus=GetRadarOverlayAssetStatus();
-   if(viewportWidth>0.0&&viewportHeight>0.0&&assetStatus.usable&&assetStatus.outerRadiusRatio>0.0) {
-    radar::RadarArtworkLayout discLayout{};
-    if(radar::BuildExpandedRadarArtworkLayout(viewportWidth,viewportHeight,
-       -.003975,.022,.364,.460416666,assetStatus.outerRadiusRatio,discLayout)) {
-     MinimapComponentLayout appliedLayout{};
-     if(minimapComponents.ApplyExpanded(viewportWidth,viewportHeight,
-        discLayout.centerX,discLayout.centerY,
-        discLayout.radius*assetStatus.outerRadiusRatio,appliedLayout)&&!expandedMapGeometryLogged) {
-      char geometryLine[640]{};
-      const auto& snapshot=minimapComponents.Snapshot();
-      std::snprintf(geometryLine,sizeof(geometryLine),
-       "[GTa4StyleRadar] bigmap_component_override=applied mode=IS_BIGMAP_ACTIVE only_component=bigmap posX=%.6f posY=%.6f sizeX=%.6f sizeY=%.6f mask_unchanged=1 mask_posX=%.6f mask_posY=%.6f mask_sizeX=%.6f mask_sizeY=%.6f blur_unchanged=1 blur_posX=%.6f blur_posY=%.6f blur_sizeX=%.6f blur_sizeY=%.6f\r\n",
-       appliedLayout.posX,appliedLayout.posY,appliedLayout.sizeX,appliedLayout.sizeY,
-       snapshot.bigmapMask.posX,snapshot.bigmapMask.posY,snapshot.bigmapMask.sizeX,snapshot.bigmapMask.sizeY,
-       snapshot.bigmapBlur.posX,snapshot.bigmapBlur.posY,snapshot.bigmapBlur.sizeX,snapshot.bigmapBlur.sizeY);
-      AppendRuntimeLog(g_owner,geometryLine);
-      expandedMapGeometryLogged=true;
-     }
-    }
-   }
-  } else {
-   if(minimapComponents.IsAvailable())minimapComponents.Restore();
-   expandedMapGeometryLogged=false;
-  }
-  if(minimapComponents.IsAvailable()&&!minimapComponentStatusLogged) {
-   const auto& snapshot=minimapComponents.Snapshot();
-   char componentLine[640]{};
-   std::snprintf(componentLine,sizeof(componentLine),
-    "[GTa4StyleRadar] minimap_component_array=available entries=%u bigmap=(%.6f,%.6f,%.6f,%.6f) bigmap_mask=(%.6f,%.6f,%.6f,%.6f) bigmap_blur=(%.6f,%.6f,%.6f,%.6f) pausemap_untouched=1\r\n",
-    MinimapComponentController::EntryCount,
-    snapshot.bigmap.posX,snapshot.bigmap.posY,snapshot.bigmap.sizeX,snapshot.bigmap.sizeY,
-    snapshot.bigmapMask.posX,snapshot.bigmapMask.posY,snapshot.bigmapMask.sizeX,snapshot.bigmapMask.sizeY,
-    snapshot.bigmapBlur.posX,snapshot.bigmapBlur.posY,snapshot.bigmapBlur.sizeX,snapshot.bigmapBlur.sizeY);
-   AppendRuntimeLog(g_owner,componentLine);
-   minimapComponentStatusLogged=true;
-  }
   if(now-lastPaletteSample>=250) {
    paletteReady=ReadHudColor(25,radarHealth)&&ReadHudColor(26,radarArmor)&&
     ReadHudColor(27,radarDamage)&&ReadHudColor(10,lightBlue)&&
@@ -492,15 +443,6 @@ PublishRadarOverlayState(visible,h,a,third,healthColor,radarArmor,thirdColor,sep
     AppendRuntimeLog(g_owner,renderLine);
     lastMeterDiagnostic=now;
    }
-  if(!minimapComponents.IsAvailable()&&!minimapComponentStatusLogged&&now-lastMinimapComponentDiagnostic>=5000) {
-   char componentLine[256]{};
-   std::snprintf(componentLine,sizeof(componentLine),
-    "[GTa4StyleRadar] minimap_component_array=unavailable status=%s\r\n",
-    MinimapComponentController::StatusName(minimapComponents.Status()));
-   AppendRuntimeLog(g_owner,componentLine);
-   minimapComponentStatusLogged=true;
-   lastMinimapComponentDiagnostic=now;
-  }
   if(!kGameplayRingEnabled&&!logged) {
    AppendRuntimeLog(g_owner,"[GTa4StyleRadar] gameplay_ring_overlay=disabled_by_development_gate original_minimap_map_and_unrelated_hud_preserved=1 original_meter_suppression=enabled\r\n");
    logged=true;
