@@ -1459,6 +1459,12 @@ def inspect_gfx_bytes(
     root_timeline_usage_observed_count = sum(
         item["root_timeline_usage_observed"] for item in shape_inventory
     )
+    bitmap_fill_uv_mapping_count = sum(
+        1
+        for shape in shape_inventory
+        for usage in shape["bitmap_fill_usage"]
+        if "normalized_uv_bounds" in usage
+    )
 
     return {
         "gfx_version": data[3],
@@ -1482,7 +1488,7 @@ def inspect_gfx_bytes(
             len(shape_inventory) - root_timeline_usage_observed_count
         ),
         "shape_inventory": shape_inventory,
-        "shape_usage_scope": "root and nested per-frame display-list snapshots, placement updates, removals, frame labels, and nested sprite ancestry are traced; shape definitions are explicitly marked when usage is observed or not observed in the parsed root timeline; local placement matrices are decoded and composed through nested sprite ancestors and root-timeline placements; local SWF color transforms are decoded and composed through nested sprite ancestors and root-timeline placements; bitmap fill records expose referenced bitmap/texture IDs, bitmap matrices, per-fill straight/curved edge geometry in local twip coordinates, and inverse-matrix texture-pixel paths with normalized UV bounds where external texture dimensions are known; mask inheritance, exact atlas UV extraction, and complete renderer-state reconstruction remain unimplemented",
+        "shape_usage_scope": "root and nested per-frame display-list snapshots, placement updates, removals, frame labels, and nested sprite ancestry are traced; shape definitions are explicitly marked when usage is observed or not observed in the parsed root timeline; local placement matrices are decoded and composed through nested sprite ancestors and root-timeline placements; local SWF color transforms are decoded and composed through nested sprite ancestors and root-timeline placements; bitmap fill records expose referenced bitmap/texture IDs, bitmap matrices, per-fill straight/curved edge geometry in local twip coordinates, and inverse-matrix texture-pixel paths with normalized UV bounds where external texture dimensions are known; parent placement transforms are not yet composed into UV paths, mask inheritance and complete renderer-state reconstruction remain unimplemented",
         "root_timeline_character_instances": root_timeline_children,
         "root_timeline_frames": root_timeline_frames,
         "root_timeline_events": root_timeline_events,
@@ -1507,7 +1513,8 @@ def inspect_gfx_bytes(
             if array is not None and blips_as_source is None
             else ("ordered Blips.as source array" if array is not None else None)
         ),
-        "uv_mapping_extracted": False,
+        "bitmap_fill_uv_mapping_count": bitmap_fill_uv_mapping_count,
+        "uv_mapping_extracted": bitmap_fill_uv_mapping_count > 0,
         "warnings": warnings,
     }
 
