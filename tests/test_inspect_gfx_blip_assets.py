@@ -239,6 +239,8 @@ class GfxBlipAssetInspectorTests(unittest.TestCase):
             shape,
             sprite(11, 12, 4),
             sprite(10, 11, 2),
+            tag(26, bytes([0x06]) + struct.pack("<HH", 1, 10)),
+            tag(1, b""),
             tag(0, b""),
         ]))
         shape_entry = next(
@@ -258,6 +260,12 @@ class GfxBlipAssetInspectorTests(unittest.TestCase):
             [step["depth"] for step in nested[0]["placement_path"]],
             [2, 4],
         )
+        root_paths = [
+            item for item in shape_entry["root_timeline_nested_paths"]
+            if item["root_sprite_character_id"] == 10
+        ]
+        self.assertEqual(len(root_paths), 1)
+        self.assertEqual(root_paths[0]["root_timeline_frame_index"], 1)
 
     def test_malformed_tag_length_is_rejected(self):
         malformed = b"GFX" + bytes([10]) + struct.pack("<I", 15) + b"\0" + struct.pack("<HH", 0, 1) + struct.pack("<HI", (1009 << 6) | 63, 100)

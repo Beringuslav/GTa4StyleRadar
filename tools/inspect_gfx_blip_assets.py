@@ -109,30 +109,124 @@ def _placed_character(code: int, payload: bytes) -> dict | None:
     return None
 
 
+def _placement_depth(code: int, payload: bytes) -> int | None:
+    if code == 4 and len(payload) >= 4:
+        return struct.unpack_from("<H", payload, 2)[0]
+    if code == 26 and len(payload) >= 3:
+        return struct.unpack_from("<H", payload, 1)[0]
+    if code == 70 and len(payload) >= 4:
+        return struct.unpack_from("<H", payload, 2)[0]
+    return None
+
+
+def _timeline(tags):
+    """Capture ordered display-list state at each ShowFrame boundary."""
+    display_list = {}
+    children, events, frames = [], [], []
+    pending_labels = []
+    frame_index = 1
+
+    for code, payload, _ in tags:
+        placed = _placed_character(code, payload) if code in (4, 26, 70) else None
+        if code in (4, 26, 70):
+            depth = _placement_depth(code, payload)
+            if depth is None:
+                continue
+            if placed is not None:
+                child = {"depth": placed["depth"], "character_id": placed["character_id"]}
+                children.append(child)
+                display_list[depth] = {
+                    **child,
+                    "updates": [],
+                }
+                events.append({
+                    "type": "place",
+                    "frame_index": frame_index,
+                    "tag_code": code,
+                    **child,
+                })
+            elif depth in display_list:
+                update = {
+                    "tag_code": code,
+                    "payload_size": len(payload),
+                    "flags": payload[0],
+                    "flags2": payload[1] if code == 70 and len(payload) > 1 else None,
+                }
+                display_list[depth]["updates"].append(update)
+                events.append({
+                    "type": "update",
+                    "frame_index": frame_index,
+                    "depth": depth,
+                    **update,
+                })
+        elif code == 5 and len(payload) >= 4:
+            character_id, depth = struct.unpack_from("<HH", payload, 0)
+            current = display_list.get(depth)
+            if current is not None and current["character_id"] == character_id:
+                del display_list[depth]
+            events.append({
+                "type": "remove",
+                "frame_index": frame_index,
+                "tag_code": code,
+                "depth": depth,
+                "character_id": character_id,
+            })
+        elif code == 28 and len(payload) >= 2:
+            depth = struct.unpack_from("<H", payload, 0)[0]
+            display_list.pop(depth, None)
+            events.append({
+                "type": "remove",
+                "frame_index": frame_index,
+                "tag_code": code,
+                "depth": depth,
+            })
+        elif code == 43 and payload:
+            label, _ = _c_string(payload, 0, len(payload))
+            pending_labels.append(label)
+            events.append({
+                "type": "frame_label",
+                "frame_index": frame_index,
+                "label": label,
+            })
+        elif code == 1:
+            frames.append({
+                "frame_index": frame_index,
+                "labels": list(pending_labels),
+                "display_list": [
+                    {**item, "updates": list(item["updates"])}
+                    for _, item in sorted(display_list.items())
+                ],
+            })
+            events.append({"type": "show_frame", "frame_index": frame_index})
+            pending_labels.clear()
+            frame_index += 1
+
+    if display_list and not frames:
+        frames.append({
+            "frame_index": frame_index,
+            "labels": list(pending_labels),
+            "display_list": [
+                {**item, "updates": list(item["updates"])}
+                for _, item in sorted(display_list.items())
+            ],
+        })
+    return children, frames, events
+
+
 def _sprite(payload: bytes) -> dict:
     if len(payload) < 4:
         raise GfxParseError("truncated DefineSprite")
     char_id, frames = struct.unpack_from("<HH", payload, 0)
-    pos, children = 4, []
-    while pos + 2 <= len(payload):
-        head = struct.unpack_from("<H", payload, pos)[0]
-        pos += 2
-        code, length = head >> 6, head & 0x3F
-        if length == 0x3F:
-            if pos + 4 > len(payload):
-                raise GfxParseError("truncated nested tag length")
-            length = struct.unpack_from("<I", payload, pos)[0]
-            pos += 4
-        end = pos + length
-        if end > len(payload):
-            raise GfxParseError("nested tag overruns DefineSprite")
-        child = _placed_character(code, payload[pos:end])
-        if child is not None:
-            children.append(child)
-        pos = end
-        if code == 0:
-            break
-    return {"character_id": char_id, "frame_count": frames, "children": children}
+    children, timeline_frames, timeline_events = _timeline(
+        list(_nested_tags(payload, 4))
+    )
+    return {
+        "character_id": char_id,
+        "frame_count": frames,
+        "children": children,
+        "timeline_frames": timeline_frames,
+        "timeline_events": timeline_events,
+    }
 
 
 def _blips_as_names(source: str) -> list[str]:
@@ -498,12 +592,9 @@ def inspect_gfx_bytes(
     counts = Counter(code for code, _, _ in parsed)
     exports, classes, images = [], [], []
     sprites, definitions = {}, {}
-    root_timeline_children = []
+    root_timeline_children, root_timeline_frames, root_timeline_events = _timeline(parsed)
 
     for code, payload, _ in parsed:
-        root_child = _placed_character(code, payload)
-        if root_child is not None:
-            root_timeline_children.append(root_child)
         if code == 56:
             exports.extend(_name_table(payload))
         elif code == 76:
@@ -514,7 +605,7 @@ def inspect_gfx_bytes(
             item = _sprite(payload)
             sprites[item["character_id"]] = item
             definitions[item["character_id"]] = "sprite"
-        elif code in (2, 22, 32, 83) and len(payload) >= 2:
+        elif code in (2, 22, 32, 46, 83, 84) and len(payload) >= 2:
             definitions[struct.unpack_from("<H", payload, 0)[0]] = "shape"
         elif code in (6, 20, 21, 35, 36, 90) and len(payload) >= 2:
             definitions[struct.unpack_from("<H", payload, 0)[0]] = "bitmap"
@@ -622,28 +713,59 @@ def inspect_gfx_bytes(
                 })
 
     def shape_paths_from_sprite(sprite_id: int, path: list[dict], ancestors: set[int]):
-        """Walk nested DefineSprite placements without looping on malformed cycles."""
+        """Walk active per-frame DefineSprite display lists without looping on cycles."""
         if sprite_id in ancestors:
             return
         sprite = sprites.get(sprite_id)
         if sprite is None:
             return
         next_ancestors = ancestors | {sprite_id}
-        for child in sprite["children"]:
+        for frame in sprite["timeline_frames"]:
+            for child in frame["display_list"]:
+                child_id = child["character_id"]
+                step = {
+                    "sprite_character_id": sprite_id,
+                    "sprite_export_names": exported_names_by_id.get(sprite_id, []),
+                    "frame_index": frame["frame_index"],
+                    "depth": child["depth"],
+                    "character_id": child_id,
+                    "character_export_names": exported_names_by_id.get(child_id, []),
+                    "character_kind": definitions.get(child_id, "external_or_unresolved"),
+                    "updates": child["updates"],
+                }
+                next_path = path + [step]
+                if definitions.get(child_id) == "shape":
+                    yield next_path
+                elif child_id in sprites:
+                    yield from shape_paths_from_sprite(child_id, next_path, next_ancestors)
+
+    root_timeline_nested_paths_by_shape = defaultdict(list)
+    root_timeline_direct_shapes_by_id = defaultdict(list)
+    for root_frame in root_timeline_frames:
+        for child in root_frame["display_list"]:
             child_id = child["character_id"]
-            step = {
-                "sprite_character_id": sprite_id,
-                "sprite_export_names": exported_names_by_id.get(sprite_id, []),
-                "depth": child["depth"],
-                "character_id": child_id,
-                "character_export_names": exported_names_by_id.get(child_id, []),
-                "character_kind": definitions.get(child_id, "external_or_unresolved"),
-            }
-            next_path = path + [step]
             if definitions.get(child_id) == "shape":
-                yield next_path
+                root_timeline_direct_shapes_by_id[child_id].append({
+                    "frame_index": root_frame["frame_index"],
+                    "depth": child["depth"],
+                })
             elif child_id in sprites:
-                yield from shape_paths_from_sprite(child_id, next_path, next_ancestors)
+                root_step = {
+                    "root_timeline_frame_index": root_frame["frame_index"],
+                    "depth": child["depth"],
+                    "character_id": child_id,
+                    "character_export_names": exported_names_by_id.get(child_id, []),
+                }
+                for nested_path in shape_paths_from_sprite(child_id, [], set()):
+                    root_timeline_nested_paths_by_shape[
+                        nested_path[-1]["character_id"]
+                    ].append({
+                        "root_timeline_frame_index": root_frame["frame_index"],
+                        "root_sprite_character_id": child_id,
+                        "root_sprite_export_names": exported_names_by_id.get(child_id, []),
+                        "root_placement": root_step,
+                        "placement_path": nested_path,
+                    })
 
     shape_inventory = []
     for character_id, kind in sorted(definitions.items()):
@@ -663,10 +785,8 @@ def inspect_gfx_bytes(
             "export_names": exported_names_by_id.get(character_id, []),
             "direct_sprite_instances": direct_shape_parents.get(character_id, []),
             "nested_sprite_paths": nested_paths,
-            "root_timeline_instances": [
-                child for child in root_timeline_children
-                if child["character_id"] == character_id
-            ],
+            "root_timeline_instances": root_timeline_direct_shapes_by_id.get(character_id, []),
+            "root_timeline_nested_paths": root_timeline_nested_paths_by_shape.get(character_id, []),
         })
 
     return {
@@ -687,8 +807,10 @@ def inspect_gfx_bytes(
         "external_images": images,
         "shape_definition_count": len(shape_inventory),
         "shape_inventory": shape_inventory,
-        "shape_usage_scope": "nested DefineSprite placement paths are traced; root timeline and nested timeline frame-state resolution, transforms, and removal/replacement state are not inferred",
+        "shape_usage_scope": "root and nested per-frame display-list snapshots, placement updates, removals, frame labels, and nested sprite ancestry are traced; matrix/color-transform decoding and texture UV extraction remain unimplemented",
         "root_timeline_character_instances": root_timeline_children,
+        "root_timeline_frames": root_timeline_frames,
+        "root_timeline_events": root_timeline_events,
         "blip_atlas_references": atlas_refs,
         "repository_atlas_files": repo_files,
         "unmatched_gfx_atlas_references": sorted(referenced - tracked),

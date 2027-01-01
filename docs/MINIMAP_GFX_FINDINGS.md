@@ -501,6 +501,10 @@ python tools/inspect_gfx_blip_assets.py assets/minimap.gfx --atlas-dir assets/gt
 This audit does not decode atlas UV rectangles, prove which game-side renderer consumes each image, or implement blip rendering. It records the actual names and symbol dependencies present in the user's modified GFX without inventing a native sprite-ID mapping.
 
 
+## Expanded shape/timeline inventory (2027-01-01)
+
+The read-only inspector now snapshots the root timeline and each parsed `DefineSprite` display list at every `ShowFrame`. It records frame labels, character placements, update-only placement tags, and removals, then follows nested sprites to identify which shape definitions are reachable from the root timeline. Static and morph-shape definitions are both included. These paths preserve frame indices and display-list depths; they do not yet decode matrices, colour transforms, mask inheritance, or atlas UVs, and they are not proof that a symbol is visible in every game state.
+
 ## Compiled modified-GFX blip and mask structure — binary audit
 
 This section is based on the repository's modified \`assets/minimap.gfx\` binary, not an original unmodified movie. The read-only inspector and its tests now record these structures:
