@@ -303,8 +303,10 @@ def _skip_line_style_array(code: int, payload: bytes, pos: int) -> int:
     return pos
 
 
-def _shape_bitmap_fills(code: int, payload: bytes) -> list[dict] | None:
-    """Read bitmap fills from initial and StateNewStyles fill-style arrays."""
+def _shape_bitmap_fills(
+    code: int, payload: bytes
+) -> tuple[list[dict], list[dict]] | None:
+    """Read bitmap fills and the shape edges that actually use those fills."""
     if code not in (2, 22, 32, 83):
         return None
     if len(payload) < 3:
@@ -319,10 +321,18 @@ def _shape_bitmap_fills(code: int, payload: bytes) -> list[dict] | None:
 
     fills, pos, style_count = _read_fill_style_array(code, payload, pos, 0)
     pos = _skip_line_style_array(code, payload, pos)
+    bitmap_fill_by_index = {
+        item["global_fill_index"]: item for item in fills
+    }
+    usage_by_index = {}
     bit_offset = pos * 8
     num_fill_bits, bit_offset = _read_bits(payload, bit_offset, 4)
     num_line_bits, bit_offset = _read_bits(payload, bit_offset, 4)
     style_table_index = 0
+    active_fill0 = 0
+    active_fill1 = 0
+    current_x = 0
+    current_y = 0
     record_count = 0
 
     while bit_offset < len(payload) * 8:
@@ -341,12 +351,20 @@ def _shape_bitmap_fills(code: int, payload: bytes) -> list[dict] | None:
                 break
             if state_move_to:
                 move_bits, bit_offset = _read_bits(payload, bit_offset, 5)
-                _, bit_offset = _read_signed_bits(payload, bit_offset, move_bits)
-                _, bit_offset = _read_signed_bits(payload, bit_offset, move_bits)
+                current_x, bit_offset = _read_signed_bits(
+                    payload, bit_offset, move_bits
+                )
+                current_y, bit_offset = _read_signed_bits(
+                    payload, bit_offset, move_bits
+                )
             if state_fill_style0:
-                _, bit_offset = _read_bits(payload, bit_offset, num_fill_bits)
+                active_fill0, bit_offset = _read_bits(
+                    payload, bit_offset, num_fill_bits
+                )
             if state_fill_style1:
-                _, bit_offset = _read_bits(payload, bit_offset, num_fill_bits)
+                active_fill1, bit_offset = _read_bits(
+                    payload, bit_offset, num_fill_bits
+                )
             if state_line_style:
                 _, bit_offset = _read_bits(payload, bit_offset, num_line_bits)
             if state_new_styles:
@@ -357,6 +375,9 @@ def _shape_bitmap_fills(code: int, payload: bytes) -> list[dict] | None:
                     code, payload, style_pos, style_table_index, style_count
                 )
                 fills.extend(new_fills)
+                bitmap_fill_by_index.update({
+                    item["global_fill_index"]: item for item in new_fills
+                })
                 style_count += new_style_count
                 style_pos = _skip_line_style_array(code, payload, style_pos)
                 bit_offset = style_pos * 8
@@ -366,18 +387,81 @@ def _shape_bitmap_fills(code: int, payload: bytes) -> list[dict] | None:
             straight_flag, bit_offset = _read_bits(payload, bit_offset, 1)
             num_bits, bit_offset = _read_bits(payload, bit_offset, 4)
             num_bits += 2
+            start = {"x_twips": current_x, "y_twips": current_y}
             if straight_flag:
                 general_line, bit_offset = _read_bits(payload, bit_offset, 1)
                 if general_line:
-                    _, bit_offset = _read_signed_bits(payload, bit_offset, num_bits)
-                    _, bit_offset = _read_signed_bits(payload, bit_offset, num_bits)
+                    delta_x, bit_offset = _read_signed_bits(
+                        payload, bit_offset, num_bits
+                    )
+                    delta_y, bit_offset = _read_signed_bits(
+                        payload, bit_offset, num_bits
+                    )
                 else:
                     vertical_line, bit_offset = _read_bits(payload, bit_offset, 1)
-                    _, bit_offset = _read_signed_bits(payload, bit_offset, num_bits)
+                    delta, bit_offset = _read_signed_bits(
+                        payload, bit_offset, num_bits
+                    )
+                    delta_x, delta_y = (
+                        (0, delta) if vertical_line else (delta, 0)
+                    )
+                current_x += delta_x
+                current_y += delta_y
+                edge = {
+                    "kind": "straight",
+                    "start": start,
+                    "end": {"x_twips": current_x, "y_twips": current_y},
+                }
             else:
-                for _ in range(4):
-                    _, bit_offset = _read_signed_bits(payload, bit_offset, num_bits)
-    return fills
+                control_dx, bit_offset = _read_signed_bits(
+                    payload, bit_offset, num_bits
+                )
+                control_dy, bit_offset = _read_signed_bits(
+                    payload, bit_offset, num_bits
+                )
+                anchor_dx, bit_offset = _read_signed_bits(
+                    payload, bit_offset, num_bits
+                )
+                anchor_dy, bit_offset = _read_signed_bits(
+                    payload, bit_offset, num_bits
+                )
+                control = {
+                    "x_twips": current_x + control_dx,
+                    "y_twips": current_y + control_dy,
+                }
+                current_x = control["x_twips"] + anchor_dx
+                current_y = control["y_twips"] + anchor_dy
+                edge = {
+                    "kind": "curved",
+                    "start": start,
+                    "control": control,
+                    "end": {"x_twips": current_x, "y_twips": current_y},
+                }
+
+            for side, style_index in (
+                ("fill0", active_fill0), ("fill1", active_fill1)
+            ):
+                fill = bitmap_fill_by_index.get(style_index)
+                if fill is None:
+                    continue
+                usage = usage_by_index.setdefault(style_index, {
+                    "global_fill_index": style_index,
+                    "style_table_index": fill["style_table_index"],
+                    "fill_index": fill["fill_index"],
+                    "edge_count": 0,
+                    "straight_edge_count": 0,
+                    "curved_edge_count": 0,
+                    "edges": [],
+                    "edges_truncated": False,
+                })
+                usage["edge_count"] += 1
+                usage[f"{edge['kind']}_edge_count"] += 1
+                if len(usage["edges"]) < 4096:
+                    usage["edges"].append({**edge, "fill_side": side})
+                else:
+                    usage["edges_truncated"] = True
+
+    return fills, list(usage_by_index.values())
 
 def _placement_depth(code: int, payload: bytes) -> int | None:
     if code == 4 and len(payload) >= 4:
@@ -866,7 +950,7 @@ def inspect_gfx_bytes(
     counts = Counter(code for code, _, _ in parsed)
     exports, classes, images = [], [], []
     sprites, definitions = {}, {}
-    bitmap_fills_by_shape, shape_fill_errors = {}, {}
+    bitmap_fills_by_shape, bitmap_fill_usage_by_shape, shape_fill_errors = {}, {}, {}
     root_timeline_children, root_timeline_frames, root_timeline_events = _timeline(parsed)
 
     for code, payload, _ in parsed:
@@ -884,9 +968,11 @@ def inspect_gfx_bytes(
             shape_id = struct.unpack_from("<H", payload, 0)[0]
             definitions[shape_id] = "shape"
             try:
-                fills = _shape_bitmap_fills(code, payload)
-                if fills is not None:
+                parsed_fills = _shape_bitmap_fills(code, payload)
+                if parsed_fills is not None:
+                    fills, fill_usage = parsed_fills
                     bitmap_fills_by_shape[shape_id] = fills
+                    bitmap_fill_usage_by_shape[shape_id] = fill_usage
             except GfxParseError as exc:
                 shape_fill_errors[shape_id] = str(exc)
         elif code in (6, 20, 21, 35, 36, 90) and len(payload) >= 2:
@@ -1135,6 +1221,7 @@ def inspect_gfx_bytes(
             "direct_sprite_instances": direct_shape_parents.get(character_id, []),
             "nested_sprite_paths": nested_paths,
             "bitmap_fills": bitmap_fills_by_shape.get(character_id, []),
+            "bitmap_fill_usage": bitmap_fill_usage_by_shape.get(character_id, []),
             "bitmap_fill_parse_error": shape_fill_errors.get(character_id),
             "root_timeline_instances": root_direct_instances,
             "root_timeline_nested_paths": root_nested_paths,

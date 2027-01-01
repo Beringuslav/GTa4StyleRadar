@@ -308,6 +308,57 @@ class GfxBlipAssetInspectorTests(unittest.TestCase):
             -2.0,
         )
 
+    def test_bitmap_fill_usage_records_shape_edge_geometry(self):
+        def pack_bits(bit_string):
+            padded = bit_string + "0" * ((8 - len(bit_string) % 8) % 8)
+            return bytes(
+                int(padded[index:index + 8], 2)
+                for index in range(0, len(padded), 8)
+            )
+
+        zero_rect = bytes([0x08, 0x00])
+        identity_matrix = bytes([0])
+        fill_styles = bytes([1, 0x40]) + struct.pack("<H", 3) + identity_matrix
+        # Set fillStyle1=1, move to (0,0), draw a one-twip horizontal edge,
+        # then terminate the shape records.
+        shape_records = pack_bits(
+            "000101" + "00001" + "0" + "1"
+            + "11" + "0000" + "1" + "01" + "00"
+            + "000000"
+        )
+        shape_payload = (
+            struct.pack("<H", 12) + zero_rect + fill_styles
+            + bytes([0, 0x10]) + shape_records
+        )
+        external_image = (
+            struct.pack("<IHHH", 3, 1, 1024, 1024)
+            + bytes([3]) + b"foo"
+            + bytes([9]) + b"sheet.dds"
+        )
+        report = inspect_gfx_bytes(gfx([
+            tag(2, shape_payload),
+            tag(1009, external_image),
+            tag(0, b""),
+        ]))
+        shape_entry = next(
+            item for item in report["shape_inventory"]
+            if item["character_id"] == 12
+        )
+        usage = shape_entry["bitmap_fill_usage"]
+        self.assertEqual(len(usage), 1)
+        self.assertEqual(usage[0]["global_fill_index"], 1)
+        self.assertEqual(usage[0]["edge_count"], 1)
+        self.assertEqual(usage[0]["straight_edge_count"], 1)
+        self.assertEqual(
+            usage[0]["edges"][0]["start"],
+            {"x_twips": 0, "y_twips": 0},
+        )
+        self.assertEqual(
+            usage[0]["edges"][0]["end"],
+            {"x_twips": 1, "y_twips": 0},
+        )
+        self.assertEqual(usage[0]["edges"][0]["fill_side"], "fill1")
+
     def test_shape_bitmap_fill_links_to_external_texture_dictionary_image(self):
         # RECT: Nbits=1 and four zero coordinates, byte-aligned.
         zero_rect = bytes([0x08, 0x00])
