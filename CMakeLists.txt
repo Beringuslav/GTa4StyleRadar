@@ -83,6 +83,7 @@ if(BUILD_TESTING)
         src/runtime_diagnostics.cpp
         src/scripthookv_runtime_probe.cpp
         src/scripthookv_api.cpp
+        src/blip_snapshot.cpp
         src/scaleform_runtime_probe.cpp
         src/scaleform_native_calls.cpp
         src/build_identity.cpp

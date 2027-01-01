@@ -32,22 +32,23 @@ namespace gt4sr::runtime
     struct BlipSnapshot
     {
         BlipSnapshotStatus status = BlipSnapshotStatus::NotAttempted;
-        std::int32_t reportedActiveCount = 0;
+        std::int32_t requestedSpriteId = -1;
         std::vector<BlipSnapshotEntry> entries;
 
         bool IsComplete() const noexcept
         {
-            return status == BlipSnapshotStatus::Ready &&
-                entries.size() == static_cast<std::size_t>(reportedActiveCount);
+            return status == BlipSnapshotStatus::Ready;
         }
     };
 
     const char* BlipSnapshotStatusName(BlipSnapshotStatus status) noexcept;
 
-    // Enumerates the game's complete active-blip iterator. This deliberately
-    // does not iterate a hard-coded sprite list, so script-created/custom
-    // sprites are not excluded by an incomplete sprite allowlist.
-    bool CollectActiveBlips(
+    // Enumerates every active blip for one caller-supplied sprite ID.
+    // This supports arbitrary IDs, including mod-selected IDs, but is not a
+    // global pool enumerator. Callers must not infer total coverage from one
+    // sprite query.
+    bool CollectBlipsForSprite(
         const ScriptHookVApi& api,
+        std::int32_t spriteId,
         BlipSnapshot& snapshot) noexcept;
 }

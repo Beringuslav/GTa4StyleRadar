@@ -11,8 +11,6 @@ namespace
 {
     using namespace gt4sr::runtime;
 
-    constexpr std::uint64_t kGetWaypointBlipEnumId = 0x186E5D252FA50E7DULL;
-    constexpr std::uint64_t kGetNumberOfActiveBlips = 0x9A3FF3DE163034E8ULL;
     constexpr std::uint64_t kGetFirstBlipInfoId = 0x1BEDE233E6CD2A1FULL;
     constexpr std::uint64_t kGetNextBlipInfoId = 0x14F96AA50D6FBEA7ULL;
     constexpr std::uint64_t kDoesBlipExist = 0xA6DB27D19ECBB7DAULL;
@@ -28,6 +26,7 @@ namespace
     std::vector<std::uint64_t> g_arguments;
     std::array<std::uint64_t, 3> g_result{};
     int g_failures = 0;
+    int g_nextIndex = 0;
 
     void Check(bool condition, const char* message)
     {
@@ -62,17 +61,11 @@ namespace
         const std::uint64_t arg = g_arguments.empty() ? 0 : g_arguments[0];
         switch (g_hash)
         {
-        case kGetNumberOfActiveBlips:
-            g_result[0] = 2;
-            break;
-        case kGetWaypointBlipEnumId:
-            g_result[0] = 7;
-            break;
         case kGetFirstBlipInfoId:
-            g_result[0] = arg == 7 ? 101 : 0;
+            g_result[0] = arg == 650 ? 101 : 0;
             break;
         case kGetNextBlipInfoId:
-            g_result[0] = arg == 7 ? 202 : 0;
+            g_result[0] = arg == 650 ? (g_nextIndex++ == 0 ? 202 : 0) : 0;
             break;
         case kDoesBlipExist:
             g_result[0] = (arg == 101 || arg == 202) ? 1 : 0;
@@ -122,7 +115,7 @@ int main()
     ScriptHookVApi api{};
     BlipSnapshot snapshot{};
 
-    Check(!CollectActiveBlips(api, snapshot),
+    Check(!CollectBlipsForSprite(api, 650, snapshot),
         "incomplete Script Hook V API is rejected");
     Check(snapshot.status == BlipSnapshotStatus::ScriptHookVUnavailable,
         "missing API is reported distinctly");
@@ -134,18 +127,19 @@ int main()
     api.scriptRegister = +[](HMODULE, ScriptHookVApi::ScriptMain) {};
     api.scriptUnregister = +[](HMODULE) {};
 
-    Check(CollectActiveBlips(api, snapshot),
-        "complete active-blip iterator is collected");
+    g_nextIndex = 0;
+    Check(CollectBlipsForSprite(api, 650, snapshot),
+        "all active blips for an arbitrary sprite ID are collected");
     Check(snapshot.IsComplete(),
         "snapshot count matches the game's active-blip count");
-    Check(snapshot.reportedActiveCount == 2 && snapshot.entries.size() == 2,
-        "all active blips are enumerated");
+    Check(snapshot.requestedSpriteId == 650 && snapshot.entries.size() == 2,
+        "requested mod-selected sprite ID is retained without a fixed allowlist");
     Check(snapshot.entries[0].handle == 101 &&
         snapshot.entries[1].handle == 202,
-        "native iterator order is preserved");
-    Check(snapshot.entries[0].spriteId == 8 &&
+        "per-sprite native iterator order is preserved");
+    Check(snapshot.entries[0].spriteId == 650 &&
         snapshot.entries[1].spriteId == 650,
-        "sprite IDs are read without a hard-coded sprite allowlist");
+        "returned sprite IDs are verified against the arbitrary requested sprite");
     Check(snapshot.entries[0].colourId == 5 &&
         snapshot.entries[1].colourId == 42,
         "native blip colours are preserved");
@@ -166,6 +160,11 @@ int main()
         std::fabs(snapshot.entries[0].worldPosition.y + 456.25f) < 0.001f &&
         std::fabs(snapshot.entries[0].worldPosition.z - 32.0f) < 0.001f,
         "Vector3 native results are decoded correctly");
+
+    Check(snapshot.entries.size() == 2 &&
+        snapshot.entries[0].spriteId == 650 &&
+        snapshot.entries[1].spriteId == 650,
+        "the query does not restrict custom blips to a built-in sprite list");
 
     if (g_failures != 0)
     {

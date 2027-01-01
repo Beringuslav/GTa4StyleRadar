@@ -6,8 +6,6 @@
 #include "gt4sr/radar_overlay_visibility.hpp"
 #include "gt4sr/scaleform_native_calls.hpp"
 #include "gt4sr/special_ability_meter_reader.hpp"
-#include "gt4sr/blip_snapshot.hpp"
-#include <vector>
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -110,9 +108,6 @@ void RunRadarStateSampler() {
  ULONGLONG lastMeterSample=0,lastPaletteSample=0;
  bool logged=false,callbackInvocationLogged=false,visibilityLogged=false,paletteLogged=false;
  ULONGLONG lastMeterDiagnostic=0;
- ULONGLONG lastBlipSample=0;
- ULONGLONG lastBlipDiagnostic=0;
- BlipSnapshot latestBlipSnapshot{};
  bool underwaterContext=false;
  double diveStartRemainingSeconds=0.0;
  std::uint64_t divePed=0;
@@ -195,23 +190,6 @@ void RunRadarStateSampler() {
     g_minimapScaleformHandle,minimapMovieLoaded?1U:0U);
    AppendRuntimeLog(g_owner,movieLine);
    lastMinimapMovieDiagnostic=now;
-  }
-  if(gameplayContext&&now-lastBlipSample>=1000) {
-   CollectActiveBlips(g_api,latestBlipSnapshot);
-   lastBlipSample=now;
-  } else if(!gameplayContext) {
-   latestBlipSnapshot={};
-  }
-  if(gameplayContext&&now-lastBlipDiagnostic>=5000) {
-   char blipLine[256]{};
-   std::snprintf(blipLine,sizeof(blipLine),
-    "[GTa4StyleRadar] active_blip_snapshot status=%s reported=%d collected=%llu complete=%u enumeration=GET_WAYPOINT_BLIP_ENUM_ID+GET_FIRST_BLIP_INFO_ID+GET_NEXT_BLIP_INFO_ID sprite_allowlist=none scale_and_label_capture=not_yet_implemented rendering=not_yet_implemented\\r\\n",
-    BlipSnapshotStatusName(latestBlipSnapshot.status),
-    latestBlipSnapshot.reportedActiveCount,
-    static_cast<unsigned long long>(latestBlipSnapshot.entries.size()),
-    latestBlipSnapshot.IsComplete()?1U:0U);
-   AppendRuntimeLog(g_owner,blipLine);
-   lastBlipDiagnostic=now;
   }
   bool visible=false;
   if(now-lastMeterSample>=50) {

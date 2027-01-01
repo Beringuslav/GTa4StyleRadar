@@ -1,5 +1,6 @@
 #include "gt4sr/blip_snapshot.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <utility>
@@ -8,8 +9,6 @@ namespace gt4sr::runtime
 {
     namespace
     {
-        constexpr std::uint64_t kGetWaypointBlipEnumId = 0x186E5D252FA50E7DULL;
-        constexpr std::uint64_t kGetNumberOfActiveBlips = 0x9A3FF3DE163034E8ULL;
         constexpr std::uint64_t kGetFirstBlipInfoId = 0x1BEDE233E6CD2A1FULL;
         constexpr std::uint64_t kGetNextBlipInfoId = 0x14F96AA50D6FBEA7ULL;
         constexpr std::uint64_t kDoesBlipExist = 0xA6DB27D19ECBB7DAULL;
@@ -68,55 +67,55 @@ namespace gt4sr::runtime
         }
     }
 
-    bool CollectActiveBlips(
+    bool CollectBlipsForSprite(
         const ScriptHookVApi& api,
+        std::int32_t spriteId,
         BlipSnapshot& snapshot) noexcept
     {
         snapshot = {};
+        snapshot.requestedSpriteId = spriteId;
         if (!api.IsComplete())
         {
             snapshot.status = BlipSnapshotStatus::ScriptHookVUnavailable;
             return false;
         }
+        if (spriteId < 0)
+        {
+            snapshot.status = BlipSnapshotStatus::InvalidActiveCount;
+            return false;
+        }
 
         try
         {
-            const std::int32_t activeCount = static_cast<std::int32_t>(
-                api.Invoke(kGetNumberOfActiveBlips, {}));
-            if (activeCount < 0)
-            {
-                snapshot.status = BlipSnapshotStatus::InvalidActiveCount;
-                return false;
-            }
-
-            snapshot.reportedActiveCount = activeCount;
-            if (activeCount == 0)
-            {
-                snapshot.status = BlipSnapshotStatus::Ready;
-                return true;
-            }
-
-            const std::uint64_t iterator = api.Invoke(kGetWaypointBlipEnumId, {});
             std::int32_t handle = static_cast<std::int32_t>(
-                api.Invoke(kGetFirstBlipInfoId, { iterator }));
+                api.Invoke(kGetFirstBlipInfoId, {
+                    static_cast<std::uint32_t>(spriteId) }));
 
-            snapshot.entries.reserve(static_cast<std::size_t>(activeCount));
-            for (std::int32_t index = 0; index < activeCount; ++index)
+            while (handle != 0)
             {
-                if (handle <= 0 ||
-                    api.Invoke(kDoesBlipExist, {
-                        static_cast<std::uint32_t>(handle) }) == 0)
+                if (api.Invoke(kDoesBlipExist, {
+                    static_cast<std::uint32_t>(handle) }) == 0)
+                {
+                    snapshot.status = BlipSnapshotStatus::EnumerationIncomplete;
+                    return false;
+                }
+
+                const auto duplicate = std::find_if(
+                    snapshot.entries.begin(), snapshot.entries.end(),
+                    [handle](const BlipSnapshotEntry& entry)
+                    {
+                        return entry.handle == handle;
+                    });
+                if (duplicate != snapshot.entries.end())
                 {
                     snapshot.status = BlipSnapshotStatus::EnumerationIncomplete;
                     return false;
                 }
 
                 snapshot.entries.push_back(ReadBlip(api, handle));
-                if (index + 1 < activeCount)
-                {
-                    handle = static_cast<std::int32_t>(
-                        api.Invoke(kGetNextBlipInfoId, { iterator }));
-                }
+                handle = static_cast<std::int32_t>(
+                    api.Invoke(kGetNextBlipInfoId, {
+                        static_cast<std::uint32_t>(spriteId) }));
             }
 
             snapshot.status = BlipSnapshotStatus::Ready;
