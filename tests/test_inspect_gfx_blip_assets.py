@@ -419,6 +419,45 @@ class GfxBlipAssetInspectorTests(unittest.TestCase):
         self.assertEqual(fill["bitmap_character_id"], 3)
         self.assertEqual(fill["external_image"]["file_name"], "sheet.dds")
 
+    def test_shape_inventory_distinguishes_root_timeline_usage_from_unobserved_definitions(self):
+        def place_object2(character_id, depth):
+            return tag(26, bytes([0x06]) + struct.pack("<HH", depth, character_id))
+
+        def sprite(character_id, child_id):
+            payload = struct.pack("<HH", character_id, 1)
+            payload += place_object2(child_id, 1)
+            payload += tag(1, b"") + tag(0, b"")
+            return tag(39, payload)
+
+        def shape(character_id):
+            return tag(2, struct.pack("<H", character_id) + b"\0" * 8)
+
+        report = inspect_gfx_bytes(gfx([
+            shape(12),
+            shape(13),
+            sprite(11, 12),
+            sprite(10, 11),
+            sprite(20, 13),  # Defined but never placed on the root timeline.
+            place_object2(10, 1),
+            tag(1, b""),
+            tag(0, b""),
+        ]))
+        inventory = {
+            item["character_id"]: item for item in report["shape_inventory"]
+        }
+        self.assertTrue(inventory[12]["root_timeline_usage_observed"])
+        self.assertEqual(inventory[12]["root_timeline_usage_status"], "observed")
+        self.assertFalse(inventory[13]["root_timeline_usage_observed"])
+        self.assertEqual(
+            inventory[13]["root_timeline_usage_status"],
+            "not_observed_in_parsed_root_timeline",
+        )
+        self.assertTrue(inventory[13]["nested_sprite_paths"])
+        self.assertEqual(report["root_timeline_usage_observed_shape_count"], 1)
+        self.assertEqual(
+            report["shape_definitions_without_root_timeline_usage_observed"], 1
+        )
+
     def test_sprite_timeline_tracks_frame_labels_and_removed_shapes(self):
         def place_object2(character_id, depth):
             return tag(26, bytes([0x06]) + struct.pack("<HH", depth, character_id))

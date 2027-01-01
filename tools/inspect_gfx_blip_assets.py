@@ -1126,6 +1126,9 @@ def inspect_gfx_bytes(
         if kind != "shape":
             continue
         nested_paths = nested_paths_by_shape.get(character_id, [])
+        root_direct_instances = root_timeline_direct_shapes_by_id.get(character_id, [])
+        root_nested_paths = root_timeline_nested_paths_by_shape.get(character_id, [])
+        root_usage_observed = bool(root_direct_instances or root_nested_paths)
         shape_inventory.append({
             "character_id": character_id,
             "export_names": exported_names_by_id.get(character_id, []),
@@ -1133,9 +1136,18 @@ def inspect_gfx_bytes(
             "nested_sprite_paths": nested_paths,
             "bitmap_fills": bitmap_fills_by_shape.get(character_id, []),
             "bitmap_fill_parse_error": shape_fill_errors.get(character_id),
-            "root_timeline_instances": root_timeline_direct_shapes_by_id.get(character_id, []),
-            "root_timeline_nested_paths": root_timeline_nested_paths_by_shape.get(character_id, []),
+            "root_timeline_instances": root_direct_instances,
+            "root_timeline_nested_paths": root_nested_paths,
+            "root_timeline_usage_observed": root_usage_observed,
+            "root_timeline_usage_status": (
+                "observed" if root_usage_observed
+                else "not_observed_in_parsed_root_timeline"
+            ),
         })
+
+    root_timeline_usage_observed_count = sum(
+        item["root_timeline_usage_observed"] for item in shape_inventory
+    )
 
     return {
         "gfx_version": data[3],
@@ -1154,8 +1166,12 @@ def inspect_gfx_bytes(
         "minimap_content_mask_evidence": minimap_mask_evidence,
         "external_images": images,
         "shape_definition_count": len(shape_inventory),
+        "root_timeline_usage_observed_shape_count": root_timeline_usage_observed_count,
+        "shape_definitions_without_root_timeline_usage_observed": (
+            len(shape_inventory) - root_timeline_usage_observed_count
+        ),
         "shape_inventory": shape_inventory,
-        "shape_usage_scope": "root and nested per-frame display-list snapshots, placement updates, removals, frame labels, and nested sprite ancestry are traced; local placement matrices are decoded and composed through nested sprite ancestors and root-timeline placements; bitmap fill records expose referenced bitmap/texture IDs and bitmap matrices; color transforms, mask inheritance, exact atlas UV extraction, and complete renderer-state reconstruction remain unimplemented",
+        "shape_usage_scope": "root and nested per-frame display-list snapshots, placement updates, removals, frame labels, and nested sprite ancestry are traced; shape definitions are explicitly marked when usage is observed or not observed in the parsed root timeline; local placement matrices are decoded and composed through nested sprite ancestors and root-timeline placements; bitmap fill records expose referenced bitmap/texture IDs and bitmap matrices; color transforms, mask inheritance, exact atlas UV extraction, and complete renderer-state reconstruction remain unimplemented",
         "root_timeline_character_instances": root_timeline_children,
         "root_timeline_frames": root_timeline_frames,
         "root_timeline_events": root_timeline_events,
