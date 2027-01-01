@@ -621,19 +621,53 @@ def inspect_gfx_bytes(
                     "depth": child["depth"],
                 })
 
-    shape_inventory = [
-        {
+    def shape_paths_from_sprite(sprite_id: int, path: list[dict], ancestors: set[int]):
+        """Walk nested DefineSprite placements without looping on malformed cycles."""
+        if sprite_id in ancestors:
+            return
+        sprite = sprites.get(sprite_id)
+        if sprite is None:
+            return
+        next_ancestors = ancestors | {sprite_id}
+        for child in sprite["children"]:
+            child_id = child["character_id"]
+            step = {
+                "sprite_character_id": sprite_id,
+                "sprite_export_names": exported_names_by_id.get(sprite_id, []),
+                "depth": child["depth"],
+                "character_id": child_id,
+                "character_export_names": exported_names_by_id.get(child_id, []),
+                "character_kind": definitions.get(child_id, "external_or_unresolved"),
+            }
+            next_path = path + [step]
+            if definitions.get(child_id) == "shape":
+                yield next_path
+            elif child_id in sprites:
+                yield from shape_paths_from_sprite(child_id, next_path, next_ancestors)
+
+    shape_inventory = []
+    for character_id, kind in sorted(definitions.items()):
+        if kind != "shape":
+            continue
+        nested_paths = []
+        for parent_id in sorted(sprites):
+            for shape_path in shape_paths_from_sprite(parent_id, [], set()):
+                if shape_path[-1]["character_id"] == character_id:
+                    nested_paths.append({
+                        "root_sprite_character_id": parent_id,
+                        "root_sprite_export_names": exported_names_by_id.get(parent_id, []),
+                        "placement_path": shape_path,
+                    })
+        shape_inventory.append({
             "character_id": character_id,
             "export_names": exported_names_by_id.get(character_id, []),
             "direct_sprite_instances": direct_shape_parents.get(character_id, []),
+            "nested_sprite_paths": nested_paths,
             "root_timeline_instances": [
                 child for child in root_timeline_children
                 if child["character_id"] == character_id
             ],
-        }
-        for character_id, kind in sorted(definitions.items())
-        if kind == "shape"
-    ]
+        })
 
     return {
         "gfx_version": data[3],
@@ -653,7 +687,7 @@ def inspect_gfx_bytes(
         "external_images": images,
         "shape_definition_count": len(shape_inventory),
         "shape_inventory": shape_inventory,
-        "shape_usage_scope": "direct placements in parsed sprites and root timeline only; nested ancestor paths and timeline frame-state resolution are not inferred",
+        "shape_usage_scope": "nested DefineSprite placement paths are traced; root timeline and nested timeline frame-state resolution, transforms, and removal/replacement state are not inferred",
         "root_timeline_character_instances": root_timeline_children,
         "blip_atlas_references": atlas_refs,
         "repository_atlas_files": repo_files,
