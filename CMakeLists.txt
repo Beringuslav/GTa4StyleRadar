@@ -23,6 +23,7 @@ add_library(GTa4StyleRadar SHARED
     src/scripthookv_api.cpp
     src/blip_snapshot.cpp
     src/radar_blip_pool_probe.cpp
+    src/radar_blip_pool_memory_reader.cpp
     src/scaleform_runtime_probe.cpp
     src/scaleform_native_calls.cpp
     src/radar_asset_paths.cpp
@@ -86,6 +87,7 @@ if(BUILD_TESTING)
         src/scripthookv_api.cpp
         src/blip_snapshot.cpp
         src/radar_blip_pool_probe.cpp
+        src/radar_blip_pool_memory_reader.cpp
         src/scaleform_runtime_probe.cpp
         src/scaleform_native_calls.cpp
         src/build_identity.cpp
@@ -150,6 +152,14 @@ if(BUILD_TESTING)
     target_include_directories(GTa4StyleRadarBlipPoolProbeTests PRIVATE include)
     target_compile_features(GTa4StyleRadarBlipPoolProbeTests PRIVATE cxx_std_17)
     add_test(NAME GTa4StyleRadar.BlipPoolProbe COMMAND GTa4StyleRadarBlipPoolProbeTests)
+
+    add_executable(GTa4StyleRadarBlipPoolMemoryTests
+        tests/radar_blip_pool_memory_tests.cpp
+        src/radar_blip_pool_memory_reader.cpp
+    )
+    target_include_directories(GTa4StyleRadarBlipPoolMemoryTests PRIVATE include)
+    target_compile_features(GTa4StyleRadarBlipPoolMemoryTests PRIVATE cxx_std_17)
+    add_test(NAME GTa4StyleRadar.BlipPoolMemory COMMAND GTa4StyleRadarBlipPoolMemoryTests)
 
     add_executable(GTa4StyleRadarMeterPixelSamplerTests
         tests/meter_pixel_sampler_tests.cpp
