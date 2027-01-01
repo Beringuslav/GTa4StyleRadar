@@ -258,8 +258,8 @@ def _nested_tags(payload: bytes, start: int = 0):
             return
 
 
-def _collect_gfx_action_strings(parsed_tags) -> tuple[set[str], set[str]]:
-    action_strings, constant_strings = set(), set()
+def _collect_gfx_action_details(parsed_tags):
+    action_strings, constant_strings, minimap_functions = set(), set(), []
 
     def visit(tags):
         for code, payload, _ in tags:
@@ -267,15 +267,118 @@ def _collect_gfx_action_strings(parsed_tags) -> tuple[set[str], set[str]]:
                 values, constants = _collect_function_strings(payload)
                 action_strings.update(values)
                 constant_strings.update(constants)
+                _, _, nested_constants = _collect_function_details(payload)
+                constant_strings.update(nested_constants)
             elif code == 59 and len(payload) >= 2:
-                values, constants = _collect_function_strings(payload[2:])
+                sprite_id = struct.unpack_from("<H", payload, 0)[0]
+                actions = payload[2:]
+                values, constants = _collect_function_strings(actions)
                 action_strings.update(values)
                 constant_strings.update(constants)
+                functions, _, nested_constants = _collect_function_details(actions)
+                constant_strings.update(nested_constants)
+                if sprite_id == 1488:
+                    minimap_functions.extend(functions)
             elif code == 39 and len(payload) >= 4:
                 visit(list(_nested_tags(payload, 4)))
 
     visit(parsed_tags)
-    return action_strings, constant_strings
+    return action_strings, constant_strings, minimap_functions
+
+
+def _function_definition_header(
+    action_code: int, payload: bytes
+) -> tuple[str, list[str], int]:
+    pos = 0
+    name, pos = _c_string(payload, pos, len(payload))
+    if pos + 2 > len(payload):
+        raise GfxParseError("truncated ActionDefineFunction parameter count")
+    parameter_count = struct.unpack_from("<H", payload, pos)[0]
+    pos += 2
+    parameters = []
+    if action_code == 0x8E:
+        if pos + 3 > len(payload):
+            raise GfxParseError("truncated ActionDefineFunction2 flags")
+        pos += 3
+        for _ in range(parameter_count):
+            if pos + 1 > len(payload):
+                raise GfxParseError("truncated ActionDefineFunction2 parameter")
+            pos += 1
+            parameter, pos = _c_string(payload, pos, len(payload))
+            parameters.append(parameter)
+    else:
+        for _ in range(parameter_count):
+            parameter, pos = _c_string(payload, pos, len(payload))
+            parameters.append(parameter)
+    if pos + 2 != len(payload):
+        raise GfxParseError("invalid ActionScript function header size")
+    body_size = struct.unpack_from("<H", payload, pos)[0]
+    return name, parameters, body_size
+
+
+def _collect_function_details(
+    actions: bytes, inherited_pool: list[str] | None = None, depth: int = 0
+):
+    if depth > 16:
+        raise GfxParseError("ActionScript function nesting exceeds safety limit")
+    pool = list(inherited_pool or [])
+    functions, tokens, constants = [], [], []
+    pos, action_count = 0, 0
+    action_names = {0x4E: "GetMember", 0x4F: "SetMember", 0x52: "CallMethod"}
+    while pos < len(actions):
+        code = actions[pos]
+        pos += 1
+        if code == 0:
+            break
+        if code >= 0x80:
+            if pos + 2 > len(actions):
+                raise GfxParseError("truncated ActionScript action header")
+            length = struct.unpack_from("<H", actions, pos)[0]
+            pos += 2
+            end = pos + length
+            if end > len(actions):
+                raise GfxParseError("ActionScript action overruns its block")
+            payload = actions[pos:end]
+            pos = end
+        else:
+            payload = b""
+
+        action_count += 1
+        if action_count > 100000:
+            raise GfxParseError("ActionScript action count exceeds safety limit")
+
+        if code == 0x88:
+            pool = _constant_pool(payload)
+            constants.extend(pool)
+        elif code == 0x96:
+            tokens.extend(("push", value) for value in _push_action_strings(payload, pool))
+        elif code in action_names:
+            tokens.append(("op", action_names[code]))
+        elif code in (0x8E, 0x9B):
+            name, parameters, body_size = _function_definition_header(code, payload)
+            body_end = pos + body_size
+            if body_end > len(actions):
+                raise GfxParseError("ActionScript function body overruns its block")
+            nested_functions, nested_tokens, nested_constants = _collect_function_details(
+                actions[pos:body_end], pool, depth + 1
+            )
+            functions.append({
+                "name": name,
+                "parameters": parameters,
+                "tokens": nested_tokens,
+            })
+            functions.extend(nested_functions)
+            constants.extend(nested_constants)
+            pos = body_end
+    return functions, tokens, constants
+
+
+def _contains_action_subsequence(tokens, expected) -> bool:
+    if not expected:
+        return True
+    width = len(expected)
+    return any(tokens[index:index + width] == expected
+               for index in range(len(tokens) - width + 1))
 
 
 def _function_body_header(action_code: int, payload: bytes) -> int:
@@ -478,6 +581,8 @@ def inspect_gfx_bytes(
         "blip_container_character_ids": blip_container_ids,
         "blip_container_contains_blip_layer": blip_container_contains_layer,
         "minimap_content_mask_references_present": minimap_content_mask_pipeline,
+        "minimap_content_mask_assignment_present": minimap_content_mask_assignment_present,
+        "set_mask_parameter_assignment_present": set_mask_parameter_assignment_present,
         "minimap_content_mask_evidence": minimap_mask_evidence,
         "external_images": images,
         "blip_atlas_references": atlas_refs,
