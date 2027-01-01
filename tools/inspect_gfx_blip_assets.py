@@ -1531,6 +1531,9 @@ def inspect_gfx_bytes(
         "minimap_content_mask_evidence": minimap_mask_evidence,
         "external_images": images,
         "shape_definition_count": len(shape_inventory),
+        "shape_fill_style_count": sum(
+            len(items) for items in shape_fill_styles_by_shape.values()
+        ),
         "root_timeline_usage_observed_shape_count": root_timeline_usage_observed_count,
         "shape_definitions_without_root_timeline_usage_observed": (
             len(shape_inventory) - root_timeline_usage_observed_count
