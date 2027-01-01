@@ -33,12 +33,13 @@ namespace
     {
         std::int32_t handle, sprite, colour, hudColour, alpha, rotation;
         std::int32_t display, type, bucket;
+        float scale;
         ScriptHookVApi::Vector3 position;
     };
     const std::array<MockBlip, 3> kBlips{{
-        { 101, 650, 5, 12, 255, 90, 2, 4, 0, { 123.5f, -456.25f, 32.0f } },
-        { 202, 650, 42, 42, 160, 180, 4, 4, 0, { -10.0f, 20.0f, 5.0f } },
-        { 303, 900, 99, 99, 100, 270, 8, 1, 1, { 5.0f, 6.0f, 7.0f } }
+        { 101, 650, 5, 12, 255, 90, 2, 4, 0, 1.25f, { 123.5f, -456.25f, 32.0f } },
+        { 202, 650, 42, 42, 160, 180, 4, 4, 0, 0.75f, { -10.0f, 20.0f, 5.0f } },
+        { 303, 900, 99, 99, 100, 270, 8, 1, 1, 1.5f, { 5.0f, 6.0f, 7.0f } }
     }};
     std::uint64_t g_hash = 0;
     std::vector<std::uint64_t> g_arguments;
@@ -118,6 +119,14 @@ namespace
         case kGetBlipHudColour: g_result[0] = FindBlip(static_cast<int>(arg))->hudColour; break;
         case kGetBlipAlpha: g_result[0] = FindBlip(static_cast<int>(arg))->alpha; break;
         case kGetBlipRotation: g_result[0] = FindBlip(static_cast<int>(arg))->rotation; break;
+        case kGetBlipScale:
+            {
+                const float scale = FindBlip(static_cast<int>(arg))->scale;
+                std::uint32_t bits = 0;
+                std::memcpy(&bits, &scale, sizeof(bits));
+                g_result[0] = bits;
+            }
+            break;
         case kGetBlipInfoIdDisplay: g_result[0] = FindBlip(static_cast<int>(arg))->display; break;
         case kGetBlipInfoIdType: g_result[0] = FindBlip(static_cast<int>(arg))->type; break;
         case kIsBlipFlashing: g_result[0] = static_cast<int>(arg) == 202 ? 1 : 0; break;
@@ -170,6 +179,10 @@ int main()
         "GET_BLIP_ALPHA values are preserved");
     Check(snapshot.entries[0].rotation == 90 && snapshot.entries[1].rotation == 180,
         "native blip rotations are preserved");
+    Check(snapshot.entries[0].scaleValid && snapshot.entries[1].scaleValid &&
+        std::fabs(snapshot.entries[0].scale - 1.25f) < 0.001f &&
+        std::fabs(snapshot.entries[1].scale - 0.75f) < 0.001f,
+        "native blip scales are captured as floating-point values");
     Check(snapshot.entries[0].displayId == 2 && snapshot.entries[1].displayId == 4,
         "native display modes are preserved");
     Check(snapshot.entries[0].type == 4 && snapshot.entries[1].type == 4,

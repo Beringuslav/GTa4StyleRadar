@@ -21,6 +21,7 @@ namespace gt4sr::runtime
         constexpr std::uint64_t kGetBlipHudColour = 0x729B5F1EFBC0AAEEULL;
         constexpr std::uint64_t kGetBlipAlpha = 0x970F608F0EE6C885ULL;
         constexpr std::uint64_t kGetBlipRotation = 0x003E92BA477F9D7FULL;
+        constexpr std::uint64_t kGetBlipScale = 0xD201F3FF917A506DULL;
         constexpr std::uint64_t kGetBlipInfoIdDisplay = 0x1E314167F701DC3BULL;
         constexpr std::uint64_t kGetBlipInfoIdType = 0xBE9B0959FFD0779BULL;
         constexpr std::uint64_t kIsBlipFlashing = 0xA5E41FD83AD6CEF0ULL;
@@ -55,6 +56,8 @@ namespace gt4sr::runtime
                 api.Invoke(kGetBlipAlpha, { nativeHandle }));
             entry.rotation = static_cast<std::int32_t>(
                 api.Invoke(kGetBlipRotation, { nativeHandle }));
+            entry.scale = api.InvokeFloat(kGetBlipScale, { nativeHandle });
+            entry.scaleValid = std::isfinite(entry.scale);
             entry.displayId = static_cast<std::int32_t>(
                 api.Invoke(kGetBlipInfoIdDisplay, { nativeHandle }));
             entry.type = static_cast<std::int32_t>(

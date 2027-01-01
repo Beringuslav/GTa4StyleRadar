@@ -15,6 +15,8 @@ namespace gt4sr::runtime
         std::int32_t hudColourId = -1;
         std::int32_t alpha = -1;
         std::int32_t rotation = 0;
+        float scale = 1.0f;
+        bool scaleValid = false;
         std::int32_t displayId = -1;
         std::int32_t type = -1;
         ScriptHookVApi::Vector3 worldPosition{};
