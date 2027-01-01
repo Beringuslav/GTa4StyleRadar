@@ -240,6 +240,11 @@ add_custom_command(TARGET GTa4StyleRadar POST_BUILD
         "${CMAKE_CURRENT_SOURCE_DIR}/assets/radarringback.png"
         "$<TARGET_FILE_DIR:GTa4StyleRadar>/radardisc/radarringback.png"
     COMMAND ${CMAKE_COMMAND} -E make_directory
+        "$<TARGET_FILE_DIR:GTa4StyleRadar>/radardisc/alternatives"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_CURRENT_SOURCE_DIR}/assets/ALTERNATE radardisc/1/radarringback.png"
+        "$<TARGET_FILE_DIR:GTa4StyleRadar>/radardisc/alternatives/radarringback_option_2.png"
+    COMMAND ${CMAKE_COMMAND} -E make_directory
         "$<TARGET_FILE_DIR:GTa4StyleRadar>/game-assets/scaleform_minimap"
     COMMAND ${CMAKE_COMMAND} -E make_directory
         "$<TARGET_FILE_DIR:GTa4StyleRadar>/game-assets/graphics_ytd"
@@ -259,7 +264,10 @@ add_custom_command(TARGET GTa4StyleRadar POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
         "${CMAKE_CURRENT_SOURCE_DIR}/docs/GAME_ASSET_INSTALLATION.txt"
         "$<TARGET_FILE_DIR:GTa4StyleRadar>/game-assets/README.txt"
-    COMMENT "Packaging modified minimap GFX, gameplay masks, and installation instructions"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_CURRENT_SOURCE_DIR}/docs/RELEASE_README.txt"
+        "$<TARGET_FILE_DIR:GTa4StyleRadar>/README.txt"
+    COMMENT "Packaging both supported radar backing options, modified minimap GFX, gameplay masks, and user instructions"
     VERBATIM
 )
 

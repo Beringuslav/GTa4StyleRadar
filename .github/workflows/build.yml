@@ -39,7 +39,8 @@ jobs:
         run: |
           $required = @(
             "build/Release/radardisc/radardisc.png",
-            "build/Release/radardisc/radarringback.png"
+            "build/Release/radardisc/radarringback.png",
+            "build/Release/radardisc/alternatives/radarringback_option_2.png"
           )
           $signature = [byte[]](137, 80, 78, 71, 13, 10, 26, 10)
           foreach ($path in $required) {
@@ -115,6 +116,16 @@ jobs:
               throw "Game asset installation instructions are incomplete: $requiredText"
             }
           }
+          $releaseReadme = "build/Release/README.txt"
+          if (!(Test-Path -LiteralPath $releaseReadme -PathType Leaf)) {
+            throw "The main user installation guide is missing from the release package."
+          }
+          $releaseGuide = Get-Content -LiteralPath $releaseReadme -Raw
+          foreach ($requiredText in @("REQUIREMENTS", "INSTALLATION", "radarringback_option_2.png", "KNOWN ISSUES", "This is an early experimental build, provided for testing.")) {
+            if (!$releaseGuide.Contains($requiredText)) {
+              throw "The release installation guide is incomplete: $requiredText"
+            }
+          }
 
       - name: Upload ASI, INI, radar artwork, and manual game assets
         uses: actions/upload-artifact@v4
@@ -123,6 +134,7 @@ jobs:
           path: |
             build/Release/GTa4StyleRadar.asi
             build/Release/GTa4StyleRadar.ini
+            build/Release/README.txt
             build/Release/radardisc/
             build/Release/game-assets/
           if-no-files-found: error
