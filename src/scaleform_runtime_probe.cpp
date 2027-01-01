@@ -208,9 +208,10 @@ void RunRadarStateSampler() {
       if(now-lastBlipSnapshotDiagnostic>=5000) {
        char blipLine[384]{};
        std::snprintf(blipLine,sizeof(blipLine),
-        "[GTa4StyleRadar] blip_snapshot status=%s catalog_sprite_count=%d active_blip_count=%d collected_blip_count=%llu enumeration=per_sprite_native_queries catalog_source=loaded_minimap_gfx_helper\r\n",
-        BlipSnapshotStatusName(snapshot.status),blipSpriteCatalogCount,
-        snapshot.expectedActiveBlipCount,
+        "[GTa4StyleRadar] blip_snapshot status=%s enumeration=%s catalog_sprite_count=%d active_blip_count=%d collected_blip_count=%llu catalog_source=loaded_minimap_gfx_helper\r\n",
+        BlipSnapshotStatusName(snapshot.status),
+        BlipSnapshotEnumerationMethodName(snapshot.enumerationMethod),
+        blipSpriteCatalogCount,snapshot.expectedActiveBlipCount,
         static_cast<unsigned long long>(snapshot.entries.size()));
        AppendRuntimeLog(g_owner,blipLine);
        lastBlipSnapshotDiagnostic=now;

@@ -12,12 +12,18 @@ namespace gt4sr::runtime
         std::int32_t handle = 0;
         std::int32_t spriteId = -1;
         std::int32_t colourId = -1;
+        std::int32_t hudColourId = -1;
         std::int32_t alpha = -1;
         std::int32_t rotation = 0;
         std::int32_t displayId = -1;
         std::int32_t type = -1;
         ScriptHookVApi::Vector3 worldPosition{};
         bool worldPositionValid = false;
+        bool spriteIdInCatalog = false;
+        bool isFlashing = false;
+        bool isOnMinimap = false;
+        bool isShortRange = false;
+        bool hasGpsRoute = false;
     };
 
     enum class BlipSnapshotStatus
@@ -30,9 +36,19 @@ namespace gt4sr::runtime
         EnumerationIncomplete
     };
 
+    enum class BlipSnapshotEnumerationMethod
+    {
+        None,
+        StandardAndWaypointBuckets,
+        SpriteCatalogSweep,
+        SingleSprite
+    };
+
     struct BlipSnapshot
     {
         BlipSnapshotStatus status = BlipSnapshotStatus::NotAttempted;
+        BlipSnapshotEnumerationMethod enumerationMethod =
+            BlipSnapshotEnumerationMethod::None;
         std::int32_t requestedSpriteId = -1;
         std::int32_t spriteCatalogCount = 0;
         std::int32_t expectedActiveBlipCount = -1;
@@ -45,10 +61,12 @@ namespace gt4sr::runtime
     };
 
     const char* BlipSnapshotStatusName(BlipSnapshotStatus status) noexcept;
+    const char* BlipSnapshotEnumerationMethodName(
+        BlipSnapshotEnumerationMethod method) noexcept;
 
-    // Enumerates every sprite ID exposed by the currently loaded minimap GFX
-    // catalog. The catalog count is read from the live movie, not hardcoded.
-    // The total is cross-checked against GET_NUMBER_OF_ACTIVE_BLIPS.
+    // First use Rockstar's standard and waypoint enumeration buckets. If
+    // those buckets do not account for GET_NUMBER_OF_ACTIVE_BLIPS, fall back
+    // to the live minimap movie's ordered sprite catalog. No fixed ID list.
     bool CollectAllBlips(
         const ScriptHookVApi& api,
         std::int32_t spriteCatalogCount,
