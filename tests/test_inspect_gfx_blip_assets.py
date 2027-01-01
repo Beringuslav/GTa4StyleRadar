@@ -235,7 +235,7 @@ class GfxBlipAssetInspectorTests(unittest.TestCase):
         def translation_matrix(tx_twips, ty_twips):
             def bits(value, count):
                 return [(value >> shift) & 1 for shift in range(count - 1, -1, -1)]
-            values = [0, 0] + bits(7, 5) + bits(tx_twips & 0x7F, 7) + bits(ty_twips & 0x7F, 7)
+            values = [0, 0] + bits(9, 5) + bits(tx_twips & 0x1FF, 9) + bits(ty_twips & 0x1FF, 9)
             values += [0] * ((8 - len(values) % 8) % 8)
             packed = bytearray()
             for offset in range(0, len(values), 8):

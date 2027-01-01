@@ -813,6 +813,7 @@ def inspect_gfx_bytes(
                     "character_export_names": exported_names_by_id.get(child_id, []),
                     "character_kind": definitions.get(child_id, "external_or_unresolved"),
                     "updates": child["updates"],
+                    "matrix": child["matrix"],
                 }
                 next_path = path + [step]
                 if definitions.get(child_id) == "shape":
@@ -829,6 +830,7 @@ def inspect_gfx_bytes(
                 root_timeline_direct_shapes_by_id[child_id].append({
                     "frame_index": root_frame["frame_index"],
                     "depth": child["depth"],
+                    "matrix": child["matrix"],
                 })
             elif child_id in sprites:
                 root_step = {
@@ -836,6 +838,7 @@ def inspect_gfx_bytes(
                     "depth": child["depth"],
                     "character_id": child_id,
                     "character_export_names": exported_names_by_id.get(child_id, []),
+                    "matrix": child["matrix"],
                 }
                 for nested_path in shape_paths_from_sprite(child_id, [], set()):
                     root_timeline_nested_paths_by_shape[
