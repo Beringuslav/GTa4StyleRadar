@@ -96,6 +96,7 @@ if(BUILD_TESTING)
         src/build_identity.cpp
         src/pattern_scan.cpp
         src/bigmap_state_reader.cpp
+        src/minimap_component_controller.cpp
         src/special_ability_meter_reader.cpp
         src/radar_asset_paths.cpp
         src/radar_texture_asset.cpp
