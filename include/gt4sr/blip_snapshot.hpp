@@ -39,7 +39,7 @@ namespace gt4sr::runtime
     enum class BlipSnapshotEnumerationMethod
     {
         None,
-        SpriteCatalogSweep,
+        GlobalIterator,
         SingleSprite
     };
 
@@ -63,9 +63,9 @@ namespace gt4sr::runtime
     const char* BlipSnapshotEnumerationMethodName(
         BlipSnapshotEnumerationMethod method) noexcept;
 
-    // Enumerate the live minimap movie's ordered sprite catalog by sprite ID.
-    // GET_NUMBER_OF_ACTIVE_BLIPS validates completeness; unknown IDs outside
-    // that catalog cause a fail-closed result rather than partial coverage.
+    // Enumerate all active native blip handles using the global blip-info
+    // iterator token. The live minimap catalog only annotates sprite IDs that
+    // have a known Scaleform symbol; it does not limit native enumeration.
     bool CollectAllBlips(
         const ScriptHookVApi& api,
         std::int32_t spriteCatalogCount,

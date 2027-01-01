@@ -11,6 +11,7 @@ namespace
 {
     using namespace gt4sr::runtime;
     constexpr std::uint64_t kGetNumberOfActiveBlips = 0x9A3FF3DE163034E8ULL;
+    constexpr std::uint64_t kGetBlipInfoIdIterator = 0x186E5D252FA50E7DULL;
     constexpr std::uint64_t kGetFirstBlipInfoId = 0x1BEDE233E6CD2A1FULL;
     constexpr std::uint64_t kGetNextBlipInfoId = 0x14F96AA50D6FBEA7ULL;
     constexpr std::uint64_t kDoesBlipExist = 0xA6DB27D19ECBB7DAULL;
@@ -37,7 +38,7 @@ namespace
     const std::array<MockBlip, 3> kBlips{{
         { 101, 650, 5, 12, 255, 90, 2, 4, 0, { 123.5f, -456.25f, 32.0f } },
         { 202, 650, 42, 42, 160, 180, 4, 4, 0, { -10.0f, 20.0f, 5.0f } },
-        { 303, 42, 99, 99, 100, 270, 8, 1, 1, { 5.0f, 6.0f, 7.0f } }
+        { 303, 900, 99, 99, 100, 270, 8, 1, 1, { 5.0f, 6.0f, 7.0f } }
     }};
     std::uint64_t g_hash = 0;
     std::vector<std::uint64_t> g_arguments;
@@ -45,7 +46,11 @@ namespace
     int g_failures = 0, g_nextIndex = 0, g_blipCount = 3, g_reportedActiveCount = 3;
     int g_lastQueriedSprite = -1;
     int g_currentIterator = -1;
+    constexpr std::int32_t kGlobalIteratorToken = 777777;
+    int g_globalNextIndex = 0;
+    int g_lastGlobalIterator = -1;
     bool g_forceSpriteDuplicate = false;
+    bool g_forceGlobalDuplicate = false;
     bool g_forbiddenSetterHashSeen = false;
 
     void Check(bool condition, const char* message)
@@ -70,6 +75,14 @@ namespace
         }
         return 0;
     }
+    std::int32_t NextGlobalBlip()
+    {
+        if (g_forceGlobalDuplicate && g_globalNextIndex > 0)
+            return kBlips[0].handle;
+        if (g_globalNextIndex < g_blipCount)
+            return kBlips[static_cast<std::size_t>(g_globalNextIndex++)].handle;
+        return 0;
+    }
     void MockNativeInit(UINT64 hash) { g_hash = hash; g_arguments.clear(); g_result = {}; }
     void MockNativePush64(UINT64 value) { g_arguments.push_back(value); }
     PUINT64 MockNativeCall()
@@ -78,14 +91,26 @@ namespace
         switch (g_hash)
         {
         case kGetNumberOfActiveBlips: g_result[0] = g_reportedActiveCount; break;
+        case kGetBlipInfoIdIterator: g_result[0] = kGlobalIteratorToken; break;
         case kGetFirstBlipInfoId:
-            g_currentIterator = static_cast<int>(arg);
-            g_lastQueriedSprite = g_currentIterator;
-            g_nextIndex = 0;
-            g_result[0] = NextForKey(g_currentIterator);
+            if (static_cast<std::int32_t>(arg) == kGlobalIteratorToken)
+            {
+                g_lastGlobalIterator = static_cast<int>(arg);
+                g_globalNextIndex = 0;
+                g_result[0] = NextGlobalBlip();
+            }
+            else
+            {
+                g_currentIterator = static_cast<int>(arg);
+                g_lastQueriedSprite = g_currentIterator;
+                g_nextIndex = 0;
+                g_result[0] = NextForKey(g_currentIterator);
+            }
             break;
         case kGetNextBlipInfoId:
-            g_result[0] = NextForKey(static_cast<int>(arg));
+            g_result[0] = static_cast<std::int32_t>(arg) == kGlobalIteratorToken
+                ? NextGlobalBlip()
+                : NextForKey(static_cast<int>(arg));
             break;
         case kDoesBlipExist: g_result[0] = FindBlip(static_cast<int>(arg)) ? 1 : 0; break;
         case kGetBlipSprite: g_result[0] = FindBlip(static_cast<int>(arg))->sprite; break;
@@ -164,41 +189,43 @@ int main()
     g_blipCount = 3;
     g_reportedActiveCount = 3;
     Check(CollectAllBlips(api, 726, snapshot),
-        "live GFX sprite catalog enumerates all active blips");
+        "global blip-info iterator enumerates all active native blips");
     Check(snapshot.IsComplete() &&
-        snapshot.enumerationMethod == BlipSnapshotEnumerationMethod::SpriteCatalogSweep &&
+        snapshot.enumerationMethod == BlipSnapshotEnumerationMethod::GlobalIterator &&
         snapshot.entries.size() == 3 && snapshot.expectedActiveBlipCount == 3,
-        "catalog snapshot is accepted only when it matches the active-blip count");
-    Check(snapshot.entries[0].handle == 303 &&
-        snapshot.entries[1].handle == 101 &&
-        snapshot.entries[2].handle == 202,
-        "catalog sweep groups entries by the ordered sprite IDs from the live movie");
-    Check(g_lastQueriedSprite == 725,
-        "catalog sweep reaches the final sprite ID reported by the runtime movie");
+        "global iterator snapshot is accepted only when it matches the active-blip count");
+    Check(snapshot.entries[0].handle == 101 &&
+        snapshot.entries[1].handle == 202 &&
+        snapshot.entries[2].handle == 303,
+        "global iterator preserves the native active-blip iteration order");
+    Check(g_lastGlobalIterator == kGlobalIteratorToken,
+        "global iterator token is passed unchanged to GET_FIRST/NEXT_BLIP_INFO_ID");
     Check(snapshot.entries[0].spriteIdInCatalog &&
-        snapshot.entries[2].spriteIdInCatalog,
-        "live catalog membership is recorded for in-range sprite IDs");
-    Check(!snapshot.entries[0].isOnMinimap && snapshot.entries[2].isOnMinimap,
+        snapshot.entries[1].spriteIdInCatalog &&
+        !snapshot.entries[2].spriteIdInCatalog &&
+        snapshot.entries[2].spriteId == 900,
+        "native blips outside the live GFX catalog are retained and flagged for unresolved symbol mapping");
+    Check(snapshot.entries[0].isOnMinimap && !snapshot.entries[2].isOnMinimap,
         "minimap visibility state is captured without filtering the global snapshot");
-    Check(snapshot.entries[0].isShortRange && !snapshot.entries[2].isShortRange,
-        "short-range state is preserved");
-    Check(snapshot.entries[0].hasGpsRoute && !snapshot.entries[2].hasGpsRoute,
-        "GPS route association is captured");
+    Check(snapshot.entries[2].isShortRange && snapshot.entries[2].hasGpsRoute,
+        "short-range and GPS route state are preserved");
 
-    Check(!CollectAllBlips(api, 100, snapshot) &&
-        snapshot.status == BlipSnapshotStatus::EnumerationIncomplete,
-        "unknown custom sprite IDs outside the live catalog fail closed instead of being silently omitted");
+    Check(CollectAllBlips(api, 100, snapshot) &&
+        snapshot.entries.size() == 3 &&
+        !snapshot.entries[0].spriteIdInCatalog &&
+        !snapshot.entries[2].spriteIdInCatalog,
+        "a smaller movie catalog does not hide active custom sprite IDs");
 
     g_reportedActiveCount = 4;
     Check(!CollectAllBlips(api, 726, snapshot) &&
         snapshot.status == BlipSnapshotStatus::EnumerationIncomplete,
         "active-blip count mismatch is rejected");
     g_reportedActiveCount = 3;
-    g_forceSpriteDuplicate = true;
+    g_forceGlobalDuplicate = true;
     Check(!CollectAllBlips(api, 726, snapshot) &&
         snapshot.status == BlipSnapshotStatus::EnumerationIncomplete,
-        "duplicate handles are rejected by the live catalog sweep");
-    g_forceSpriteDuplicate = false;
+        "duplicate handles are rejected by the global iterator");
+    g_forceGlobalDuplicate = false;
 
     g_blipCount = 0;
     g_reportedActiveCount = 0;

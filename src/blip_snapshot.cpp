@@ -11,6 +11,7 @@ namespace gt4sr::runtime
     namespace
     {
         constexpr std::uint64_t kGetNumberOfActiveBlips = 0x9A3FF3DE163034E8ULL;
+        constexpr std::uint64_t kGetBlipInfoIdIterator = 0x186E5D252FA50E7DULL;
         constexpr std::uint64_t kGetFirstBlipInfoId = 0x1BEDE233E6CD2A1FULL;
         constexpr std::uint64_t kGetNextBlipInfoId = 0x14F96AA50D6FBEA7ULL;
         constexpr std::uint64_t kDoesBlipExist = 0xA6DB27D19ECBB7DAULL;
@@ -99,8 +100,8 @@ namespace gt4sr::runtime
         switch (method)
         {
         case BlipSnapshotEnumerationMethod::None: return "none";
-        case BlipSnapshotEnumerationMethod::SpriteCatalogSweep:
-            return "live_sprite_catalog_sweep";
+        case BlipSnapshotEnumerationMethod::GlobalIterator:
+            return "global_blip_info_iterator";
         case BlipSnapshotEnumerationMethod::SingleSprite:
             return "single_sprite";
         default: return "unknown";
@@ -138,40 +139,39 @@ namespace gt4sr::runtime
             snapshot.expectedActiveBlipCount = activeCount;
             snapshot.entries.reserve(static_cast<std::size_t>(activeCount));
 
-            // GET_STANDARD_BLIP_ENUM_ID and GET_WAYPOINT_BLIP_ENUM_ID are
-            // not global iterator buckets. Enumerate the live ordered
-            // Blips.getListOfBlips catalog by its actual sprite IDs instead.
-            // The active count is a completeness check; if a custom sprite
-            // exists outside this movie's catalog, fail closed rather than
-            // pretending the snapshot is complete.
+            // This native was formerly named _GET_BLIP_INFO_ID_ITERATOR.
+            // Its return value is the iterator token passed to GET_FIRST/NEXT;
+            // it is not a sprite ID. Public native examples use this sequence
+            // to walk all existing blips, including different attachment types.
+            const std::int32_t iteratorToken = static_cast<std::int32_t>(
+                api.Invoke(kGetBlipInfoIdIterator, {}));
             std::unordered_set<std::int32_t> seenHandles;
-            for (std::int32_t spriteId = 0;
-                spriteId < spriteCatalogCount; ++spriteId)
+            std::int32_t handle = static_cast<std::int32_t>(
+                api.Invoke(kGetFirstBlipInfoId, {
+                    static_cast<std::uint32_t>(iteratorToken) }));
+
+            while (handle != 0)
             {
-                BlipSnapshot perSprite{};
-                if (!CollectBlipsForSprite(api, spriteId, perSprite))
+                if (snapshot.entries.size() >=
+                    static_cast<std::size_t>(activeCount))
+                {
+                    snapshot.status = BlipSnapshotStatus::EnumerationIncomplete;
+                    return false;
+                }
+                if (!BlipExists(api, handle) || !seenHandles.insert(handle).second)
                 {
                     snapshot.status = BlipSnapshotStatus::EnumerationIncomplete;
                     return false;
                 }
 
-                for (const BlipSnapshotEntry& entry : perSprite.entries)
-                {
-                    if (!seenHandles.insert(entry.handle).second)
-                    {
-                        snapshot.status = BlipSnapshotStatus::EnumerationIncomplete;
-                        return false;
-                    }
-                    BlipSnapshotEntry catalogEntry = entry;
-                    catalogEntry.spriteIdInCatalog = true;
-                    snapshot.entries.push_back(catalogEntry);
-                    if (snapshot.entries.size() >
-                        static_cast<std::size_t>(activeCount))
-                    {
-                        snapshot.status = BlipSnapshotStatus::EnumerationIncomplete;
-                        return false;
-                    }
-                }
+                // The live GFX catalog annotates sprite-to-symbol coverage only.
+                // A native blip whose sprite ID is outside that catalog is still
+                // retained; its external/custom artwork resolution is separate.
+                snapshot.entries.push_back(
+                    ReadBlip(api, handle, spriteCatalogCount));
+                handle = static_cast<std::int32_t>(
+                    api.Invoke(kGetNextBlipInfoId, {
+                        static_cast<std::uint32_t>(iteratorToken) }));
             }
 
             if (snapshot.entries.size() !=
@@ -182,7 +182,7 @@ namespace gt4sr::runtime
             }
 
             snapshot.enumerationMethod =
-                BlipSnapshotEnumerationMethod::SpriteCatalogSweep;
+                BlipSnapshotEnumerationMethod::GlobalIterator;
             snapshot.status = BlipSnapshotStatus::Ready;
             return true;
         }
