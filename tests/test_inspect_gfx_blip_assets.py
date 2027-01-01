@@ -376,6 +376,49 @@ class GfxBlipAssetInspectorTests(unittest.TestCase):
         self.assertEqual(fill["bitmap_resource_kind"], "external_image")
         self.assertEqual(fill["external_image"]["file_name"], "sheet.dds")
 
+    def test_shape_bitmap_fill_global_indices_accumulate_across_state_new_styles(self):
+        zero_rect = bytes([0x08, 0x00])
+        identity_matrix = bytes([0])
+        initial_styles = bytes([0, 0, 0])
+        # First appended table contains a solid fill (not a bitmap fill).
+        first_new_styles = (
+            bytes([0x40])
+            + bytes([1, 0x00, 0x11, 0x22, 0x33])
+            + bytes([0, 0x00])
+        )
+        # The bitmap in the second appended table must therefore be global fill 2.
+        second_new_styles = (
+            bytes([0x40])
+            + bytes([1, 0x40]) + struct.pack("<H", 3) + identity_matrix
+            + bytes([0, 0x00])
+        )
+        shape_payload = (
+            struct.pack("<H", 12) + zero_rect + initial_styles
+            + first_new_styles + second_new_styles
+            + bytes([0x00])
+        )
+        external_image = (
+            struct.pack("<IHHH", 3, 1, 1024, 1024)
+            + bytes([3]) + b"foo"
+            + bytes([9]) + b"sheet.dds"
+        )
+        report = inspect_gfx_bytes(gfx([
+            tag(2, shape_payload),
+            tag(1009, external_image),
+            tag(0, b""),
+        ]))
+        shape_entry = next(
+            item for item in report["shape_inventory"]
+            if item["character_id"] == 12
+        )
+        self.assertEqual(len(shape_entry["bitmap_fills"]), 1)
+        fill = shape_entry["bitmap_fills"][0]
+        self.assertEqual(fill["style_table_index"], 2)
+        self.assertEqual(fill["fill_index"], 0)
+        self.assertEqual(fill["global_fill_index"], 2)
+        self.assertEqual(fill["bitmap_character_id"], 3)
+        self.assertEqual(fill["external_image"]["file_name"], "sheet.dds")
+
     def test_sprite_timeline_tracks_frame_labels_and_removed_shapes(self):
         def place_object2(character_id, depth):
             return tag(26, bytes([0x06]) + struct.pack("<HH", depth, character_id))
