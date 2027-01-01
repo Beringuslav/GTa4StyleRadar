@@ -9,11 +9,15 @@ writable `.data` section, and a readable boolean value. If any check fails,
 the reader reports the failure and the renderer stays on the small-radar layout.
 
 The small gameplay radar keeps its existing `minimap_mask` geometry. The
-expanded gameplay radar uses the separately supplied `bigmap_mask` bounds
-(`x=.145, y=.015, w=.176, h=.395`). Its circular artwork diameter is fitted
-to the shorter of the bounds' pixel width and pixel height. This keeps the
-disc round on standard and ultrawide displays rather than stretching it to
-the tall rectangle.
+expanded gameplay radar artwork is anchored to the complete `bigmap`
+rectangle (`x=-.003975, y=.022, w=.364, h=.460416666`), rather than the
+narrower and right-shifted `bigmap_mask` rectangle. Its circular artwork
+diameter is fitted to the shorter of the `bigmap` bounds' pixel width and
+pixel height. The expanded layout does not apply the small-radar-only
+rightward correction. This keeps the disc round, larger, and centered over
+the expanded gameplay radar on standard and ultrawide displays. These
+frontend coordinates are the user-provided reference values and remain
+subject to verification against the exact installed game build.
 
 Only the live gameplay HUD radar changes. The pause-menu `pausemap` and
 `pausemap_mask` entries are not read or modified. Existing small and large

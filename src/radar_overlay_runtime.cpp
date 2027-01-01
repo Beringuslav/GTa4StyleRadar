@@ -92,10 +92,11 @@ void OnPresent(void* opaque) noexcept{
  radar::RadarArtworkLayout artworkLayout{};
  bool layoutBuilt=false;
  if(useExpandedRadar) {
-  // User-provided bigmap_mask bounds: x=.145, y=.015, w=.176, h=.395.
-  // Fit a circle to the shorter pixel dimension; never stretch the disc.
+  // User-provided expanded bigmap bounds: x=-.003975, y=.022,
+  // w=.364, h=.460416666. Anchor to the complete radar area, not the
+  // narrower/right-shifted bigmap_mask; keep the artwork circular.
   layoutBuilt=radar::BuildExpandedRadarArtworkLayout(
-   vp.Width,vp.Height,.145,.015,.176,.395,outerRadius,artworkLayout);
+   vp.Width,vp.Height,-.003975,.022,.364,.460416666,outerRadius,artworkLayout);
  } else {
   // User-provided minimap_mask bounds: x=.020, y=.032, w=.111, h=.159.
   layoutBuilt=radar::BuildGta4HdRadarArtworkLayout(

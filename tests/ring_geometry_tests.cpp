@@ -454,10 +454,15 @@ int main()
             "ultrawide width does not enlarge the circular radar artwork");
     }
 
-    // Expanded gameplay radar geometry must stay circular even though the
-    // frontend bigmap_mask rectangle is substantially taller than it is wide.
+    // Expanded gameplay radar geometry is anchored to the complete bigmap
+    // rectangle. It must not inherit the narrower/right-shifted bigmap_mask
+    // bounds or the small-radar-only horizontal correction.
     {
         constexpr double outerAlpha = 0.9609375;
+        constexpr double bigmapX = -0.003975;
+        constexpr double bigmapY = 0.022;
+        constexpr double bigmapWidth = 0.364;
+        constexpr double bigmapHeight = 0.460416666;
         const double viewports[][2] = {
             {1920.0, 1080.0}, {2560.0, 1440.0},
             {3440.0, 1440.0}, {5120.0, 1440.0}
@@ -466,25 +471,27 @@ int main()
         {
             RadarArtworkLayout layout{};
             const bool built = BuildExpandedRadarArtworkLayout(
-                viewport[0], viewport[1], .145, .015, .176, .395,
-                outerAlpha, layout);
+                viewport[0], viewport[1], bigmapX, bigmapY,
+                bigmapWidth, bigmapHeight, outerAlpha, layout);
             Check(built, "expanded radar layout builds for standard and ultrawide viewports");
             if (built)
             {
                 const double expectedDiameter = std::min(
-                    .176 * viewport[0], .395 * viewport[1]);
+                    bigmapWidth * viewport[0], bigmapHeight * viewport[1]);
                 Check(NearlyEqual(layout.radius * 2.0 * outerAlpha,
                     expectedDiameter),
-                    "expanded radar uses the shorter pixel-space mask dimension");
+                    "expanded radar uses the larger complete bigmap bounds while remaining circular");
                 Check(NearlyEqual(layout.centerX / viewport[0],
-                    .233 + kRadarArtworkHorizontalOffsetRatio) &&
-                    NearlyEqual(layout.centerY / viewport[1], .7875),
-                    "expanded radar is centered in bigmap_mask bounds");
+                    bigmapX + bigmapWidth * 0.5) &&
+                    NearlyEqual(layout.centerY / viewport[1],
+                    1.0 - bigmapY - bigmapHeight * 0.5),
+                    "expanded radar is centered on bigmap without the small-radar rightward correction");
             }
         }
         RadarArtworkLayout unchanged{};
         Check(!BuildExpandedRadarArtworkLayout(
-            1920.0, 1080.0, .145, .015, .176, .395, 0.0, unchanged),
+            1920.0, 1080.0, bigmapX, bigmapY,
+            bigmapWidth, bigmapHeight, 0.0, unchanged),
             "expanded radar rejects an invalid alpha radius");
     }
 

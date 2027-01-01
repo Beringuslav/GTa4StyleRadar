@@ -50,9 +50,9 @@ namespace gt4sr::radar
         output = candidate;
         return true;
     }
-    // Expanded gameplay radar: fit a true pixel-space circle inside the
-    // bigmap_mask rectangle. The shorter physical dimension controls size,
-    // so non-square frontend bounds never stretch the artwork.
+    // Expanded gameplay radar: anchor and size the disc from the complete
+    // bigmap rectangle, not the narrower bigmap_mask rectangle. The shorter
+    // physical dimension controls size, preserving a true pixel-space circle.
     inline bool BuildExpandedRadarArtworkLayout(
         double viewportWidth, double viewportHeight,
         double maskX, double maskY, double maskWidth, double maskHeight,
@@ -74,8 +74,7 @@ namespace gt4sr::radar
             return false;
 
         RadarArtworkLayout candidate{};
-        candidate.centerX = (maskX + maskWidth * 0.5 +
-            kRadarArtworkHorizontalOffsetRatio) * viewportWidth;
+        candidate.centerX = (maskX + maskWidth * 0.5) * viewportWidth;
         candidate.centerY = (1.0 - maskY - maskHeight * 0.5) * viewportHeight;
         candidate.radius = circleDiameter * 0.5 / measuredOuterAlphaRadius;
 
