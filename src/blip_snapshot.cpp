@@ -10,8 +10,6 @@ namespace gt4sr::runtime
 {
     namespace
     {
-        constexpr std::uint64_t kGetStandardBlipEnumId = 0x4A9923385BDB9DADULL;
-        constexpr std::uint64_t kGetWaypointBlipEnumId = 0x186E5D252FA50E7DULL;
         constexpr std::uint64_t kGetNumberOfActiveBlips = 0x9A3FF3DE163034E8ULL;
         constexpr std::uint64_t kGetFirstBlipInfoId = 0x1BEDE233E6CD2A1FULL;
         constexpr std::uint64_t kGetNextBlipInfoId = 0x14F96AA50D6FBEA7ULL;
@@ -78,44 +76,7 @@ namespace gt4sr::runtime
                 static_cast<std::uint32_t>(handle) }) != 0;
         }
 
-        bool CollectBucket(
-            const ScriptHookVApi& api,
-            std::int32_t bucketId,
-            std::int32_t expectedCount,
-            std::int32_t spriteCatalogCount,
-            std::unordered_set<std::int32_t>& seenHandles,
-            std::vector<BlipSnapshotEntry>& entries)
-        {
-            std::int32_t handle = static_cast<std::int32_t>(
-                api.Invoke(kGetFirstBlipInfoId, {
-                    static_cast<std::uint32_t>(bucketId) }));
 
-            while (handle != 0)
-            {
-                if (!BlipExists(api, handle) ||
-                    !seenHandles.insert(handle).second)
-                {
-                    return false;
-                }
-
-                BlipSnapshotEntry entry = ReadBlip(
-                    api, handle, spriteCatalogCount);
-                if (entry.spriteId < 0)
-                {
-                    return false;
-                }
-                entries.push_back(entry);
-                if (entries.size() > static_cast<std::size_t>(expectedCount))
-                {
-                    return false;
-                }
-
-                handle = static_cast<std::int32_t>(
-                    api.Invoke(kGetNextBlipInfoId, {
-                        static_cast<std::uint32_t>(bucketId) }));
-            }
-            return true;
-        }
     }
 
     const char* BlipSnapshotStatusName(BlipSnapshotStatus status) noexcept
@@ -138,8 +99,6 @@ namespace gt4sr::runtime
         switch (method)
         {
         case BlipSnapshotEnumerationMethod::None: return "none";
-        case BlipSnapshotEnumerationMethod::StandardAndWaypointBuckets:
-            return "standard_waypoint_buckets";
         case BlipSnapshotEnumerationMethod::SpriteCatalogSweep:
             return "live_sprite_catalog_sweep";
         case BlipSnapshotEnumerationMethod::SingleSprite:
@@ -179,39 +138,13 @@ namespace gt4sr::runtime
             snapshot.expectedActiveBlipCount = activeCount;
             snapshot.entries.reserve(static_cast<std::size_t>(activeCount));
 
-            // The game exposes two native iterator buckets: ordinary blips
-            // and the user waypoint. Try these first so enumeration cost is
-            // proportional to active blips rather than the whole sprite list.
-            const auto standardBucket = static_cast<std::int32_t>(
-                api.Invoke(kGetStandardBlipEnumId, {}));
-            const auto waypointBucket = static_cast<std::int32_t>(
-                api.Invoke(kGetWaypointBlipEnumId, {}));
-
+            // GET_STANDARD_BLIP_ENUM_ID and GET_WAYPOINT_BLIP_ENUM_ID are
+            // not global iterator buckets. Enumerate the live ordered
+            // Blips.getListOfBlips catalog by its actual sprite IDs instead.
+            // The active count is a completeness check; if a custom sprite
+            // exists outside this movie's catalog, fail closed rather than
+            // pretending the snapshot is complete.
             std::unordered_set<std::int32_t> seenHandles;
-            std::vector<BlipSnapshotEntry> bucketEntries;
-            bucketEntries.reserve(static_cast<std::size_t>(activeCount));
-            const bool standardComplete = CollectBucket(
-                api, standardBucket, activeCount, spriteCatalogCount,
-                seenHandles, bucketEntries);
-            const bool waypointComplete = standardComplete && CollectBucket(
-                api, waypointBucket, activeCount, spriteCatalogCount,
-                seenHandles, bucketEntries);
-
-            if (standardComplete && waypointComplete &&
-                bucketEntries.size() == static_cast<std::size_t>(activeCount))
-            {
-                snapshot.entries = std::move(bucketEntries);
-                snapshot.enumerationMethod =
-                    BlipSnapshotEnumerationMethod::StandardAndWaypointBuckets;
-                snapshot.status = BlipSnapshotStatus::Ready;
-                return true;
-            }
-
-            // Fail closed on partial bucket enumeration, then use the live
-            // minimap's own ordered sprite catalog as a non-whitelist fallback.
-            snapshot.entries.clear();
-            snapshot.entries.reserve(static_cast<std::size_t>(activeCount));
-            seenHandles.clear();
             for (std::int32_t spriteId = 0;
                 spriteId < spriteCatalogCount; ++spriteId)
             {

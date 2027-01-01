@@ -224,6 +224,41 @@ class GfxBlipAssetInspectorTests(unittest.TestCase):
         self.assertTrue(report["native_sprite_id_mapping_established"])
         self.assertEqual(report["native_sprite_id_mapping_source"], "ordered Blips.as source array")
 
+    def test_nested_shape_inventory_traces_sprite_ancestor_paths(self):
+        def place_object2(character_id, depth):
+            return tag(26, bytes([0x06]) + struct.pack("<HH", depth, character_id))
+
+        def sprite(character_id, child_id, depth):
+            payload = struct.pack("<HH", character_id, 1)
+            payload += place_object2(child_id, depth)
+            payload += tag(1, b"") + tag(0, b"")
+            return tag(39, payload)
+
+        shape = tag(2, struct.pack("<H", 12) + b"\\0" * 8)
+        report = inspect_gfx_bytes(gfx([
+            shape,
+            sprite(11, 12, 4),
+            sprite(10, 11, 2),
+            tag(0, b""),
+        ]))
+        shape_entry = next(
+            item for item in report["shape_inventory"]
+            if item["character_id"] == 12
+        )
+        nested = [
+            item for item in shape_entry["nested_sprite_paths"]
+            if item["root_sprite_character_id"] == 10
+        ]
+        self.assertEqual(len(nested), 1)
+        self.assertEqual(
+            [step["character_id"] for step in nested[0]["placement_path"]],
+            [11, 12],
+        )
+        self.assertEqual(
+            [step["depth"] for step in nested[0]["placement_path"]],
+            [2, 4],
+        )
+
     def test_malformed_tag_length_is_rejected(self):
         malformed = b"GFX" + bytes([10]) + struct.pack("<I", 15) + b"\0" + struct.pack("<HH", 0, 1) + struct.pack("<HI", (1009 << 6) | 63, 100)
         with self.assertRaises(GfxParseError):

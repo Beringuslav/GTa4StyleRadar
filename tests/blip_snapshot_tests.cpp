@@ -10,8 +10,6 @@
 namespace
 {
     using namespace gt4sr::runtime;
-    constexpr std::uint64_t kGetStandardBlipEnumId = 0x4A9923385BDB9DADULL;
-    constexpr std::uint64_t kGetWaypointBlipEnumId = 0x186E5D252FA50E7DULL;
     constexpr std::uint64_t kGetNumberOfActiveBlips = 0x9A3FF3DE163034E8ULL;
     constexpr std::uint64_t kGetFirstBlipInfoId = 0x1BEDE233E6CD2A1FULL;
     constexpr std::uint64_t kGetNextBlipInfoId = 0x14F96AA50D6FBEA7ULL;
@@ -29,8 +27,6 @@ namespace
     constexpr std::uint64_t kIsBlipShortRange = 0xDA5F8727EB75B926ULL;
     constexpr std::uint64_t kDoesBlipHaveGpsRoute = 0xDD2238F57B977751ULL;
     constexpr std::uint64_t kFormerIncorrectSetBlipColour = 0x03D7FB09E75D6B7EULL;
-    constexpr std::int32_t kStandardBucket = 10001;
-    constexpr std::int32_t kWaypointBucket = 10002;
 
     struct MockBlip
     {
@@ -49,7 +45,6 @@ namespace
     int g_failures = 0, g_nextIndex = 0, g_blipCount = 3, g_reportedActiveCount = 3;
     int g_lastQueriedSprite = -1;
     int g_currentIterator = -1;
-    bool g_enableBucketEnumeration = true;
     bool g_forceSpriteDuplicate = false;
     bool g_forbiddenSetterHashSeen = false;
 
@@ -66,17 +61,6 @@ namespace
     }
     std::int32_t NextForKey(std::int32_t key)
     {
-        if (key == kStandardBucket || key == kWaypointBucket)
-        {
-            if (!g_enableBucketEnumeration) return 0;
-            const int bucket = key == kStandardBucket ? 0 : 1;
-            while (g_nextIndex < g_blipCount)
-            {
-                const auto& blip = kBlips[static_cast<std::size_t>(g_nextIndex++)];
-                if (blip.bucket == bucket) return blip.handle;
-            }
-            return 0;
-        }
         if (g_forceSpriteDuplicate && g_nextIndex > 0 && g_nextIndex <= g_blipCount)
             return kBlips[0].handle;
         while (g_nextIndex < g_blipCount)
@@ -93,14 +77,10 @@ namespace
         const std::uint64_t arg = g_arguments.empty() ? 0 : g_arguments[0];
         switch (g_hash)
         {
-        case kGetStandardBlipEnumId: g_result[0] = kStandardBucket; break;
-        case kGetWaypointBlipEnumId: g_result[0] = kWaypointBucket; break;
         case kGetNumberOfActiveBlips: g_result[0] = g_reportedActiveCount; break;
         case kGetFirstBlipInfoId:
             g_currentIterator = static_cast<int>(arg);
-            if (g_currentIterator != kStandardBucket &&
-                g_currentIterator != kWaypointBucket)
-                g_lastQueriedSprite = g_currentIterator;
+            g_lastQueriedSprite = g_currentIterator;
             g_nextIndex = 0;
             g_result[0] = NextForKey(g_currentIterator);
             break;
@@ -181,19 +161,18 @@ int main()
     Check(!g_forbiddenSetterHashSeen,
         "snapshot collection never invokes SET_BLIP_COLOUR");
 
-    g_enableBucketEnumeration = true;
     g_blipCount = 3;
     g_reportedActiveCount = 3;
     Check(CollectAllBlips(api, 726, snapshot),
-        "standard and waypoint native buckets enumerate all active blips");
+        "live GFX sprite catalog enumerates all active blips");
     Check(snapshot.IsComplete() &&
-        snapshot.enumerationMethod == BlipSnapshotEnumerationMethod::StandardAndWaypointBuckets &&
+        snapshot.enumerationMethod == BlipSnapshotEnumerationMethod::SpriteCatalogSweep &&
         snapshot.entries.size() == 3 && snapshot.expectedActiveBlipCount == 3,
-        "bucket snapshot is accepted only when it matches the active-blip count");
-    Check(snapshot.entries[0].handle == 101 &&
-        snapshot.entries[1].handle == 202 &&
-        snapshot.entries[2].handle == 303,
-        "standard and waypoint buckets preserve their native iteration order");
+        "catalog snapshot is accepted only when it matches the active-blip count");
+    Check(snapshot.entries[0].handle == 303 &&
+        snapshot.entries[1].handle == 101 &&
+        snapshot.entries[2].handle == 202,
+        "catalog sweep groups entries by the ordered sprite IDs from the live movie");
     Check(snapshot.entries[0].spriteIdInCatalog &&
         snapshot.entries[2].spriteIdInCatalog,
         "live catalog membership is recorded for in-range sprite IDs");
@@ -204,17 +183,9 @@ int main()
     Check(!snapshot.entries[0].hasGpsRoute && snapshot.entries[2].hasGpsRoute,
         "GPS route association is captured");
 
-    Check(CollectAllBlips(api, 100, snapshot) &&
-        !snapshot.entries[0].spriteIdInCatalog &&
-        snapshot.entries[2].spriteIdInCatalog,
-        "out-of-catalog custom sprite IDs remain enumerated instead of being dropped");
-
-    g_enableBucketEnumeration = false;
-    Check(CollectAllBlips(api, 726, snapshot),
-        "live sprite catalog sweep is retained as a fallback");
-    Check(snapshot.enumerationMethod == BlipSnapshotEnumerationMethod::SpriteCatalogSweep &&
-        snapshot.entries.size() == 3,
-        "fallback records its enumeration source and complete count");
+    Check(!CollectAllBlips(api, 100, snapshot) &&
+        snapshot.status == BlipSnapshotStatus::EnumerationIncomplete,
+        "unknown custom sprite IDs outside the live catalog fail closed instead of being silently omitted");
     Check(g_lastQueriedSprite == 725,
         "fallback reaches the final sprite ID reported by the runtime catalog");
 
@@ -223,14 +194,12 @@ int main()
         snapshot.status == BlipSnapshotStatus::EnumerationIncomplete,
         "active-blip count mismatch is rejected");
     g_reportedActiveCount = 3;
-    g_enableBucketEnumeration = false;
     g_forceSpriteDuplicate = true;
     Check(!CollectAllBlips(api, 726, snapshot) &&
         snapshot.status == BlipSnapshotStatus::EnumerationIncomplete,
         "duplicate handles are rejected by the fallback iterator");
     g_forceSpriteDuplicate = false;
 
-    g_enableBucketEnumeration = true;
     g_blipCount = 0;
     g_reportedActiveCount = 0;
     Check(CollectAllBlips(api, 0, snapshot) && snapshot.entries.empty(),

@@ -39,7 +39,6 @@ namespace gt4sr::runtime
     enum class BlipSnapshotEnumerationMethod
     {
         None,
-        StandardAndWaypointBuckets,
         SpriteCatalogSweep,
         SingleSprite
     };
@@ -64,9 +63,9 @@ namespace gt4sr::runtime
     const char* BlipSnapshotEnumerationMethodName(
         BlipSnapshotEnumerationMethod method) noexcept;
 
-    // First use Rockstar's standard and waypoint enumeration buckets. If
-    // those buckets do not account for GET_NUMBER_OF_ACTIVE_BLIPS, fall back
-    // to the live minimap movie's ordered sprite catalog. No fixed ID list.
+    // Enumerate the live minimap movie's ordered sprite catalog by sprite ID.
+    // GET_NUMBER_OF_ACTIVE_BLIPS validates completeness; unknown IDs outside
+    // that catalog cause a fail-closed result rather than partial coverage.
     bool CollectAllBlips(
         const ScriptHookVApi& api,
         std::int32_t spriteCatalogCount,
